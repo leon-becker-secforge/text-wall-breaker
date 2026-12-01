@@ -56,16 +56,16 @@ Or straight from the Git repository, with no checkout (a tag pins a release):
 
 ```bash
 claude mcp add text-wall-breaker \
-  -- uvx --from git+https://github.com/leon-becker-secforge/text-wall-breaker.git@v0.24.0 text-wall-breaker-mcp
+  -- uvx --from git+https://github.com/leon-becker-secforge/text-wall-breaker.git@v0.25.0 text-wall-breaker-mcp
 ```
 
 Or from the wheel attached to the
-[release](https://github.com/leon-becker-secforge/text-wall-breaker/releases/tag/v0.24.0),
+[release](https://github.com/leon-becker-secforge/text-wall-breaker/releases/tag/v0.25.0),
 which installs the build CI made and needs no git:
 
 ```bash
 claude mcp add text-wall-breaker \
-  -- uvx --from https://github.com/leon-becker-secforge/text-wall-breaker/releases/download/v0.24.0/text_wall_breaker-0.24.0-py3-none-any.whl text-wall-breaker-mcp
+  -- uvx --from https://github.com/leon-becker-secforge/text-wall-breaker/releases/download/v0.25.0/text_wall_breaker-0.25.0-py3-none-any.whl text-wall-breaker-mcp
 ```
 
 With an SSH key registered on GitHub,

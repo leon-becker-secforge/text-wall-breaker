@@ -5,6 +5,8 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-01
+
 ### Added
 
 - Every `ask`, `show` and `review` page opens with one muted line saying who is asking:
