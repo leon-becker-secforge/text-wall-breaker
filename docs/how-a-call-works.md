@@ -93,5 +93,5 @@ medicus › GT-507_reload_archive_on_evicted_assets · Reviewer subagent, GT-507
   as `Reviewer subagent, GT-507 reload fix`. A longer or multi-line value is rejected with a
   message saying so; an empty one counts as omitted. A resumed `ask` keeps its label.
 - A line too long for the page ends in an ellipsis and stays clear of the buttons in the
-  top-right corner.
+  top-right corner; hovering it shows all of it.
 - `live` takes no argument of its own: its pages keep the origin of the session's first call.

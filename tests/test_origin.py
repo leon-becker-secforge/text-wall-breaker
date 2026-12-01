@@ -154,3 +154,14 @@ def test_a_resumed_ask_keeps_the_agent_label():
     )
     assert draft is not None
     assert ask._resumed_request(AskRequest(resume=draft)).agent == "Reviewer subagent"
+
+
+def test_hovering_the_origin_shows_all_of_it(repo):
+    html = render_origin("Reviewer subagent", repo)
+    assert 'title="proj \u203a main \u00b7 Reviewer subagent"' in html
+
+
+def test_hover_text_is_escaped(tmp_path):
+    html = render_origin('"><i>', tmp_path)
+    assert 'title="' + tmp_path.name + " \u00b7 &quot;&gt;&lt;i&gt;" in html
+    assert '"><i>' not in html

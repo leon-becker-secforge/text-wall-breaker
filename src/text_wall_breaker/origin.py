@@ -43,15 +43,21 @@ def render_origin(agent: str | None, directory: str | Path | None) -> str:
     """The origin's HTML for work in `directory` (default: the working directory)."""
     project, branch, worktree = describe_checkout(Path(directory) if directory else Path.cwd())
     parts = [f"<b>{html.escape(project)}</b>"]
+    plain = [project]
     if branch:
-        where = html.escape(branch)
+        where = branch
         if worktree:
-            where += " (worktree)" if worktree == branch else f" (worktree {html.escape(worktree)})"
-        parts.append(f'<span class="sep">\u203a</span>{where}')
+            where += " (worktree)" if worktree == branch else f" (worktree {worktree})"
+        parts.append(f'<span class="sep">\u203a</span>{html.escape(where)}')
+        plain.append(f" \u203a {where}")
     elif worktree:
         parts.append(f'<span class="sep">\u203a</span>worktree {html.escape(worktree)}')
+        plain.append(f" \u203a worktree {worktree}")
     if agent:
         parts.append(
             f'<span class="sep">\u00b7</span><span class="agent">{html.escape(agent)}</span>'
         )
-    return f'<div class="twb-origin">{"".join(parts)}</div>'
+        plain.append(f" \u00b7 {agent}")
+    # The line is cut with an ellipsis when it does not fit; hovering shows all of it.
+    title = html.escape("".join(plain), quote=True)
+    return f'<div class="twb-origin" title="{title}">{"".join(parts)}</div>'
