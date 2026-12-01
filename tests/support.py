@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import time
 import urllib.error
 import urllib.request
@@ -90,9 +91,9 @@ class FakeSession:
         self.closed = True
 
 
-def make_live_review(diff: str = DIFF) -> tuple[FakeSession, LiveSession]:
+def make_live_review(diff: str = DIFF, agent: str | None = None) -> tuple[FakeSession, LiveSession]:
     session = FakeSession()
-    request = ReviewRequest(pages=[Page(path="a.txt", diff=diff)]).validated()
+    request = ReviewRequest(pages=[Page(path="a.txt", diff=diff)], agent=agent).validated()
     live = LiveSession(
         session,
         request,
@@ -102,3 +103,15 @@ def make_live_review(diff: str = DIFF) -> tuple[FakeSession, LiveSession]:
         generation=1,
     )
     return session, live
+
+
+def git(repo, *args: str) -> None:
+    """Run git in `repo` without signing, so a scratch repo needs no key."""
+    subprocess.run(  # noqa: S603
+        [
+            *["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t"],
+            *["-c", "commit.gpgsign=false", *args],
+        ],
+        check=True,
+        capture_output=True,
+    )

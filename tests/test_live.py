@@ -118,6 +118,12 @@ def test_a_refresh_moves_a_comment_with_its_line():
     assert restored["outdated"] == []
 
 
+def test_a_refresh_keeps_the_agent_label():
+    _, live = make(agent="Reviewer subagent")
+    call(live, pages=[Page(path="a.txt", diff=DIFF_SHIFTED)], wait=False)
+    assert live._request.agent == "Reviewer subagent"
+
+
 def test_a_refresh_that_removes_the_line_makes_the_comment_outdated():
     _, live = make()
     live.handle({"type": "thread", "comment": comment()})

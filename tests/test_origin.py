@@ -1,7 +1,7 @@
-import subprocess
 from pathlib import Path
 
 import pytest
+from support import git as _git
 
 from text_wall_breaker import page
 from text_wall_breaker.ask import AskRequest, InvalidAsk, Option
@@ -10,17 +10,6 @@ from text_wall_breaker.origin import AGENT_MAX_CHARS, render_origin, validated_a
 from text_wall_breaker.review import InvalidReview, ReviewRequest
 from text_wall_breaker.review import Page as ReviewPage
 from text_wall_breaker.show import InvalidShow, ShowRequest
-
-
-def _git(repo: Path, *args: str) -> None:
-    subprocess.run(  # noqa: S603
-        [
-            *["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t"],
-            *["-c", "commit.gpgsign=false", *args],
-        ],
-        check=True,
-        capture_output=True,
-    )
 
 
 @pytest.fixture
@@ -165,3 +154,29 @@ def test_hover_text_is_escaped(tmp_path):
     html = render_origin('"><i>', tmp_path)
     assert 'title="' + tmp_path.name + " \u00b7 &quot;&gt;&lt;i&gt;" in html
     assert '"><i>' not in html
+
+
+def test_detached_head_in_a_worktree_still_names_the_worktree(repo):
+    worktree = repo / ".claude" / "worktrees" / "lab_x"
+    _git(repo, "worktree", "add", "-q", "--detach", str(worktree))
+    assert describe_checkout(worktree) == ("proj", None, "lab_x")
+    html = render_origin(None, worktree)
+    assert "worktree lab_x" in html
+
+
+@pytest.mark.parametrize("path", ["a\0b", "~nouser-xyz/x"])
+def test_describe_checkout_never_raises(path):
+    project, branch, worktree = describe_checkout(Path(path))
+    assert branch is None and worktree is None
+    assert isinstance(project, str)
+
+
+@pytest.mark.parametrize("agent", ["a\u2028b", "a\x0bb", "a\x85b"])
+def test_every_line_break_counts_as_several_lines(agent):
+    with pytest.raises(ValueError, match="several lines"):
+        validated_agent(agent)
+
+
+def test_validated_agent_raises_the_callers_error_type():
+    with pytest.raises(InvalidShow, match="several lines"):
+        validated_agent("a\nb", InvalidShow)

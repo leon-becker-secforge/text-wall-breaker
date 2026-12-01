@@ -328,10 +328,7 @@ class AskRequest(BaseModel):
             ):
                 raise InvalidAsk("resume reopens an earlier ask and takes nothing else")
             return self
-        try:
-            self.agent = validated_agent(self.agent)
-        except ValueError as exc:
-            raise InvalidAsk(str(exc)) from exc
+        self.agent = validated_agent(self.agent, InvalidAsk)
         if self.questions is not None:
             if self.question.strip() or self.options:
                 raise InvalidAsk("set either question/options or questions, not both")

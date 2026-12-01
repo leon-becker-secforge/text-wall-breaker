@@ -3,22 +3,12 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from support import git as _git
 
 from text_wall_breaker import gitdiff
 from text_wall_breaker.diff import file_status
 from text_wall_breaker.gitdiff import GitDiffError, _end_revision, pages_from_git
 from text_wall_breaker.review import Page
-
-
-def _git(repo: Path, *args: str) -> None:
-    subprocess.run(  # noqa: S603 - fixed git argv
-        [
-            *["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t"],
-            *["-c", "commit.gpgsign=false", *args],  # a scratch repo needs no signing key
-        ],
-        check=True,
-        capture_output=True,
-    )
 
 
 @pytest.fixture

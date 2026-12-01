@@ -72,10 +72,7 @@ class ShowRequest(BaseModel):
     agent: str | None = None
 
     def validated(self) -> ShowRequest:
-        try:
-            self.agent = validated_agent(self.agent)
-        except ValueError as exc:
-            raise InvalidShow(str(exc)) from exc
+        self.agent = validated_agent(self.agent, InvalidShow)
         if self.wait_for_acknowledge and not self.acknowledge_button:
             raise InvalidShow("wait_for_acknowledge requires acknowledge_button")
         if self.slides is not None:

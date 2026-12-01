@@ -437,6 +437,7 @@ class LiveSession(LiveBase):
             title=old.title,
             files=files,
             root=old.root,
+            agent=old.agent,
         )
         try:
             request.validated()

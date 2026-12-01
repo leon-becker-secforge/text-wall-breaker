@@ -137,10 +137,7 @@ class ReviewRequest(BaseModel):
     def validated(self) -> ReviewRequest:
         if self._validated:
             return self
-        try:
-            self.agent = validated_agent(self.agent)
-        except ValueError as exc:
-            raise InvalidReview(str(exc)) from exc
+        self.agent = validated_agent(self.agent, InvalidReview)
         if not self.pages:
             raise InvalidReview("pages is empty; give pages, or repo to diff a git repository")
         seen: set[str] = set()

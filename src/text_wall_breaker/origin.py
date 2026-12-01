@@ -25,15 +25,15 @@ AGENT_DESCRIPTION = (
 )
 
 
-def validated_agent(agent: str | None) -> str | None:
-    """`agent` trimmed, or None if it is empty; ValueError if it is not one short line."""
+def validated_agent(agent: str | None, error: type[ValueError] = ValueError) -> str | None:
+    """`agent` trimmed, or None if it is empty; `error` if it is not one short line."""
     if agent is None or not agent.strip():
         return None
     agent = agent.strip()
-    if "\n" in agent or "\r" in agent:
-        raise ValueError("agent spans several lines; it is one line")
+    if len(agent.splitlines()) > 1:
+        raise error("agent spans several lines; it is one line")
     if len(agent) > AGENT_MAX_CHARS:
-        raise ValueError(
+        raise error(
             f"agent has {len(agent)} characters; the limit is {AGENT_MAX_CHARS}, so shorten it"
         )
     return agent
@@ -42,22 +42,27 @@ def validated_agent(agent: str | None) -> str | None:
 def render_origin(agent: str | None, directory: str | Path | None) -> str:
     """The origin's HTML for work in `directory` (default: the working directory)."""
     project, branch, worktree = describe_checkout(Path(directory) if directory else Path.cwd())
-    parts = [f"<b>{html.escape(project)}</b>"]
-    plain = [project]
+    segments = [("", project)]
     if branch:
         where = branch
         if worktree:
             where += " (worktree)" if worktree == branch else f" (worktree {worktree})"
-        parts.append(f'<span class="sep">\u203a</span>{html.escape(where)}')
-        plain.append(f" \u203a {where}")
+        segments.append(("\u203a", where))
     elif worktree:
-        parts.append(f'<span class="sep">\u203a</span>worktree {html.escape(worktree)}')
-        plain.append(f" \u203a worktree {worktree}")
+        segments.append(("\u203a", f"worktree {worktree}"))
     if agent:
-        parts.append(
-            f'<span class="sep">\u00b7</span><span class="agent">{html.escape(agent)}</span>'
-        )
-        plain.append(f" \u00b7 {agent}")
-    # The line is cut with an ellipsis when it does not fit; hovering shows all of it.
-    title = html.escape("".join(plain), quote=True)
-    return f'<div class="twb-origin" title="{title}">{"".join(parts)}</div>'
+        segments.append(("\u00b7", agent))
+    pieces = []
+    for sep, text in segments:
+        safe = html.escape(text)
+        if not sep:
+            pieces.append(f"<b>{safe}</b>")
+        elif text == agent:
+            pieces.append(f'<span class="sep">{sep}</span><span class="agent">{safe}</span>')
+        else:
+            pieces.append(f'<span class="sep">{sep}</span>{safe}')
+    # The tooltip carries the text the line may clip.
+    title = html.escape(
+        " ".join(f"{sep} {text}" if sep else text for sep, text in segments), quote=True
+    )
+    return f'<div class="twb-origin" title="{title}">{"".join(pieces)}</div>'

@@ -20,7 +20,14 @@ from pathlib import Path
 
 from .diff import expansion_lines
 
-__all__ = ["MAX_FILE_BYTES", "MAX_TOTAL_BYTES", "GitDiffError", "pages_from_git", "repo_root"]
+__all__ = [
+    "MAX_FILE_BYTES",
+    "MAX_TOTAL_BYTES",
+    "GitDiffError",
+    "describe_checkout",
+    "pages_from_git",
+    "repo_root",
+]
 
 _GIT_TIMEOUT_SECONDS = 30
 _FILE_HEADER = re.compile(r"^diff --git ", re.MULTILINE)
@@ -214,12 +221,13 @@ def describe_checkout(directory: Path) -> tuple[str, str | None, str | None]:
     git cannot name one (not a repository, detached HEAD, no git); the worktree is None
     outside such a worktree. Never raises: a page must open even where git does not work.
     """
-    directory = directory.expanduser().resolve()
     try:
+        directory = directory.expanduser().resolve()
         top_run = _git(directory, "rev-parse", "--show-toplevel", text=True)
         branch_run = _git(directory, "symbolic-ref", "--short", "-q", "HEAD", text=True)
-    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
-        return directory.name, None, None
+    except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired):
+        # `expanduser` and `resolve` raise RuntimeError and ValueError for `~nouser` and NUL.
+        return Path(directory).name, None, None
     if top_run.returncode != 0 or not top_run.stdout.strip():
         return directory.name, None, None
     top = Path(top_run.stdout.strip())
