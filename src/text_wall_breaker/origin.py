@@ -42,27 +42,27 @@ def validated_agent(agent: str | None, error: type[ValueError] = ValueError) -> 
 def render_origin(agent: str | None, directory: str | Path | None) -> str:
     """The origin's HTML for work in `directory` (default: the working directory)."""
     project, branch, worktree = describe_checkout(Path(directory) if directory else Path.cwd())
-    segments = [("", project)]
+    segments = [("project", "", project)]
     if branch:
         where = branch
         if worktree:
             where += " (worktree)" if worktree == branch else f" (worktree {worktree})"
-        segments.append(("\u203a", where))
+        segments.append(("where", "\u203a", where))
     elif worktree:
-        segments.append(("\u203a", f"worktree {worktree}"))
+        segments.append(("where", "\u203a", f"worktree {worktree}"))
     if agent:
-        segments.append(("\u00b7", agent))
+        segments.append(("agent", "\u00b7", agent))
     pieces = []
-    for sep, text in segments:
+    for role, sep, text in segments:
         safe = html.escape(text)
-        if not sep:
+        if role == "project":
             pieces.append(f"<b>{safe}</b>")
-        elif text == agent:
+        elif role == "agent":
             pieces.append(f'<span class="sep">{sep}</span><span class="agent">{safe}</span>')
         else:
             pieces.append(f'<span class="sep">{sep}</span>{safe}')
     # The tooltip carries the text the line may clip.
     title = html.escape(
-        " ".join(f"{sep} {text}" if sep else text for sep, text in segments), quote=True
+        " ".join(f"{sep} {text}" if sep else text for _, sep, text in segments), quote=True
     )
     return f'<div class="twb-origin" title="{title}">{"".join(pieces)}</div>'

@@ -180,3 +180,9 @@ def test_every_line_break_counts_as_several_lines(agent):
 def test_validated_agent_raises_the_callers_error_type():
     with pytest.raises(InvalidShow, match="several lines"):
         validated_agent("a\nb", InvalidShow)
+
+
+def test_a_label_equal_to_the_branch_does_not_style_the_branch_as_the_label(repo):
+    html = render_origin("main", repo)
+    assert html.count('class="agent"') == 1
+    assert html.index("main") < html.index('class="agent"')
