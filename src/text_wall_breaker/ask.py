@@ -104,9 +104,13 @@ class Option(BaseModel):
     """One choice on the page."""
 
     id: Annotated[
-        str,
-        Field(description="Stable identifier returned in `selected`. Never shown to the user."),
-    ]
+        str | None,
+        Field(
+            description="Optional stable identifier returned in `selected`; never shown "
+            'to the user. Omitted: the 1-based position as a string ("1", "2", ...). '
+            "Give a short slug to match answers by name."
+        ),
+    ] = None
     label: Annotated[
         str,
         Field(description="Short text; inline Markdown (bold, code, links) renders."),
@@ -141,8 +145,9 @@ class Option(BaseModel):
         bool,
         Field(
             description="The option you lean towards: it gets a Recommended badge and "
-            "its long body starts open, but stays unchecked for the user to pick. At "
-            "most one per question unless multi_select. Put the reason in caveat or body.",
+            "its long body starts open, but stays unchecked for the user to pick. Two "
+            "in one question without multi_select is an error. Put the reason in caveat "
+            "or body.",
         ),
     ] = False
 
@@ -221,6 +226,9 @@ class Question(BaseModel):
                 "it early and swallowed the rest of the call; check the quoting of "
                 "`header` and `question`, and pass options as the `options` argument"
             )
+        for position, option in enumerate(self.options, start=1):
+            if option.id is None:
+                option.id = str(position)
         recommended = sum(1 for option in self.options if option.recommended)
         if recommended > 1 and not self.multi_select:
             raise InvalidAsk(

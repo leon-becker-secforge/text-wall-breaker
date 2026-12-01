@@ -97,6 +97,21 @@ def test_duplicate_option_ids_are_rejected():
         request.validated()
 
 
+def test_omitted_option_ids_default_to_their_position():
+    request = AskRequest(
+        question="q",
+        options=[Option(label="A"), Option(id="mine", label="B"), Option(label="C")],
+    )
+    request.validated()
+    assert [option.id for option in request.options] == ["1", "mine", "3"]
+
+
+def test_omitted_option_id_colliding_with_a_given_one_is_rejected():
+    request = AskRequest(question="q", options=[Option(label="A"), Option(id="1", label="B")])
+    with pytest.raises(InvalidAsk, match="duplicate"):
+        request.validated()
+
+
 @pytest.mark.parametrize(
     ("kwargs", "match"),
     [

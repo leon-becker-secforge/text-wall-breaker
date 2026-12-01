@@ -5,6 +5,15 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 
+### Changed
+
+- An `ask` option's `id` is optional. Omitted, it is the option's 1-based position as a
+  string (`"1"`, `"2"`); an id that collides with a generated one is rejected as a
+  duplicate.
+- The tool schemas say more plainly what agents got wrong: two `recommended` options
+  without `multi_select` are an error, `live` takes `replies` as a list of `{to, text}`
+  (there is no `reply`), and `questions` is a list of objects, not a JSON string.
+
 ## [0.24.0] - 2026-11-25
 
 ### Fixed

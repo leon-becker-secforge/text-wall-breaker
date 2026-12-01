@@ -174,7 +174,8 @@ async def ask(
     questions: Annotated[
         list[Question] | None,
         Field(
-            description="Several questions on one page. Set instead of "
+            description="Several questions on one page, as a list of objects (not a "
+            "JSON string). Set instead of "
             "question/options/multi_select/allow_free_text; the result is "
             '{"answers": [...]}.'
         ),
@@ -438,7 +439,13 @@ class LiveReply(BaseModel):
 @server.tool(name="live", description=LIVE_DESCRIPTION)
 async def live(
     session: Annotated[str, Field(description="The id `review` or `ask` returned under `live`.")],
-    replies: Annotated[list[LiveReply] | None, Field(description="Messages to post.")] = None,
+    replies: Annotated[
+        list[LiveReply] | None,
+        Field(
+            description="Messages to post: a list of `{to, text}` objects, even for one "
+            "message. There is no `reply` argument."
+        ),
+    ] = None,
     refresh: Annotated[
         bool,
         Field(
