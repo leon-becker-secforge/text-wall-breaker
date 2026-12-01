@@ -13,6 +13,9 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
 - The tool schemas say more plainly what agents got wrong: two `recommended` options
   without `multi_select` are an error, `live` takes `replies` as a list of `{to, text}`
   (there is no `reply`), and `questions` is a list of objects, not a JSON string.
+- An unexpected exception in a tool reaches the agent as `<ExceptionType>: <message>`
+  (`<ExceptionType> (no message; see the server log)` when it has none) and is logged
+  with its traceback. Before, a bare `TimeoutError` showed only "Error executing tool".
 
 ## [0.24.0] - 2026-11-25
 

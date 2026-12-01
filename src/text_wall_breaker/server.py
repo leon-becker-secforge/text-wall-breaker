@@ -11,8 +11,8 @@ from __future__ import annotations
 
 import sys
 import threading
-from collections.abc import Callable
-from functools import partial
+from collections.abc import Awaitable, Callable
+from functools import partial, wraps
 from pathlib import Path
 from typing import Annotated, Any, Protocol, cast
 
@@ -144,6 +144,31 @@ async def _blocking[T](
     return result
 
 
+def _explained[**P, R](tool: Callable[P, Awaitable[R]]) -> Callable[P, Awaitable[R]]:
+    """Turn an unexpected exception of `tool` into a `ToolError` that says what it was.
+
+    The client shows only `str(exc)`, which is empty for a bare `TimeoutError` or
+    `KeyError()`, leaving the agent an error with nothing to correct. `ToolError` passes
+    through unchanged; cancellation is a `BaseException` and is not caught.
+    """
+
+    @wraps(tool)
+    async def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+        try:
+            return await tool(*args, **kwargs)
+        except ToolError:
+            raise
+        except Exception as exc:
+            logger.exception("tool %s failed unexpectedly", tool.__name__)
+            detail = str(exc)
+            name = type(exc).__name__
+            raise ToolError(
+                f"{name}: {detail}" if detail else f"{name} (no message; see the server log)"
+            ) from exc
+
+    return wrapper
+
+
 def environment_problem() -> str | None:
     """Return why this host cannot show a page, or None if it can.
 
@@ -156,6 +181,7 @@ def environment_problem() -> str | None:
 
 
 @server.tool(name="ask", description=ASK_DESCRIPTION)
+@_explained
 async def ask(
     question: Annotated[
         str,
@@ -239,6 +265,7 @@ async def ask(
 
 
 @server.tool(name="show", description=SHOW_DESCRIPTION)
+@_explained
 async def show(
     content: Annotated[str, Field(description="What to show, as Markdown.")] = "",
     slides: Annotated[
@@ -306,12 +333,14 @@ def twb_review(base: str | None = None) -> str:
 
 
 @server.tool(name="show_status", description=SHOW_STATUS_DESCRIPTION)
+@_explained
 async def show_status_tool() -> ShowStatusResult:
     # cast: show_status returns a dict that has exactly the TypedDict keys.
     return cast(ShowStatusResult, show_status())
 
 
 @server.tool(name="review", description=REVIEW_DESCRIPTION)
+@_explained
 async def review(
     pages: Annotated[
         list[Page] | None,
@@ -437,6 +466,7 @@ class LiveReply(BaseModel):
 
 
 @server.tool(name="live", description=LIVE_DESCRIPTION)
+@_explained
 async def live(
     session: Annotated[str, Field(description="The id `review` or `ask` returned under `live`.")],
     replies: Annotated[

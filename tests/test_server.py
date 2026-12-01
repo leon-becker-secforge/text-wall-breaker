@@ -347,3 +347,24 @@ def test_twb_review_prompt_takes_an_explicit_base():
 def test_the_removed_allow_defer_argument_is_rejected():
     with pytest.raises(ToolError, match="allow_defer"):
         anyio.run(server.call_tool, "ask", {"question": "q", "allow_defer": True})
+
+
+def test_unexpected_exception_becomes_a_tool_error_with_its_type():
+    @server_module._explained
+    async def timing_out() -> None:
+        raise TimeoutError
+
+    @server_module._explained
+    async def keyed() -> None:
+        raise KeyError("x")
+
+    @server_module._explained
+    async def given() -> None:
+        raise ToolError("as given")
+
+    with pytest.raises(ToolError, match=r"^TimeoutError \(no message"):
+        anyio.run(timing_out)
+    with pytest.raises(ToolError, match=r"^KeyError: 'x'"):
+        anyio.run(keyed)
+    with pytest.raises(ToolError, match=r"^as given$"):
+        anyio.run(given)
