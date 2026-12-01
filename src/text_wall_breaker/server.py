@@ -48,6 +48,7 @@ from .live_common import LiveCall, LiveError, Reply, no_such_session
 from .log import configure as configure_logging
 from .log import logger
 from .opener import find_opener
+from .origin import AGENT_DESCRIPTION
 from .results import AskResult, LiveResult, ReviewResult, ShowResult, ShowStatusResult
 from .review import (
     InvalidReview,
@@ -230,6 +231,7 @@ async def ask(
             "up, for `live` calls."
         ),
     ] = False,
+    agent: Annotated[str | None, Field(description=AGENT_DESCRIPTION)] = None,
     project: Annotated[
         str | None,
         Field(
@@ -250,6 +252,7 @@ async def ask(
         resume=resume,
         live=live,
         project=project,
+        agent=agent,
     )
     try:
         request.validated()
@@ -297,6 +300,7 @@ async def show(
             "acknowledge_button. Left false, check the click later with show_status."
         ),
     ] = False,
+    agent: Annotated[str | None, Field(description=AGENT_DESCRIPTION)] = None,
     ctx: Context | None = None,
 ) -> ShowResult:
     request = ShowRequest(
@@ -308,6 +312,7 @@ async def show(
         save_button=save_button,
         acknowledge_button=acknowledge_button,
         wait_for_acknowledge=wait_for_acknowledge,
+        agent=agent,
     )
     try:
         request.validated()
@@ -391,6 +396,7 @@ async def review(
             "for `live` calls."
         ),
     ] = False,
+    agent: Annotated[str | None, Field(description=AGENT_DESCRIPTION)] = None,
     ctx: Context | None = None,
 ) -> ReviewResult:
     if repo is None and (git_range is not None or paths):
@@ -417,6 +423,7 @@ async def review(
         title=title,
         files=files,
         root=repo,
+        agent=agent,
     )
 
     def start_live(session: SessionListener, generation: int) -> dict[str, Any]:

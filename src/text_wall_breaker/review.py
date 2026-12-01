@@ -34,6 +34,7 @@ from .diff import (
     shown_new_side,
 )
 from .listener import LoopbackListener, SessionListener, Submission
+from .origin import render_origin, validated_agent
 from .page import (
     ReviewNote,
     ReviewPage,
@@ -127,6 +128,7 @@ class ReviewRequest(BaseModel):
     files: dict[str, str] = {}
     # The repository the `repo` source diffed: where a rendered view finds its images.
     root: str | None = None
+    agent: str | None = None
     # Notes as page data, once checked: validating parses every diff, and the tool, the
     # run and the page builder all ask. A request is not changed after it is built.
     _notes: dict[str, list[ReviewNote]] | None = PrivateAttr(default=None)
@@ -135,6 +137,10 @@ class ReviewRequest(BaseModel):
     def validated(self) -> ReviewRequest:
         if self._validated:
             return self
+        try:
+            self.agent = validated_agent(self.agent)
+        except ValueError as exc:
+            raise InvalidReview(str(exc)) from exc
         if not self.pages:
             raise InvalidReview("pages is empty; give pages, or repo to diff a git repository")
         seen: set[str] = set()
@@ -259,6 +265,7 @@ def _build_html(
         status_url=status_url,
         generation=generation,
         live=live if status_url else "off",
+        origin=render_origin(request.agent, request.root),
     )
 
 

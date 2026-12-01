@@ -30,6 +30,7 @@ from pydantic import BaseModel
 from . import config
 from .ask import BrowserUnavailable, not_delivered, open_in_browser
 from .listener import LoopbackListener, SessionListener, Submission
+from .origin import render_origin, validated_agent
 from .page import (
     build_show_page,
     read_saved_theme,
@@ -68,8 +69,13 @@ class ShowRequest(BaseModel):
     save_button: bool = True
     acknowledge_button: bool = True
     wait_for_acknowledge: bool = False
+    agent: str | None = None
 
     def validated(self) -> ShowRequest:
+        try:
+            self.agent = validated_agent(self.agent)
+        except ValueError as exc:
+            raise InvalidShow(str(exc)) from exc
         if self.wait_for_acknowledge and not self.acknowledge_button:
             raise InvalidShow("wait_for_acknowledge requires acknowledge_button")
         if self.slides is not None:
@@ -107,6 +113,7 @@ def _build_html(
         submit_url=submit_url,
         status_url=status_url,
         generation=generation,
+        origin=render_origin(request.agent, None),
     )
 
 

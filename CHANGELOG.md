@@ -5,6 +5,14 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 
+### Added
+
+- Every `ask`, `show` and `review` page opens with one muted line saying who is asking:
+  the project and git branch (the main project for a worktree under `.claude/worktrees`),
+  both derived by the server, and the optional `agent` argument, one line of at most 80
+  characters such as `Reviewer subagent, GT-507 reload fix`. A longer or multi-line label
+  is rejected; a resumed `ask` and a live session keep theirs.
+
 ### Changed
 
 - An `ask` option's `id` is optional. Omitted, it is the option's 1-based position as a

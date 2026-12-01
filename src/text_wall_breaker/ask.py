@@ -50,6 +50,7 @@ from .live_common import LiveError
 from .log import active_log
 from .markdown import LONG_QUESTION_CHARS, first_paragraph
 from .opener import BrowserUnavailable, find_opener
+from .origin import render_origin, validated_agent
 from .page import (
     build_multi_page,
     build_page,
@@ -301,6 +302,7 @@ class AskRequest(BaseModel):
     resume: str | None = None
     live: bool = False
     project: str | None = None
+    agent: str | None = None
     free_text: str | None = None  # prefill of the single-question shorthand; set by resume only
 
     @model_validator(mode="after")
@@ -322,9 +324,14 @@ class AskRequest(BaseModel):
                 or self.header.strip()
                 or self.live
                 or self.project is not None
+                or self.agent is not None
             ):
                 raise InvalidAsk("resume reopens an earlier ask and takes nothing else")
             return self
+        try:
+            self.agent = validated_agent(self.agent)
+        except ValueError as exc:
+            raise InvalidAsk(str(exc)) from exc
         if self.questions is not None:
             if self.question.strip() or self.options:
                 raise InvalidAsk("set either question/options or questions, not both")
@@ -481,6 +488,7 @@ def _build_html(
     path. `live` is "offer" (the operator may start a discussion) or "on" (one has started).
     """
     glossary = load_glossary(request.project) if config.current.glossary else None
+    origin = render_origin(request.agent, request.project)
     if request.questions is None:
         step = steps[0]
         return build_page(
@@ -496,6 +504,7 @@ def _build_html(
             generation=generation,
             live=live,
             glossary=glossary,
+            origin=origin,
         )
     return build_multi_page(
         questions=[
@@ -518,6 +527,7 @@ def _build_html(
         generation=generation,
         live=live,
         glossary=glossary,
+        origin=origin,
     )
 
 
@@ -550,6 +560,7 @@ class _Draft:
     answers: list[Any]
     saved: float
     project: str | None
+    agent: str | None
 
 
 _drafts: dict[str, _Draft] = {}
@@ -563,6 +574,7 @@ def _save_draft(
     multi: bool,
     progress: dict[str, Any] | None,
     project: str | None,
+    agent: str | None = None,
 ) -> str | None:
     """Keep the answer a page last reported, returning its `resume` id.
 
@@ -582,7 +594,13 @@ def _save_draft(
         while len(_drafts) >= _DRAFT_LIMIT:
             del _drafts[next(iter(_drafts))]
         _drafts[draft_id] = _Draft(
-            steps=list(steps), header=header, multi=multi, answers=raw, saved=now, project=project
+            steps=list(steps),
+            header=header,
+            multi=multi,
+            answers=raw,
+            saved=now,
+            project=project,
+            agent=agent,
         )
     return draft_id
 
@@ -616,7 +634,9 @@ def _resumed_request(request: AskRequest) -> AskRequest:
             )
         )
     if draft.multi:
-        return AskRequest(questions=steps, header=draft.header, project=draft.project)
+        return AskRequest(
+            questions=steps, header=draft.header, project=draft.project, agent=draft.agent
+        )
     only = steps[0]
     return AskRequest(
         question=only.question,
@@ -625,6 +645,7 @@ def _resumed_request(request: AskRequest) -> AskRequest:
         allow_free_text=only.allow_free_text,
         free_text=only.free_text,
         project=draft.project,
+        agent=draft.agent,
     )
 
 
@@ -643,9 +664,12 @@ def _unanswered(
     multi: bool,
     progress: dict[str, Any] | None,
     project: str | None,
+    agent: str | None = None,
 ) -> dict[str, Any]:
     """Return `result` (cancelled or abandoned), plus a `resume` id if a draft can resume."""
-    draft_id = _save_draft(steps, header, multi=multi, progress=progress, project=project)
+    draft_id = _save_draft(
+        steps, header, multi=multi, progress=progress, project=project, agent=agent
+    )
     return {**result, "resume": draft_id} if draft_id else result
 
 
@@ -656,6 +680,7 @@ def _interrupted(
     multi: bool,
     header: str,
     project: str | None,
+    agent: str | None = None,
 ) -> dict[str, Any]:
     """Return the answer to an ask the user stopped at one question.
 
@@ -674,7 +699,7 @@ def _interrupted(
     answers = answers[: max([stop, *entered]) + 1]
     answers[stop]["interrupted"] = True
     result: dict[str, Any] = {"answers": answers}
-    draft_id = _save_draft(steps, header, multi=True, progress=data, project=project)
+    draft_id = _save_draft(steps, header, multi=True, progress=data, project=project, agent=agent)
     if draft_id:
         result["resume"] = draft_id
     return result
@@ -688,12 +713,17 @@ def _answer_from_submission(
     header: str = "",
     progress: dict[str, Any] | None = None,
     project: str | None = None,
+    agent: str | None = None,
 ) -> dict[str, Any]:
     if submission is None or submission.kind == "cancel":
         outcome = {"abandoned": True} if submission is None else {"cancelled": True}
-        return _unanswered(outcome, steps, header, multi=multi, progress=progress, project=project)
+        return _unanswered(
+            outcome, steps, header, multi=multi, progress=progress, project=project, agent=agent
+        )
     if submission.kind == "interrupt":
-        return _interrupted(steps, submission.data, multi=multi, header=header, project=project)
+        return _interrupted(
+            steps, submission.data, multi=multi, header=header, project=project, agent=agent
+        )
     if not multi:
         return _extract_answer(steps[0], submission.data)
     return {"answers": _extract_answers(steps, submission.data.get("answers"))}
@@ -734,6 +764,8 @@ def _start_live(
             options=new.options,
             multi_select=new.multi_select,
             allow_free_text=new.allow_free_text,
+            project=request.project,
+            agent=request.agent,
         )
         return (
             lambda generation: _build_html(
@@ -759,6 +791,7 @@ def _start_live(
             header=request.header,
             progress=session.progress(),
             project=request.project,
+            agent=request.agent,
         ),
         prepare_refresh=prepare_refresh,
     )
@@ -805,6 +838,7 @@ def _run_ask_reusing_tab(
         header=request.header,
         progress=session.progress(),
         project=request.project,
+        agent=request.agent,
     )
 
 
@@ -839,6 +873,7 @@ def _run_ask_with_new_tab(request: AskRequest, steps: list[Question]) -> dict[st
         header=request.header,
         progress=progress,
         project=request.project,
+        agent=request.agent,
     )
 
 

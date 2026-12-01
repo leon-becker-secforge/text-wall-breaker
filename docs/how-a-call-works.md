@@ -73,3 +73,25 @@ Send. It does not copy anything to the clipboard on
 its own; copying is left to the user. `show`'s own fallback only reports the failure,
 without a textarea, there is nothing to lose the way an unreachable answer would be,
 since the report itself is still on screen either way.
+
+## The origin line
+
+Every `ask`, `show` and `review` page opens with one muted line saying who is asking, so
+the user can tell several callers apart:
+
+```
+medicus › GT-507_reload_archive_on_evicted_assets · Reviewer subagent, GT-507 reload fix
+```
+
+- **Project and branch** come from the server, not the agent: the folder of the git
+  repository the call works in (`ask`'s `project`, `review`'s `repo`, else the server's
+  working directory) and its checked-out branch. In a worktree under
+  `<project>/.claude/worktrees/<name>`, the project is the main repository's folder and the
+  line says `(worktree)`. Outside git only the folder name shows; a detached HEAD shows no
+  branch.
+- **The label** is the optional `agent` argument: one line of at most 80 characters, such
+  as `Reviewer subagent, GT-507 reload fix`. A longer or multi-line value is rejected with a
+  message saying so; an empty one counts as omitted. A resumed `ask` keeps its label.
+- A line too long for the page ends in an ellipsis and stays clear of the buttons in the
+  top-right corner.
+- `live` takes no argument of its own: its pages keep the origin of the session's first call.

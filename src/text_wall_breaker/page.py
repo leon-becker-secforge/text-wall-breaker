@@ -228,6 +228,7 @@ def build_show_page(
     submit_url: str | None = None,
     status_url: str | None = None,
     generation: int = 0,
+    origin: str = "",
 ) -> str:
     """Return the complete HTML document for one `show` call.
 
@@ -249,6 +250,7 @@ def build_show_page(
     css = (
         _load_asset("base.css")
         + _load_asset("actions.css")
+        + _load_asset("origin.css")
         + _load_asset("show.css")
         + _load_asset("tokens.css")
     )
@@ -283,6 +285,7 @@ def build_show_page(
             "__THEME_ATTR__": _theme_attr(theme),
             "__MAIN_EXTRA__": ' class="twb-wide"' if wide else "",
             "__TITLE__": html.escape(title, quote=True),
+            "__ORIGIN__": origin,
             "__CONTENT__": content_html,
             "__DECK_SCRIPT__": _deck_script(slides is not None),
             "__MERMAID__": _mermaid_script(_needs_mermaid(content_html)),
@@ -775,6 +778,7 @@ def build_review_page(
     status_url: str | None = None,
     generation: int = 0,
     live: str = "off",
+    origin: str = "",
 ) -> str:
     """Return the complete HTML document for one `review` call.
 
@@ -802,6 +806,7 @@ def build_review_page(
     css = (
         _load_asset("base.css")
         + _load_asset("actions.css")
+        + _load_asset("origin.css")
         + _load_asset("review.css")
         + _load_asset("tokens.css")
         + _load_asset("export.css")
@@ -822,6 +827,7 @@ def build_review_page(
             "__CSS__": css,
             "__THEME_ATTR__": _theme_attr(theme),
             "__TITLE__": html.escape(title, quote=True),
+            "__ORIGIN__": origin,
             "__HEADER_BLOCK__": header_html,
             "__CONTENT__": content_html,
             "__BODY_CLASS__": ' class="twb-has-files"' if with_files else "",
@@ -906,6 +912,7 @@ def _glossary_assets(glossary: list[dict[str, str]] | None) -> tuple[str, str]:
 #   see the module docstring for why this stopped composing onto base.css's `.card` and
 #   `.theme-toggle`. multi.css is layered onto it (not merged) for the wizard page only:
 #   a progress bar in place of the single question.
+# - origin.css: the origin line above every page type (origin.py).
 # - export.css: the export button and popover of ask, the wizard and review (export.js).
 # - show.css and review.css deliberately duplicate ask.css's palette, font, actions and
 #   fallback rules rather than share them, so a page does not carry rules for elements it
@@ -1255,6 +1262,7 @@ def build_page(
     generation: int = 0,
     live: str = "off",
     glossary: list[dict[str, str]] | None = None,
+    origin: str = "",
 ) -> str:
     """Return the complete HTML document for one `ask` call.
 
@@ -1281,6 +1289,7 @@ def build_page(
     css = (
         _load_asset("base.css")
         + _load_asset("actions.css")
+        + _load_asset("origin.css")
         + _load_asset("ask.css")
         + _load_asset("tokens.css")
         + _load_asset("export.css")
@@ -1328,6 +1337,7 @@ def build_page(
             "__THEME_ATTR__": _theme_attr(theme),
             "__MAIN_EXTRA__": ' class="twb-wide"' if wide else "",
             "__TITLE__": html.escape(title, quote=True),
+            "__ORIGIN__": origin,
             "__QUESTION_BLOCK__": question_block,
             "__OPTIONS__": options_html,
             "__FREE_TEXT__": free_text,
@@ -1561,6 +1571,7 @@ def build_multi_page(
     generation: int = 0,
     live: str = "off",
     glossary: list[dict[str, str]] | None = None,
+    origin: str = "",
 ) -> str:
     """Return the complete HTML document for an `ask` call carrying several questions.
 
@@ -1587,6 +1598,7 @@ def build_multi_page(
     css = (
         _load_asset("base.css")
         + _load_asset("actions.css")
+        + _load_asset("origin.css")
         + _load_asset("ask.css")
         + _load_asset("tokens.css")
         + _load_asset("multi.css")
@@ -1625,6 +1637,7 @@ def build_multi_page(
             "__THEME_ATTR__": _theme_attr(theme),
             "__MAIN_EXTRA__": ' class="twb-wide"' if wide else "",
             "__TITLE__": html.escape(title, quote=True),
+            "__ORIGIN__": origin,
             "__HEADER__": header_html,
             "__STEPS__": steps_html,
             "__INITIAL_LABEL__": html.escape(initial_label, quote=True),

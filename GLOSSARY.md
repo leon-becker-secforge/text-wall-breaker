@@ -12,6 +12,13 @@ Markdown shown above every question or page of a multi-step call, typically what
 already settled. Used by both an `ask` wizard and a `review` call.
 _Avoid_: context, preamble, settled panel
 
+**Origin**:
+Who is asking, shown as one muted line above every page that opens a tab (`ask`, `show`,
+`review`). Three parts: the **project** and **branch** the server derives itself, and an
+**agent label** the calling agent may declare, one short line naming the agent and its
+task. The operator reads it to tell several callers apart.
+_Avoid_: caller, sender, identity, agent info
+
 ### Asking
 
 **Option**:

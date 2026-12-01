@@ -115,6 +115,10 @@ Each page has a "Note on this file" box below its diff for a remark about the wh
 and an "Overall note" box below the pages holds one for the whole call; neither is tied to
 a line. Once Submit or Cancel is sent, nothing accepts further input.
 
+`agent` (optional) says which agent is asking; see
+[The origin line](how-a-call-works.md#the-origin-line). The project and branch come from
+`repo` when it is set.
+
 ## The `twb-review` prompt
 
 The server offers one MCP prompt, `twb-review`. It asks the agent to find the current

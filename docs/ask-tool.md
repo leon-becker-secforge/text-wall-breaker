@@ -23,7 +23,11 @@ run beside an `ask` is described in [The `live` tool](live-tool.md).
 
 `question` and each option's `body` are Markdown. `label` is short text with inline
 Markdown only (bold, code, links), in a pick question and in a ranking alike. `id` is what
-comes back in the answer, so an answer stays stable when a label is reworded.
+comes back in the answer, so an answer stays stable when a label is reworded. It is
+optional: an option without one gets its 1-based position as a string (`"1"`, `"2"`).
+
+`agent` (optional, one line of at most 80 characters) says which agent is asking; see
+[The origin line](how-a-call-works.md#the-origin-line).
 
 `options` may be empty only when `allow_free_text` is true; otherwise the page would
 have no way to answer and the call is rejected before anything opens.

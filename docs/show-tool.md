@@ -17,6 +17,9 @@ It does not cover the tool that waits for an answer, which is
 }
 ```
 
+`agent` (optional) says which agent is asking; see
+[The origin line](how-a-call-works.md#the-origin-line).
+
 `content` is Markdown, rendered the same way `ask`'s `question` is. Unlike `ask`, `show`
 doesn't wait for anything by default, it opens the page and returns as soon as the
 browser has it, so it's the tool to reach for when a result only needs to be read, not

@@ -206,6 +206,31 @@ def repo_root(repo: str) -> Path:
     return top
 
 
+def describe_checkout(directory: Path) -> tuple[str, str | None, str | None]:
+    """The (project, branch, worktree) a page shows as its origin, for work in `directory`.
+
+    The project is the folder of the repository, or of the checkout's main repository when
+    it is a worktree under `<project>/.claude/worktrees/<name>`. The branch is None when
+    git cannot name one (not a repository, detached HEAD, no git); the worktree is None
+    outside such a worktree. Never raises: a page must open even where git does not work.
+    """
+    directory = directory.expanduser().resolve()
+    try:
+        top_run = _git(directory, "rev-parse", "--show-toplevel", text=True)
+        branch_run = _git(directory, "symbolic-ref", "--short", "-q", "HEAD", text=True)
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+        return directory.name, None, None
+    if top_run.returncode != 0 or not top_run.stdout.strip():
+        return directory.name, None, None
+    top = Path(top_run.stdout.strip())
+    branch = (branch_run.stdout.strip() or None) if branch_run.returncode == 0 else None
+    parts = top.parts
+    for index in range(1, len(parts) - 2):
+        if parts[index] == ".claude" and parts[index + 1] == "worktrees":
+            return parts[index - 1], branch, parts[index + 2]
+    return top.name, branch, None
+
+
 def _git_dir_of(top: Path) -> str | None:
     try:
         completed = _git(top, "rev-parse", "--absolute-git-dir", text=True)

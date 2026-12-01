@@ -1,0 +1,8 @@
+/* The origin line (origin.py): project, branch and agent label, one muted line above the
+   page. The right padding keeps it clear of the buttons in the top-right corner (theme
+   toggle, export); a long label is cut with an ellipsis rather than wrapped. */
+.twb-origin { margin: 0 0 12px; padding-right: 74px; font-size: 12.5px;
+  color: var(--ntw-fg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.twb-origin b { color: var(--ntw-fg); }
+.twb-origin .sep { margin: 0 .5em; opacity: .6; }
+.twb-origin .agent { color: var(--ntw-accent); font-weight: 600; }
