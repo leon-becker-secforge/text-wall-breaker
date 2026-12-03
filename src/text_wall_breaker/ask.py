@@ -216,7 +216,7 @@ class Question(BaseModel):
             raise InvalidAsk(
                 f"{label}: options is empty but the question or header text contains "
                 'tool-argument JSON (`"options":`, `"label":` or `"questions":`). An '
-                "unescaped or stray `\\\"` in an earlier string argument probably closed "
+                'unescaped or stray `\\"` in an earlier string argument probably closed '
                 "it early and swallowed the rest of the call; check the quoting of "
                 "`header` and `question`, and pass options as the `options` argument"
             )
