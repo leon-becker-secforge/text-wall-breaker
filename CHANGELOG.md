@@ -5,6 +5,8 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-03
+
 ### Changed
 
 - An answered `ask` page says so in large type: a round icon and a title in the
