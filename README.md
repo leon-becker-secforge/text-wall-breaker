@@ -49,8 +49,11 @@ parser that renders `review`'s AsciiDoc view). A checkout runs on the version in
 Register it with Claude Code, from a checkout of this repository:
 
 ```bash
-claude mcp add text-wall-breaker -- uv run --directory /path/to/text-wall-breaker text-wall-breaker-mcp
+claude mcp add text-wall-breaker -- uv run --project /path/to/text-wall-breaker text-wall-breaker-mcp
 ```
+
+Use `--project`, not `--directory`: `--directory` moves the server into the checkout, so every
+page's origin line and the glossary lookup see this repository instead of the session's.
 
 Or straight from the Git repository, with no checkout (a tag pins a release):
 
@@ -117,7 +120,7 @@ checks above do. `text-wall-breaker-mcp --help` lists them.
 With `claude mcp add`, everything after `--` is the server's command line:
 
 ```bash
-claude mcp add text-wall-breaker -- uv run --directory /path/to/text-wall-breaker text-wall-breaker-mcp --accent '#2563eb' --no-glossary
+claude mcp add text-wall-breaker -- uv run --project /path/to/text-wall-breaker text-wall-breaker-mcp --accent '#2563eb' --no-glossary
 ```
 
 In an `.mcp.json`, the options go in `args`:
@@ -152,7 +155,7 @@ that hands the target to a Windows program therefore opens such a page only if t
 understands Linux paths. Pages on the shared tab are loopback URLs and are unaffected.
 
 ```bash
-claude mcp add text-wall-breaker -- uv run --directory /path/to/text-wall-breaker text-wall-breaker-mcp --opener "firefox --new-tab"
+claude mcp add text-wall-breaker -- uv run --project /path/to/text-wall-breaker text-wall-breaker-mcp --opener "firefox --new-tab"
 ```
 
 ### Accent colour
@@ -163,7 +166,7 @@ focus rings) defaults to green, for `ask`, `show`, and `review` alike. `--accent
 command line, where an unquoted `#` can start a comment:
 
 ```bash
-claude mcp add text-wall-breaker -- uv run --directory /path/to/text-wall-breaker text-wall-breaker-mcp --accent '#2563eb'
+claude mcp add text-wall-breaker -- uv run --project /path/to/text-wall-breaker text-wall-breaker-mcp --accent '#2563eb'
 ```
 
 The text colour on top of the accent (e.g. the submit button's label) and the tint
