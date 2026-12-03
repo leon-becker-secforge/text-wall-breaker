@@ -160,7 +160,7 @@ def _explained[**P, R](tool: Callable[P, Awaitable[R]]) -> Callable[P, Awaitable
         except ToolError:
             raise
         except Exception as exc:
-            logger.exception("tool %s failed unexpectedly", tool.__name__)
+            logger.exception("tool %s failed unexpectedly", wrapper.__name__)
             detail = str(exc)
             name = type(exc).__name__
             raise ToolError(

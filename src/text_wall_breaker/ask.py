@@ -152,6 +152,13 @@ class Option(BaseModel):
         ),
     ] = False
 
+    @property
+    def key(self) -> str:
+        """`id`, typed as filled in: `AskStep.validated` gives every option one."""
+        if self.id is None:
+            raise RuntimeError("option id read before AskStep.validated")
+        return self.id
+
 
 _OPTIONS_JSON_IN_TEXT = re.compile(r'"(?:options|label|questions)"\s*:')
 
@@ -244,7 +251,7 @@ class Question(BaseModel):
             )
         seen: set[str] = set()
         for option in self.options:
-            if not option.id.strip():
+            if not option.key.strip():
                 raise InvalidAsk(f"{label}: every option needs a non-empty id")
             if not option.label.strip():
                 raise InvalidAsk(f"{label}: option {option.id!r} has an empty label")
@@ -262,7 +269,7 @@ class Question(BaseModel):
                     )
             if option.id in seen:
                 raise InvalidAsk(f"{label}: duplicate option id {option.id!r}")
-            seen.add(option.id)
+            seen.add(option.key)
         return self
 
     def _validate_rank(self, label: str) -> None:
@@ -430,7 +437,7 @@ def _ranking(step: Question, raw: object) -> dict[str, Any]:
     here, a missing one going to the end of `order` or into `unsorted`, in the order
     the agent gave the options. An id in both `order` and `excluded` stays in `order`.
     """
-    ids = [option.id for option in step.options]
+    ids = [option.key for option in step.options]
     raw = raw if isinstance(raw, dict) else {}
     tiers = step.tiers
     if tiers is None:
@@ -752,7 +759,7 @@ def _start_live(
             new.validated(label="refresh")
         except InvalidAsk as exc:
             raise LiveError(str(exc)) from exc
-        ids = {option.id for option in new.options}
+        ids = {option.key for option in new.options}
         picked = (session.progress() or {}).get("selected")
         dropped = [i for i in picked if i not in ids] if isinstance(picked, list) else []
         steps[0] = new
@@ -780,7 +787,7 @@ def _start_live(
     live = LiveAsk(
         session,
         generation=generation,
-        questions=[(step.id, {option.id for option in step.options}) for step in steps],
+        questions=[(step.id, {option.key for option in step.options}) for step in steps],
         build_result=lambda submission: _answer_from_submission(
             steps,
             submission,

@@ -90,7 +90,7 @@ def test_every_page_type_carries_the_origin_line():
             options=[],
             multi_select=False,
             allow_free_text=True,
-            submit_url=None,
+            submit_url="http://127.0.0.1:1/s",
             origin=marker,
         ),
         "multi": page.build_multi_page(
