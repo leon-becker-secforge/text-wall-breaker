@@ -52,10 +52,12 @@ def test_empty_options_without_free_text_is_rejected():
         request.validated()
 
 
-@pytest.mark.parametrize("fragment", ['"options": [{"id": "a"}]', '{"label": "A"}'])
+@pytest.mark.parametrize(
+    "fragment", ['"options": [{"id": "a"}]', '{"label": "A"}', '"questions": [{"question": "q"}]']
+)
 def test_option_json_in_question_without_options_is_rejected(fragment):
     request = AskRequest(question=f"Pick one {fragment}", allow_free_text=True)
-    with pytest.raises(InvalidAsk, match="option JSON"):
+    with pytest.raises(InvalidAsk, match="tool-argument JSON"):
         request.validated()
 
 

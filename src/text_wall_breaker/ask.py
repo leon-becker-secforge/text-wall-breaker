@@ -146,7 +146,7 @@ class Option(BaseModel):
     ] = False
 
 
-_OPTIONS_JSON_IN_TEXT = re.compile(r'"(?:options|label)"\s*:')
+_OPTIONS_JSON_IN_TEXT = re.compile(r'"(?:options|label|questions)"\s*:')
 
 
 class Question(BaseModel):
@@ -214,9 +214,11 @@ class Question(BaseModel):
             # Only the combination: a question that quotes JSON, or an empty option
             # list on its own, stays valid.
             raise InvalidAsk(
-                f"{label}: options is empty but question contains option JSON "
-                '(`"options":` or `"label":`); pass options as the `options` '
-                "argument, not inside question"
+                f"{label}: options is empty but the question or header text contains "
+                'tool-argument JSON (`"options":`, `"label":` or `"questions":`). An '
+                "unescaped or stray `\\\"` in an earlier string argument probably closed "
+                "it early and swallowed the rest of the call; check the quoting of "
+                "`header` and `question`, and pass options as the `options` argument"
             )
         recommended = sum(1 for option in self.options if option.recommended)
         if recommended > 1 and not self.multi_select:
