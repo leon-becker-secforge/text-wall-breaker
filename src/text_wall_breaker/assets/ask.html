@@ -284,6 +284,7 @@ __FREE_TEXT__
     if (await send('interrupt', data)) {
       freeze(doneMessage('Stopped here. Claude reads your note first.'));
       document.title = '\u270b ' + BASE_TITLE;
+      showAnswered('stopped');
       startReusePolling();
     } else status.textContent = 'Not sent.';
   });
@@ -429,10 +430,21 @@ __FREE_TEXT__
   // "You can close this tab" is only true on the ordinary one-shot page, a reused tab
   // (STATUS_URL set) is about to reload itself for the next question instead. A tab whose
   // discussion started has left the shared session: nothing reloads it.
-  function doneMessage(base) {
+  function nextHint() {
     return STATUS_URL && !(window.twbAsk && window.twbAsk.liveStarted)
-      ? base + ' Waiting for the next question\u2026'
-      : base + ' You can close this tab.';
+      ? 'Waiting for the next question\u2026' : 'You can close this tab.';
+  }
+  function doneMessage(base) { return base + ' ' + nextHint(); }
+
+  // After the answer went out: the recap head (answered.js) above the read-only question.
+  function showAnswered(kind) {
+    window.twbAnswered({
+      kind: kind,
+      title: { sent: 'Answer sent', cancelled: 'Cancelled', stopped: 'Stopped here' }[kind],
+      summary: { sent: '', cancelled: 'Nothing was sent', stopped: 'Claude reads your note first' }[kind],
+      hint: nextHint(),
+      before: document.querySelector('main > .twb-question')
+    });
   }
 
   form.addEventListener('submit', async function (event) {
@@ -444,6 +456,7 @@ __FREE_TEXT__
     if (await send('submit', data)) {
       freeze(doneMessage('Answer sent.'));
       document.title = '\u2705 ' + BASE_TITLE;
+      showAnswered('sent');
       startReusePolling();
     } else status.textContent = 'Not sent.';
   });
@@ -453,6 +466,7 @@ __FREE_TEXT__
     if (await send('cancel', {})) {
       freeze(doneMessage('Cancelled.'));
       document.title = '\u2716 ' + BASE_TITLE;
+      showAnswered('cancelled');
       startReusePolling();
     } else status.textContent = 'Not sent.';
   });
@@ -482,6 +496,7 @@ __FREE_TEXT__
 }());
 </script>
 __LIVE_SCRIPT__
+__ANSWERED_SCRIPT__
 __EXPORT_SCRIPT__
 __MERMAID__
 </body>

@@ -914,6 +914,8 @@ def _glossary_assets(glossary: list[dict[str, str]] | None) -> tuple[str, str]:
 #   a progress bar in place of the single question.
 # - origin.css: the origin line above every page type (origin.py).
 # - export.css: the export button and popover of ask, the wizard and review (export.js).
+# - answered.css: ask's and the wizard's answered state, a recap head and the wizard's
+#   recap list (answered.js).
 # - show.css and review.css deliberately duplicate ask.css's palette, font, actions and
 #   fallback rules rather than share them, so a page does not carry rules for elements it
 #   never renders. review.css's own pieces (from `.twb-review-path` down) are a whole-row
@@ -1293,6 +1295,7 @@ def build_page(
         + _load_asset("ask.css")
         + _load_asset("tokens.css")
         + _load_asset("export.css")
+        + _load_asset("answered.css")
         + live_css
         + glossary_css
     )
@@ -1348,6 +1351,7 @@ def build_page(
             "__LIVE_MODE__": _js_string(live),
             "__LIVE_SCRIPT__": live_script,
             "__EXPORT_SCRIPT__": _export_script(),
+            "__ANSWERED_SCRIPT__": _script(_load_asset("answered.js")),
             "__MERMAID__": _mermaid_script(_needs_mermaid(question_html, options_html)),
         },
     )
@@ -1603,6 +1607,7 @@ def build_multi_page(
         + _load_asset("tokens.css")
         + _load_asset("multi.css")
         + _load_asset("export.css")
+        + _load_asset("answered.css")
         + live_css
         + glossary_css
     )
@@ -1652,6 +1657,7 @@ def build_multi_page(
             "__LIVE_MODE__": _js_string(live),
             "__LIVE_SCRIPT__": live_script,
             "__EXPORT_SCRIPT__": _export_script(),
+            "__ANSWERED_SCRIPT__": _script(_load_asset("answered.js")),
             "__MERMAID__": _mermaid_script(_needs_mermaid(header_html, steps_html)),
         },
     )

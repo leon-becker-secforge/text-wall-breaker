@@ -818,8 +818,17 @@ def test_wizard_segments_only_navigate_backwards():
     html = _multi_page()
     # An enabled segment is one before the current question; the script must never enable
     # the current or a later one, or a click could skip Next's answer check.
-    assert "seg.disabled = frozen || segmentsLocked || i >= current;" in html
+    # Only the recap of a final answer, where nothing can change, opens every segment.
+    assert "seg.disabled = recap ? false : frozen || segmentsLocked || i >= current;" in html
+    assert "if (recap) { browse(i); return; }" in html
     assert "if (frozen || segmentsLocked || i >= current) return;" in html
+
+
+def test_ask_pages_carry_the_answered_recap():
+    for html in (_page(), _multi_page()):
+        assert "window.twbAnswered = function" in html
+        assert ".twb-answered-head" in html
+        assert "showAnswered('sent')" in html
 
 
 def test_progress_fill_is_a_block_so_it_has_a_size():

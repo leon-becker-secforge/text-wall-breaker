@@ -5,6 +5,15 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 
+### Changed
+
+- An answered `ask` page says so in large type: a round icon and a title in the
+  outcome's colour (green for sent, amber for stopped, grey for cancelled), with the
+  time and whether the tab can be closed. The buttons go away. A page with several
+  questions shows a recap of every answer, skipped ones marked; a row opens its question
+  read-only, and the progress segments and `‹ ›` move between questions. Before, the
+  page froze on its last question with only a status line beside disabled buttons.
+
 ## [0.25.0] - 2026-12-01
 
 ### Added

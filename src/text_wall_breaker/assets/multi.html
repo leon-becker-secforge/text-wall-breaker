@@ -111,6 +111,8 @@ __STEPS__
   // The furthest step shown so far, for the progress report a `resume` draft is built from.
   var furthest = 0;
   var frozen = false;
+  // answered.js's recap once the answer is sent, cancelled or stopped; null before.
+  var recap = null;
 
   // The rest of a drawer's row selects too, like an option without a body. Only the
   // Details pill opens the drawer, and the keyboard: Enter on the focused row arrives as
@@ -360,19 +362,25 @@ __STEPS__
 
   // Filled = answered or already passed; the ring marks the current one. Only segments
   // before the current question are enabled, so a click can only go back, the same move
-  // as Back (forward stays with Next, which checks the answer on the way).
+  // as Back (forward stays with Next, which checks the answer on the way). Once the
+  // answer is final (`recap` set), every segment opens its question read-only, and a
+  // skipped one is hollow.
   function syncSegments() {
     segments.forEach(function (seg, i) {
-      seg.classList.toggle('twb-seg-done', i < current || stepAnswered(i));
+      var answered = stepAnswered(i);
+      seg.classList.toggle('twb-seg-done', recap ? answered : i < current || answered);
+      seg.classList.toggle('twb-seg-skipped', !!recap && !answered);
       seg.classList.toggle('twb-seg-cur', i === current);
       if (i === current) seg.setAttribute('aria-current', 'step');
       else seg.removeAttribute('aria-current');
-      seg.disabled = frozen || segmentsLocked || i >= current;
-      seg.title = i < current ? 'Back to question ' + (i + 1) : '';
+      seg.disabled = recap ? false : frozen || segmentsLocked || i >= current;
+      seg.title = recap ? 'Question ' + (i + 1) + (answered ? '' : ' (skipped)')
+                        : i < current ? 'Back to question ' + (i + 1) : '';
     });
   }
   segments.forEach(function (seg, i) {
     seg.addEventListener('click', function () {
+      if (recap) { browse(i); return; }
       if (frozen || segmentsLocked || i >= current) return;
       current = i;
       showStep(current);
@@ -514,6 +522,7 @@ __STEPS__
     if (await send('interrupt', data)) {
       freeze(doneMessage('Stopped here. Claude reads your note first.'));
       document.title = '\u270b ' + BASE_TITLE;
+      showAnswered('stopped');
       startReusePolling();
     } else status.textContent = 'Not sent.';
   });
@@ -652,10 +661,92 @@ __STEPS__
   // "You can close this tab" is only true on the ordinary one-shot page, a reused tab
   // (STATUS_URL set) is about to reload itself for the next question instead. A tab whose
   // discussion started has left the shared session: nothing reloads it.
-  function doneMessage(base) {
+  function nextHint() {
     return STATUS_URL && !(window.twbAsk && window.twbAsk.liveStarted)
-      ? base + ' Waiting for the next question\u2026'
-      : base + ' You can close this tab.';
+      ? 'Waiting for the next question\u2026' : 'You can close this tab.';
+  }
+  function doneMessage(base) { return base + ' ' + nextHint(); }
+
+  // What the recap shows for a question: the picked labels (a ranking's kept order, a
+  // tiers question's tiers) and the free text, quoted.
+  function labelText(node) {
+    var label = node.querySelector('.twb-option-label');
+    if (!label) return node.dataset.optionId;
+    var copy = label.cloneNode(true);
+    var tags = copy.querySelector('.twb-option-tags');
+    if (tags) tags.remove();
+    return copy.textContent.trim() || node.dataset.optionId;
+  }
+  function answerText(step) {
+    var parts = [];
+    var widget = stepRank(step);
+    if (widget && widget.classList.contains('twb-tiers')) {
+      widget.querySelectorAll('.twb-tier:not(.twb-tier-unsorted)').forEach(function (t) {
+        var items = Array.prototype.map.call(t.querySelectorAll('[data-option-id]'), labelText);
+        if (items.length) parts.push(t.dataset.tier + ': ' + items.join(', '));
+      });
+    } else if (widget) {
+      var kept = [];
+      Array.prototype.some.call(widget.children, function (n) {
+        if (n.classList.contains('twb-rank-cut')) return true;
+        kept.push(labelText(n));
+        return false;
+      });
+      if (kept.length) parts.push(kept.join(' \u203a '));
+    } else {
+      stepInputs(step).forEach(function (i) {
+        if (i.checked) parts.push(i.getAttribute('aria-label') || i.dataset.optionId);
+      });
+    }
+    var ft = stepFreeText(step);
+    if (ft && ft.value.trim()) parts.push('\u201c' + ft.value.trim() + '\u201d');
+    return parts.join(', ');
+  }
+
+  // One question of a final answer, read-only: no visit counted, nothing re-enabled.
+  function browse(index) {
+    if (index < 0 || index >= STEP_COUNT) return;
+    current = index;
+    steps.forEach(function (el, i) { el.classList.toggle('twb-step-active', i === index); });
+    progressLabel.textContent = 'Question ' + (index + 1) + ' of ' + STEP_COUNT;
+    progressLabel.setAttribute('aria-valuenow', index + 1);
+    progressLabel.setAttribute('aria-valuetext', progressLabel.textContent);
+    syncSegments();
+    recap.moved(index);
+    if (window.twbAsk && window.twbAsk.onStep) window.twbAsk.onStep();
+  }
+
+  // After the answer went out (sent, cancelled or stopped), the recap replaces the wizard.
+  function showAnswered(kind) {
+    var stoppedAt = kind === 'stopped' ? stopping.index : STEP_COUNT;
+    var answered = 0;
+    var rows = steps.map(function (el, i) {
+      var answer = answerText(i);
+      if (stepAnswered(i)) answered += 1;
+      var heading = el.querySelector('.twb-question');
+      return {
+        question: heading ? heading.textContent.trim() : 'Question ' + (i + 1),
+        answer: answer,
+        missing: kind === 'cancelled' ? 'no answer' : i > stoppedAt ? 'not reached' : 'skipped'
+      };
+    });
+    var skipped = STEP_COUNT - answered;
+    var summary = {
+      sent: answered + ' of ' + STEP_COUNT + ' answered' + (skipped ? ', ' + skipped + ' skipped' : ''),
+      cancelled: 'Nothing was sent',
+      stopped: 'Claude reads your note first'
+    }[kind];
+    var title = {
+      sent: STEP_COUNT > 1 ? 'Answers sent' : 'Answer sent',
+      cancelled: 'Cancelled',
+      stopped: 'Stopped at question ' + (stoppedAt + 1)
+    }[kind];
+    recap = window.twbAnswered({
+      kind: kind, title: title, summary: summary, hint: nextHint(), rows: rows,
+      before: document.querySelector('.twb-header') || document.querySelector('.twb-progress'),
+      go: browse
+    });
+    browse(current);
   }
 
   nextBtn.addEventListener('click', async function () {
@@ -670,6 +761,7 @@ __STEPS__
     if (await send('submit', data)) {
       freeze(doneMessage('Answers sent.'));
       document.title = '\u2705 ' + BASE_TITLE;
+      showAnswered('sent');
       startReusePolling();
     } else status.textContent = 'Not sent.';
   });
@@ -679,6 +771,7 @@ __STEPS__
     if (await send('cancel', {})) {
       freeze(doneMessage('Cancelled.'));
       document.title = '\u2716 ' + BASE_TITLE;
+      showAnswered('cancelled');
       startReusePolling();
     } else status.textContent = 'Not sent.';
   });
@@ -709,6 +802,7 @@ __STEPS__
 }());
 </script>
 __LIVE_SCRIPT__
+__ANSWERED_SCRIPT__
 __EXPORT_SCRIPT__
 __MERMAID__
 </body>
