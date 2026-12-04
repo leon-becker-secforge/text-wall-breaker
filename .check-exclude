@@ -1,0 +1,3 @@
+# History that must not be rewritten.
+(^|/)CHANGELOG\.md$
+^docs/adr/

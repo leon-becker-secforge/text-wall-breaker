@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Format, lint, types, tests, then the shared checks. Stops at the first failing group and
+# names it. `./check --fast` skips tests marked slow and the CVE scan.
+set -euo pipefail
+# `uv run` must never relock silently: a drifted uv.lock fails instead of being rewritten.
+export UV_LOCKED=1
+cd "$(git rev-parse --show-toplevel)"
+# shellcheck source=scripts/check-common.sh
+source scripts/check-common.sh
+
+fast=0
+[ "${1:-}" = "--fast" ] && fast=1
+
+# Serial for now: pytest-xdist is not a dependency here (see CLAUDE.md, Deviations).
+pytest_args=(-q --durations=10)
+[ "$fast" -eq 1 ] && pytest_args+=(-m "not slow")
+
+run_group "format (ruff format)" uv run ruff format --check
+run_group "lint (ruff check)" uv run ruff check
+run_group "types (ty)" uv run ty check
+run_group "tests (pytest)" uv run pytest "${pytest_args[@]}"
+
+if [ "$fast" -eq 1 ]; then run_common_checks --fast; else run_common_checks; fi
+echo "check: all groups passed"

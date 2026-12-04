@@ -1,0 +1,11 @@
+title = "text-wall-breaker"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "A dummy token that the log redaction test feeds through the formatter."
+condition = "AND"
+paths = ['''tests/test_log\.py$''']
+regexTarget = "line"
+regexes = ['''_TOKEN = "0123456789abcdef" \* 2''']

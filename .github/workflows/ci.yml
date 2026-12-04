@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   check:
-    name: format, lint, types, tests (Python ${{ matrix.python }})
+    name: ./check (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
     # The floor from requires-python and the version .python-version pins: a stdlib API
     # newer than the floor must fail here, not on a user's machine.
@@ -25,28 +25,52 @@ jobs:
     env:
       UV_PYTHON: ${{ matrix.python }}
     steps:
-      # Actions are pinned by commit: a tag can be moved to other code.
+      # Actions are pinned by commit: a tag can be moved to other code. Look up the current
+      # SHA of the latest release when copying this file (gh api repos/<owner>/<repo>/git/ref/tags/<tag>)
+      # and keep the version in the trailing comment.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
+      # Language setup: keep ONE block, delete the others.
+
+      # Python
       - name: Install uv
         uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
         with:
           enable-cache: true
-
-      # --locked fails if uv.lock has drifted from pyproject.toml.
+      # The language ./check runs `uv run ...`, which syncs on demand. --locked fails if
+      # uv.lock has drifted from pyproject.toml.
       - name: Sync
         run: uv sync --locked
 
-      - name: ruff format
-        run: uv run --no-sync ruff format --check .
+      # Scanners for ./check (secrets, CVEs). Without them the checks fail in CI (CI=true).
+      # Pinned release binaries, verified against a checksum. To bump: download the release's
+      # checksum file (gitleaks_<v>_checksums.txt, osv-scanner_SHA256SUMS) and copy the sha256
+      # of the linux x64 / amd64 asset. osv-scanner is not needed for Scala-only repos
+      # (Mill has no lockfile it reads), but is harmless.
+      - name: Install gitleaks
+        env:
+          GITLEAKS_VERSION: "8.30.1"
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl -fsSL -o gitleaks.tgz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tgz" | sha256sum -c -
+          mkdir -p "$HOME/.local/bin"
+          tar -xzf gitleaks.tgz -C "$HOME/.local/bin" gitleaks
+          rm gitleaks.tgz
+      - name: Install osv-scanner
+        env:
+          OSV_VERSION: "2.7.1"
+          OSV_SHA256: fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
+        run: |
+          curl -fsSL -o osv-scanner \
+            "https://github.com/google/osv-scanner/releases/download/v${OSV_VERSION}/osv-scanner_linux_amd64"
+          echo "${OSV_SHA256}  osv-scanner" | sha256sum -c -
+          install -m 0755 osv-scanner "$HOME/.local/bin/osv-scanner"
+          rm osv-scanner
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
-      - name: ruff lint
-        run: uv run --no-sync ruff check .
-
-      - name: ty
-        run: uv run --no-sync ty check
-
-      - name: pytest
-        run: uv run --no-sync pytest -q
+      - name: Check
+        run: ./check

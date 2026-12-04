@@ -8,7 +8,6 @@ venv/
 .uv-cache/
 .pytest_cache/
 .ruff_cache/
-.mypy_cache/
 .coverage
 htmlcov/
 
@@ -17,3 +16,6 @@ htmlcov/
 
 # Personal agent instructions; CLAUDE.md holds the shared ones.
 CLAUDE.local.md
+
+# Local tickets: working notes, not project documentation.
+.scratch/
