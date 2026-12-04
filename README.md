@@ -5,8 +5,8 @@ diff, in a browser page.
 
 A wall of unformatted text is hard to read, and HTML is the tool for fixing that. But
 hand-writing a page per question doesn't scale, and a model generating HTML inline tends
-to look it — inconsistent, slow to produce, obviously AI-written. `text-wall-breaker` covers
-the common cases — options with explanations, images, long text — with one well-designed
+to look it: inconsistent, slow to produce, obviously AI-written. `text-wall-breaker` covers
+the common cases (options with explanations, images, long text) with one well-designed
 page instead, so neither cost has to be paid per question.
 
 Claude Code's built-in AskUserQuestion renders inside the terminal panel: at most four

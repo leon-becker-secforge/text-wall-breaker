@@ -63,7 +63,7 @@ _Avoid_: escalation, flag, raise, urgent answer
 
 A `review` call presents one diff per page and blocks until the operator submits, so the
 agent gets back exactly what was flagged, in one round trip. "Feedback" is the informal
-umbrella term for this family of tools (`review` today, perhaps a slider tool later) —
+umbrella term for this family of tools (`review` today, perhaps a slider tool later) -
 never the name of a tool itself; see
 [ADR 0001](./docs/adr/0001-review-is-a-separate-tool-from-ask.md). Ranking became a
 question kind in `ask` instead; see
@@ -90,7 +90,7 @@ _Avoid_: fold, collapsed section, hidden hunk
 
 **Comment**:
 A remark anchored to one line or a run of lines of a page's diff, addressed by path, side
-(old/new), and line number in that file — not by its position in the diff text. A run
+(old/new), and line number in that file, not by its position in the diff text. A run
 (a **range**) names a side on each end, so it may start on a deleted row and end on an
 added one; see [ADR 0003](./docs/adr/0003-comment-ranges-carry-a-side-per-end.md).
 Returned alongside its `context`: the anchored rows' own text, so the agent isn't

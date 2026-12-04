@@ -2,14 +2,20 @@
 
 text-wall-breaker is an MCP server that asks the user a question, shows them a result,
 or has them review a diff, in a browser page. This document is for the people who work
-on it. It gives the command that runs the tests.
+on it.
 
 From the repository root:
 
 ```bash
-uv run pytest
+uv sync
+git config core.hooksPath .githooks   # the pre-push hook runs ./check
+./check                               # format, lint, types, tests, extra checks
 ```
 
-The tests drive the listener over real loopback HTTP and substitute a fake browser that
-reads the generated page and posts back, so the port/token handshake and the page's own
-markup are covered without a display.
+`./check --fast` skips tests marked `slow` and the CVE scan. `./check` needs `gitleaks` and
+`osv-scanner` for the secrets and CVE scans; without them it warns and skips locally
+(CI installs both and fails without them).
+
+Test approach and seams: [testing.md](testing.md). The coding standard and commit scopes
+agents and contributors follow: [agents/coding-standard.md](agents/coding-standard.md),
+[agents/scopes.md](agents/scopes.md).

@@ -1,0 +1,57 @@
+# Testing
+
+## Running
+
+```sh
+./check          # everything CI runs: format, lint, types, tests, extra checks
+./check --fast   # same, minus tests tagged `slow`, and minus the CVE scan
+```
+
+A change is done when plain `./check` is green. A single test: `uv run pytest tests/test_ask.py -k name`.
+
+## Approach
+
+- Integration tests first: drive the real listener over loopback HTTP.
+- Unit tests for pure logic (markdown, diff, intraline, highlight).
+- Fakes only at true boundaries: the browser, the OS opener, `git`. No mocking frameworks.
+- Test names read as behaviour sentences.
+- Every bug fix brings a regression test that was red before the fix.
+- Time and randomness are injected, so tests do not sleep or flake.
+
+## Seams
+
+- **Tool surface** (`server.py`, `show.py`, `ask.py`, `review.py`, `live.py`): a request goes in
+  as the MCP tool would receive it, the result comes back as the agent sees it. Catches
+  validation, result shape and wiring. Misses real MCP transport.
+- **Listener over loopback HTTP** (`listener.py`): a fake browser reads the generated page
+  and posts back, so the port and token handshake and the page's own markup are covered
+  without a display. Misses a real browser's JavaScript engine.
+- **Pure functions** (`markdown.py`, `diff.py`, `intraline.py`, `highlight.py`,
+  `glossary.py`): input text in, output out.
+
+## Speed
+
+`./check` prints the suite time and the 10 slowest tests; a test over 1 s says why in its
+docstring.
+
+Current numbers: serial suite 91 s (2026-12-04). Tests are not run in parallel yet, see
+`CLAUDE.md`, Deviations.
+
+## Layout
+
+Tests live in `tests/`, one file per source module. `tests/support.py` holds the fake
+browser and request helpers, `tests/conftest.py` the shared fixtures. No test data is
+committed beyond what a test writes into `tmp_path`.
+
+## Tags
+
+| Tag | Meaning | Runs in |
+|---|---|---|
+| `slow` | Slow or needs an external service | plain `./check`, before releases; skipped by `--fast` |
+
+Mark a test with `@pytest.mark.slow`.
+
+## Manual checks
+
+A change to a page's look or behaviour in a real browser: build the page in a fresh
+subprocess and open it, see `docs/agents/local-mcp-testing.md`.

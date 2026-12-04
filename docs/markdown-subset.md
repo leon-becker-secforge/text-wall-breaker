@@ -20,7 +20,7 @@ A ` ```mermaid ` fenced block renders as an actual diagram, centered under the
 surrounding prose. This is the one deliberate exception to the page otherwise never
 making a network call beyond its one POST: rather than vendor the mermaid library
 (~3.5MB) into this package, a page with a mermaid fence loads a pinned build from
-jsDelivr — never on a page without one. The diagram's theme is read once, from the
+jsDelivr, never on a page without one. The diagram's theme is read once, from the
 page's own resolved theme, at load; it does not follow the in-page toggle afterwards.
 A diagram is drawn when it is first on screen, so one on a page or slide that starts
 hidden is not drawn until it is shown.
@@ -37,7 +37,7 @@ its fence. A review page without such a diagram still makes no network request. 
 
 Raw HTML is never passed through. Every run of source text is escaped before any tag is
 added, so a `<script>` in a question appears as visible text. Rendering happens in Python
-rather than in the page's JavaScript for that reason — the page is never handed a string
+rather than in the page's JavaScript for that reason, the page is never handed a string
 it has to trust.
 
 Images use standard Markdown image syntax with an absolute path, as a `file://` URL or
@@ -62,7 +62,7 @@ images come from the page's own server, `file:` or `data:`, and requests go only
 loopback listener.
 
 An `ask` or `show` page widens itself automatically when its content carries a
-` ```diff `/` ```code ` fence or a table — the same content shapes that would otherwise
+` ```diff `/` ```code ` fence or a table, the same content shapes that would otherwise
 hit their own horizontal scrollbar early, at the normal width. This is a structural
 check, not a length one: a merely long paragraph stays at the normal width, since prose
 gets harder to read wider, not easier. Two or more image-bearing options trigger the

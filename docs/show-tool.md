@@ -18,16 +18,16 @@ It does not cover the tool that waits for an answer, which is
 ```
 
 `content` is Markdown, rendered the same way `ask`'s `question` is. Unlike `ask`, `show`
-doesn't wait for anything by default — it opens the page and returns as soon as the
+doesn't wait for anything by default, it opens the page and returns as soon as the
 browser has it, so it's the tool to reach for when a result only needs to be read, not
 answered: a report, a comparison, a diff, a table too long for a terminal reply.
 
 The page carries two buttons, on by default, either can be turned off:
 
-- **Save report** — downloads the content, as the original Markdown or as a static
+- **Save report**, downloads the content, as the original Markdown or as a static
   snapshot of the rendered page (no buttons, no scripts). Purely client-side; never
   reported back here.
-- **Acknowledge** — marks the report seen. Set `wait_for_acknowledge` to block on it,
+- **Acknowledge**, marks the report seen. Set `wait_for_acknowledge` to block on it,
   the way `ask` blocks on an answer. Otherwise the click is remembered and readable
   through `show_status` (below).
 

@@ -1,0 +1,6 @@
+# Styling changes: prototype first
+
+A new visual style (a new element's look, a layout choice, a color, a widget shape) is
+shown as a local prototype for the maintainer to choose from, not shipped as a guess.
+Build it as in `local-mcp-testing.md`. Every prototype shows both themes: the real theme
+toggle from `page.py`, or two static renders (`data-theme="light"` and `"dark"`).

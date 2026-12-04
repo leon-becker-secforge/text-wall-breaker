@@ -13,17 +13,17 @@ It does not cover the live session that can start from a review. That is describ
     {"path": "src/foo.py", "diff": "--- a/src/foo.py\n+++ b/src/foo.py\n@@ -1,3 +1,3 @@\n def foo():\n-    return 1\n+    return 2\n",
      "blurb": "Why this file changed."}
   ],
-  "header": "Reviewing PR #42 — focus on the error-handling path."
+  "header": "Reviewing PR #42, focus on the error-handling path."
 }
 ```
 
 Unlike `ask` and `show`, a `review` call's reaction doesn't reduce to a discrete choice
-or a plain acknowledgement — it attaches to specific lines of a diff. It blocks the same
+or a plain acknowledgement, it attaches to specific lines of a diff. It blocks the same
 way `ask` does, with no deadline: it waits for the user to submit or cancel, or for the
 tab to be closed.
 
 Each entry of `pages` is one file's diff, raw unified diff text (e.g. straight `git diff`
-output) — a `@@ -a,b +c,d @@` hunk header is required so a line's coordinate can be
+output), a `@@ -a,b +c,d @@` hunk header is required so a line's coordinate can be
 resolved; a diff with none is rejected before anything opens. `blurb` is optional
 Markdown shown at the top of that page only, e.g. why that file changed. `header` is one
 more Markdown block, shown above every page.
@@ -135,7 +135,7 @@ the argument.
 {"not_delivered": true}
 ```
 
-Submit always succeeds — an empty review (no comments, no notes) is itself a valid
+Submit always succeeds, an empty review (no comments, no notes) is itself a valid
 answer, since there's nothing to validate. `page_notes` lists only the files the user
 wrote a note for, each as `{"path", "text"}`, and is `[]` otherwise. Each comment is
 resolved server-side from the diff you gave, not trusted from the page: `side` is `"old"`
@@ -156,7 +156,7 @@ since 0.9.0:
  "text": "why both?", "context": "+    return 2\n+    # twice", "quote": "return 2\n    # tw"}
 ```
 
-Cancel returns the same shape as Submit, plus `"cancelled": true` — whatever comments and
+Cancel returns the same shape as Submit, plus `"cancelled": true`, whatever comments and
 overall note already existed are kept, not discarded, since the user may cancel
 deliberately after a partial pass, intending the agent to act on what's already flagged.
 This is the one deliberate difference from `ask`'s all-or-nothing cancel.
