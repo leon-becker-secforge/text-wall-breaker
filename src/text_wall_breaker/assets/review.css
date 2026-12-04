@@ -39,11 +39,11 @@
 html { font-size: 18px; }
 /* 8px, not _ADDENDUM/_SHOW_ADDENDUM's 16px: a diff line is often wider than an ask
    question or show report, so review gives it back the few extra px of width before
-   falling into .twb-review-diff's own horizontal scroll — caught by Operator hitting it
+   falling into .twb-review-diff's own horizontal scroll, caught by Operator hitting it
    on an ordinary function-signature-length line. */
 body { margin: 0; padding: 20px 8px 40px; }
 /* A fixed 760px (_ADDENDUM/_SHOW_ADDENDUM's shape) left most of a normal window unused
-   while a diff line still hit .twb-review-diff's horizontal scroll — the real ceiling was
+   while a diff line still hit .twb-review-diff's horizontal scroll, the real ceiling was
    this, not the body padding above. min(1760px, 98vw) instead: still capped so it
    doesn't stretch unreadably wide on an ultrawide monitor, but scales with the window on
    anything smaller instead of a fixed number picked for prose width. */
@@ -116,13 +116,13 @@ main { max-width: min(1760px, 98vw); margin: 0 auto; position: relative; }
 .twb-gap-pill .twb-gap-step[hidden] { display: none; }
 .twb-gap-pill button:hover { background: var(--ntw-accent); color: var(--ntw-accent-contrast); }
 .twb-gap-pill button:focus-visible { outline: 2px solid var(--ntw-accent); outline-offset: -2px; }
-/* Whole row is the click/keyboard target — chosen over a separate gutter button in a
+/* Whole row is the click/keyboard target, chosen over a separate gutter button in a
    three-variant review (see text-wall-breaker's CLAUDE.md): nothing small to aim for, and the
    bubble glyph below is purely decorative, not itself a click target
    (`pointer-events: none`). Selecting rows or text opens the comment dock below. */
 .twb-review-row-wrap { position: relative; cursor: pointer; }
 /* Once Submit/Cancel has been sent (body.twb-review-frozen, set by the script's freeze())
-   a row no longer looks clickable — the comments it would collect have already left. */
+   a row no longer looks clickable, the comments it would collect have already left. */
 body.twb-review-frozen .twb-review-row-wrap { cursor: default; }
 .twb-review-diff ::selection { background: color-mix(in srgb, var(--ntw-accent) 45%, transparent); }
 /* Soft rows (picked over gutter-coloured and minimal rows in a three-variant prototype,

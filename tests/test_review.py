@@ -1,3 +1,4 @@
+# Any: test helpers pass JSON dicts through unchanged.
 from __future__ import annotations
 
 import difflib

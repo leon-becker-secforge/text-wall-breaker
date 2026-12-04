@@ -26,7 +26,7 @@ def post(port: int, query: str, payload: object, content_type: str = "text/plain
     )
     # Closed before returning (status and headers stay readable), so no socket outlives it.
     try:
-        with urllib.request.urlopen(request, timeout=5) as response:  # noqa: S310 — loopback
+        with urllib.request.urlopen(request, timeout=5) as response:  # noqa: S310 - loopback
             response.read()
             return response
     except urllib.error.HTTPError as error:

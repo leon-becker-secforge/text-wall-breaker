@@ -1,6 +1,7 @@
+# Any: answers and results are JSON dicts shaped by the page and the agent client.
 """One `ask` round trip: validate, write the page, open it, wait for the answer.
 
-`run_ask` is synchronous and blocking by design — it owns a socket and, ordinarily, a
+`run_ask` is synchronous and blocking by design, it owns a socket and, ordinarily, a
 browser tab for its whole duration. The MCP tool runs it in a worker thread so the
 server's event loop stays free.
 
@@ -9,8 +10,8 @@ Two ways a call gets its tab, tried in that order:
   1. Reuse the process's one shared `SessionListener` tab (see `session.py`), if nothing
      else is using it right now (see `try_claim`). `show` calls reuse the very same
      session, so an `ask` and a `show` in the same process land in one tab between them.
-     The already-open tab notices the new question itself and reloads — see `page.py`'s
-     `startReusePolling` — so the person answering doesn't get a new tab per question.
+     The already-open tab notices the new question itself and reloads, see `page.py`'s
+     `startReusePolling`, so the person answering doesn't get a new tab per question.
   2. Fall back to a one-off `LoopbackListener` and its own freshly opened tab, exactly as
      every call worked before tab reuse existed. This is what makes two overlapping `ask`
      calls safe: the second one can't wait for the first to free the shared tab, so it
@@ -20,7 +21,7 @@ A cancelled or abandoned ask that had answers entered returns a `resume` id: the
 report every change as they go, the server keeps the last report as a draft, and a call
 with `resume` reopens the same questions with those answers prefilled.
 
-An interrupted ask (the user's "Stop here", see CONTEXT.md's Interruption) ends the call
+An interrupted ask (the user's "Stop here", see GLOSSARY.md's Interruption) ends the call
 at once with the answers entered so far, the stopped-at one marked, so the agent reads it
 before anything else. On several questions it returns a `resume` id as well, keeping
 every answer, the stopped-at one included.
@@ -278,7 +279,7 @@ class AskRequest(BaseModel):
     """A validated `ask` call.
 
     Either the top-level `question`/`options`/`multi_select`/`allow_free_text` (one
-    question) or `questions` (several, on one page) is set — never both. See
+    question) or `questions` (several, on one page) is set, never both. See
     `page.build_multi_page` for why the multi-question page is a separate builder rather
     than a generalisation of the single-question one.
     """
@@ -465,10 +466,10 @@ def _build_html(
     generation: int = 0,
     live: str = "off",
 ) -> str:
-    """The page for `request`, single-question or multi- as it calls for.
+    """Return the page for `request`, single-question or multi- as it calls for.
 
-    `status_url`/`generation`/`live` are only set on the shared-session path — see
-    `_run_ask_reusing_tab` — and default to "not reused, no discussion" for the one-shot
+    `status_url`/`generation`/`live` are only set on the shared-session path, see
+    `_run_ask_reusing_tab`, and default to "not reused, no discussion" for the one-shot
     path. `live` is "offer" (the operator may start a discussion) or "on" (one has started).
     """
     glossary = load_glossary(request.project) if config.current.glossary else None
@@ -579,7 +580,7 @@ def _save_draft(
 
 
 def _resumed_request(request: AskRequest) -> AskRequest:
-    """The ask `request.resume` names, reopened with the user's earlier answers prefilled."""
+    """Return the ask `request.resume` names, reopened with the user's earlier answers prefilled."""
     with _drafts_lock:
         draft = _drafts.pop(request.resume or "", None)
     if draft is None or time.monotonic() - draft.saved > _DRAFT_TTL_SECONDS:
@@ -635,7 +636,7 @@ def _unanswered(
     progress: dict[str, Any] | None,
     project: str | None,
 ) -> dict[str, Any]:
-    """`result` (cancelled or abandoned), plus a `resume` id if there is a draft to resume."""
+    """Return `result` (cancelled or abandoned), plus a `resume` id if a draft can resume."""
     draft_id = _save_draft(steps, header, multi=multi, progress=progress, project=project)
     return {**result, "resume": draft_id} if draft_id else result
 
@@ -648,7 +649,7 @@ def _interrupted(
     header: str,
     project: str | None,
 ) -> dict[str, Any]:
-    """The answer to an ask the user stopped at one question.
+    """Return the answer to an ask the user stopped at one question.
 
     `answers` runs up to the stopped-at question or the last one answered after it,
     whichever is later: the agent matches unnamed questions by position, so entries in
@@ -800,7 +801,7 @@ def _run_ask_reusing_tab(
 
 
 def _run_ask_with_new_tab(request: AskRequest, steps: list[Question]) -> dict[str, Any]:
-    """Answer `request` with its own one-off tab — the original, always-safe behaviour."""
+    """Answer `request` with its own one-off tab, the original, always-safe behaviour."""
     token = secrets.token_hex(16)
 
     # Bind before writing: the page needs the port baked into its submit URL, and a port
@@ -851,7 +852,7 @@ def _run_ask(request: AskRequest) -> dict[str, Any]:
     `_interrupted`.
 
     Tries to reuse the process's one shared browser tab first, falling back to a fresh
-    one-off tab if that shared tab is already answering another call — see the module
+    one-off tab if that shared tab is already answering another call, see the module
     docstring.
     """
     request = request.validated()

@@ -51,12 +51,12 @@ __STEPS__
   var STEP_COUNT = __STEP_COUNT__;
   var THEME_KEY = 'no-text-wall:theme';
   // So the tab bar shows whether this question is open or done without switching to the
-  // tab — useful once several are open, or once one is answered and left to wait its
+  // tab, useful once several are open, or once one is answered and left to wait its
   // turn. The pending mark goes on right away; submit/cancel below replace it.
   var BASE_TITLE = document.title;
   document.title = '\u2753 ' + BASE_TITLE;
   // Set only when this tab is reused across `ask` calls (see listener.py's
-  // SessionListener) — null on the ordinary one-shot page, where startReusePolling()
+  // SessionListener), null on the ordinary one-shot page, where startReusePolling()
   // below is then a no-op.
   var STATUS_URL = __STATUS_URL__;
   var GENERATION = __GENERATION__;
@@ -64,7 +64,7 @@ __STEPS__
   var MERMAID_INTEGRITY = __MERMAID_INTEGRITY__;
 
   // Any image (a gallery thumbnail or one in an option/question body) expands full-size
-  // on click — a thumbnail is otherwise too small to actually compare against another.
+  // on click, a thumbnail is otherwise too small to actually compare against another.
   var lightbox = document.getElementById('twb-lightbox');
   var lightboxImg = document.getElementById('twb-lightbox-img');
   function wireLightbox(img) {
@@ -277,7 +277,7 @@ __STEPS__
   }
 
   // A reload on a reused tab (see STATUS_URL/startReusePolling below) always means a
-  // genuinely new set of questions, never the ones just answered — but the browser
+  // genuinely new set of questions, never the ones just answered, but the browser
   // doesn't know that, and some (Firefox in particular) restore form field values across
   // a plain reload keyed by field identity/position. Since the new questions' fields can
   // occupy the same identity as the old ones, that restore has to be undone before
@@ -314,7 +314,7 @@ __STEPS__
   function stepInputs(step) {
     return inputs.filter(function (i) { return i.dataset.step === String(step); });
   }
-  // Drawers carry no data-step of their own — scoped by DOM ancestry (their step's
+  // Drawers carry no data-step of their own, scoped by DOM ancestry (their step's
   // <section>) instead, the same way stepFreeText's id already ties a field to a step.
   function stepDrawers(step) {
     return Array.prototype.slice.call(
@@ -387,7 +387,7 @@ __STEPS__
     if (window.twbAsk && window.twbAsk.onStep) window.twbAsk.onStep();
   }
 
-  // Only the current step's answer gates Next — earlier steps were already checked on
+  // Only the current step's answer gates Next, earlier steps were already checked on
   // their own way past, and later ones haven't been seen yet.
   function refresh() {
     inputs.forEach(function (i) { i._wasChecked = i.checked; });
@@ -602,7 +602,7 @@ __STEPS__
     textarea.select();
   }
 
-  // Only meaningful on a reused tab (STATUS_URL set — see listener.py's
+  // Only meaningful on a reused tab (STATUS_URL set, see listener.py's
   // SessionListener): once this question is answered, keep checking whether the process
   // has published a new one, and reload to pick it up when it has. On the ordinary
   // one-shot page this never runs.
@@ -617,7 +617,7 @@ __STEPS__
           clearInterval(timer);
           location.reload();
         }
-      } catch (e) { /* process gone — nothing left to reload for */ }
+      } catch (e) { /* process gone, nothing left to reload for */ }
     }, 1500);
   }
 
@@ -648,7 +648,7 @@ __STEPS__
     if (current > 0) { current -= 1; showStep(current); }
   });
 
-  // "You can close this tab" is only true on the ordinary one-shot page — a reused tab
+  // "You can close this tab" is only true on the ordinary one-shot page, a reused tab
   // (STATUS_URL set) is about to reload itself for the next question instead. A tab whose
   // discussion started has left the shared session: nothing reloads it.
   function doneMessage(base) {

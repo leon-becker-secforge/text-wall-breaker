@@ -1,7 +1,7 @@
 
 * { box-sizing: border-box; }
 :root {
-  /* Monospace is confined to short, label-like text (option labels, buttons, code) —
+  /* Monospace is confined to short, label-like text (option labels, buttons, code) -
      full-body monospace was tried and read as tiring for the Markdown prose an option's
      body actually carries. JetBrains Mono first because it is what this machine has;
      the generic families after it are the fallback chain if the page is ever opened
@@ -9,9 +9,9 @@
   --twb-font-mono: "JetBrains Mono", ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace;
 
   /* Light palette: base.css's default tokens read as flat next to real content, so this
-     pushes contrast up — near-black text, a firmer border, and a deeper, more saturated
+     pushes contrast up, near-black text, a firmer border, and a deeper, more saturated
      accent than the vendored `--ntw-accent`. Pure white (#ffffff) for --ntw-bg was tried
-     first and read as too bright/glary next to that firmer contrast — base.css's own
+     first and read as too bright/glary next to that firmer contrast, base.css's own
      off-white is gentler on the eyes while --ntw-bg-elevated stays pure white, so cards
      and inputs still lift off the page. */
   --ntw-bg: #fafaf9;
@@ -25,7 +25,7 @@
   --ntw-code-bg: #f0f0f0;
 }
 
-/* Dark palette: pure black (the first pass) read as aggressive next to a white card —
+/* Dark palette: pure black (the first pass) read as aggressive next to a white card -
    this keeps that pass's firmer borders and brighter accent but lifts the background to
    an editor-dark gray instead of true black. Same selectors as base.css's two dark
    rules, repeated here (not merged into them) so `base.css` itself stays untouched. */
@@ -67,14 +67,14 @@ pre.code-block { font-family: var(--twb-font-mono); }
 pre.code-block code { background: none; padding: 0; border-radius: 0; }
 
 /* Picked in a four-way visual A/B/C/D over an accent rule (with and without a tint
-   background) and a bordered card — neutral border, no fill, so a quote reads as
+   background) and a bordered card, neutral border, no fill, so a quote reads as
    de-emphasised source text rather than a highlighted callout. */
 blockquote { border-inline-start: 4px solid var(--ntw-border); color: var(--ntw-fg-muted);
   margin: 0.6em 0; padding-inline-start: 14px; }
 blockquote > p:first-child { margin-block-start: 0; }
 blockquote > p:last-child { margin-block-end: 0; }
 
-/* Picked over a bordered grid and a zebra-striped card in a three-way visual A/B/C —
+/* Picked over a bordered grid and a zebra-striped card in a three-way visual A/B/C -
    see the "table style" pick in project history. No vertical rules, a single accent
    rule under the header instead of a shaded background. */
 .table-wrap { overflow-x: auto; margin: 0.6em 0; }
@@ -93,7 +93,7 @@ thead th { border-bottom: 2px solid var(--ntw-accent); color: var(--ntw-accent);
 tbody tr:last-child td { border-bottom: none; }
 
 /* Picked in the same round as the table style: minimal over a GitHub-style full-line
-   background and a gutter-badge style — colour without a solid block, so it reads as
+   background and a gutter-badge style, colour without a solid block, so it reads as
    text with an accent rather than a wall of tinted rows. */
 .twb-diff { font-family: var(--twb-font-mono); font-size: 0.85em; margin: 0.6em 0;
   overflow-x: auto; }
@@ -113,7 +113,7 @@ tbody tr:last-child td { border-bottom: none; }
 :root[data-theme="dark"] .twb-diff .add::before { color: #3ddc84; }
 
 /* A rendered mermaid diagram is centered rather than left-aligned like the rest of the
-   prose around it — it reads as a figure, not a paragraph. mermaid.run() replaces this
+   prose around it, it reads as a figure, not a paragraph. mermaid.run() replaces this
    element's content with an <svg> but keeps the <pre> itself, so the default monospace/
    white-space:pre styling a bare <pre> would otherwise carry is reset here too. */
 pre.mermaid { margin: 0.6em 0; text-align: center; white-space: normal;
@@ -126,7 +126,7 @@ main.twb-wide { max-width: 920px; }
 
 /* `.twb-options.twb-options-gallery`, not `.twb-options-gallery` alone: the element carries
    both classes, and matching both here beats the later, equal-specificity `.twb-options`
-   rule below regardless of which one comes first in the stylesheet — a single-class
+   rule below regardless of which one comes first in the stylesheet, a single-class
    selector lost that tie to source order once before. */
 .twb-options.twb-options-gallery { display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
@@ -135,14 +135,14 @@ main.twb-wide { max-width: 920px; }
 .twb-options-gallery .twb-option-body { margin: 0; }
 .twb-options-gallery .twb-option-body img { width: 100%; margin-block: 0; }
 
-/* Any image, gallery or not, expands full-size on click — a thumbnail-sized screenshot
+/* Any image, gallery or not, expands full-size on click, a thumbnail-sized screenshot
    is otherwise too small to actually compare against another. */
 main img { cursor: zoom-in; }
 .twb-lightbox { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); z-index: 1000;
   display: flex; align-items: center; justify-content: center; cursor: zoom-out; }
 /* `[hidden]` alone loses this fight: author-origin CSS beats the browser's own default
    `[hidden] { display: none }` regardless of specificity, so the unguarded rule above
-   left the overlay visible — and the page looking wrongly, uniformly dark — at all
+   left the overlay visible, and the page looking wrongly, uniformly dark, at all
    times, not just while zoomed. The extra attribute here outranks the plain class. */
 .twb-lightbox[hidden] { display: none; }
 .twb-lightbox img { max-width: 92vw; max-height: 92vh; border-radius: 6px;

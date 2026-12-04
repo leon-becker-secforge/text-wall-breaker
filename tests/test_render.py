@@ -130,7 +130,7 @@ def test_a_local_image_outside_the_repo_is_not(tmp_path: Path):
 _RUBY = shutil.which("ruby")
 needs_asciidoctor = pytest.mark.skipif(
     _RUBY is None
-    or subprocess.run([_RUBY, "-e", "require 'asciidoctor'"], capture_output=True).returncode != 0,  # noqa: S603
+    or subprocess.run([_RUBY, "-e", "require 'asciidoctor'"], capture_output=True).returncode != 0,  # noqa: S603 - fixed ruby argv
     reason="Asciidoctor is not installed",
 )
 

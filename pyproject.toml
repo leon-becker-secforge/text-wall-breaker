@@ -33,6 +33,9 @@ testpaths = ["tests"]
 addopts = ["--strict-markers", "--strict-config", "-ra"]
 xfail_strict = true
 filterwarnings = ["error"]
+markers = [
+    "slow: slow or external; skipped by ./check --fast, required before releases",
+]
 
 [tool.ty.src]
 include = ["src", "tests", "scripts", "showcase.py"]
@@ -40,7 +43,8 @@ include = ["src", "tests", "scripts", "showcase.py"]
 [dependency-groups]
 dev = [
     "pytest>=9.2",
-    "ruff>=0.17",
+    # Pre-1.0 like ty: rules change between releases, so CI and local agree only on one exact version.
+    "ruff==0.17.5",
     # Pre-1.0: its diagnostics change between releases, so CI and local agree only on one.
     "ty==0.0.105",
     # What the uv scripts (scripts/, showcase.py) import, so ty can check them.
@@ -52,11 +56,22 @@ dev = [
 line-length = 100
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM", "RUF", "ARG", "PTH", "S"]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF", "ARG", "PTH", "S", "D", "BLE", "T20"]
+# Public class, method, function, magic and nested-class docstrings are not required (names
+# and types say it); module (D100) and package (D104) docstrings stay required.
+ignore = ["D101", "D102", "D103", "D105", "D106", "D107"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"
 
 [tool.ruff.lint.per-file-ignores]
-# Tests assert on internals and use bare asserts by design.
-"tests/*" = ["S101", "ARG001", "ARG005"]
+# Tests assert on internals and use bare asserts by design, take fixtures they do not read,
+# and need no docstrings.
+"tests/*" = ["S101", "ARG001", "ARG002", "ARG005", "D"]
+# Scripts are command line tools: printing is their output, and the diagnostic runs fixed
+# commands by design.
+"scripts/*" = ["T201"]
+"scripts/diagnose_opener.py" = ["T201", "S603", "S607"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["text_wall_breaker"]

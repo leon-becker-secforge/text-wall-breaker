@@ -9,7 +9,7 @@
 
 A section starts at a line matching "## [<version>]" and runs to the next "## "
 heading, or the end of the file. Exits 1 with a message on stderr if the file has no
-such section, or only an empty one — the release workflow uses that to fail loudly on a
+such section, or only an empty one, the release workflow uses that to fail loudly on a
 forgotten changelog entry rather than publish a release with empty notes.
 """
 

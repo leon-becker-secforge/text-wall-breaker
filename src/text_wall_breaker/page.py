@@ -3,7 +3,7 @@
 The page is otherwise self-contained: styles are inlined, and the only network traffic
 is the one POST back to the listener. The one deliberate exception is a page containing a
 ` ```mermaid ` fence (see `markdown.py`): it loads a pinned mermaid build from jsDelivr
-to render it, rather than vendoring the ~3.5MB bundle into this package — see
+to render it, rather than vendoring the ~3.5MB bundle into this package, see
 `_MERMAID_SRC`/`_needs_mermaid`. Without that fence, or with the server started with
 `--no-mermaid`, nothing here ever reaches the network beyond the one POST. `base.css` is
 vendored verbatim from the no-text-wall skill (`assets/base.css`) for its `--ntw-*` colour
@@ -13,7 +13,7 @@ prompt. Its
 sections, and rendered oversized here on a first, un-reviewed pass. The addendum below
 defines text-wall-breaker's own compact components against the same tokens instead of
 composing onto those classes. Keeping `base.css` itself byte-identical is still
-deliberate — it stays diffable against its source until this repo forks it properly —
+deliberate, it stays diffable against its source until this repo forks it properly -
 this page just stopped using the part of it that didn't fit.
 
 Markdown arrives here already rendered and escaped by `markdown.py`. Everything else
@@ -64,7 +64,7 @@ __all__ = [
 ]
 
 # The theme toggle only ever writes localStorage, which is scoped to a `file://` page's
-# storage partition — not guaranteed stable across browsers, profiles, or private
+# storage partition, not guaranteed stable across browsers, profiles, or private
 # windows, and useless to the reusable session page's own served origin, which is a
 # different one again. A tiny state file next to XDG's other per-user state gives the
 # preference one home that survives all of those, and that this process itself can read
@@ -90,7 +90,7 @@ def save_theme(theme: str) -> None:
     """Record `theme` for future pages to start in. Silently a no-op if that fails.
 
     Called from the listener's request-handling thread when a page's toggle reports a
-    change — losing that write is better than crashing the one connection carrying it,
+    change, losing that write is better than crashing the one connection carrying it,
     since the theme is a convenience, not the reason the page exists.
     """
     if theme not in _THEME_STATES:
@@ -141,7 +141,7 @@ class InvalidAccent(ValueError):
 
 
 def _filename_base(title: str) -> str:
-    """A filesystem-safe stem for the saved file, derived from `title`."""
+    """Return a filesystem-safe stem for the saved file, derived from `title`."""
     stem = "".join(c if c.isalnum() else "-" for c in title.strip().lower())
     stem = "-".join(filter(None, stem.split("-")))
     return stem or "report"
@@ -156,7 +156,7 @@ def _render_deck(
     """Return (content_html, raw_markdown) for a deck-mode `show` call.
 
     Each of `header`/`footer`/every entry of `slides` is its own independent Markdown
-    render — no shared state between them beyond which slide `_deck_script` currently
+    render, no shared state between them beyond which slide `_deck_script` currently
     shows. `raw_markdown` reconstructs one document for the Markdown Save button, joining
     slides on a `---` line; that line is never parsed back (there is no deck-from-Markdown
     path), it only has to read sensibly as a saved file.
@@ -209,7 +209,7 @@ def _fresh_nonce[**P](build: Callable[P, str]) -> Callable[P, str]:
 
 
 def _script(body: str) -> str:
-    """An inline script of the page being built. `</` is escaped so the body cannot end it."""
+    """Return an inline script of the page; `</` is escaped so the body cannot end it."""
     return f'<script nonce="{_nonce.get()}">\n{body.replace("</", "<\\/")}\n</script>'
 
 
@@ -231,12 +231,12 @@ def build_show_page(
 ) -> str:
     """Return the complete HTML document for one `show` call.
 
-    `content` is Markdown, rendered the same way `question` is for `ask` — or, in deck
+    `content` is Markdown, rendered the same way `question` is for `ask`, or, in deck
     mode, `slides` is a list of independent Markdown documents shown one at a time with
     Prev/Next/arrow-key nav, optionally framed by a `header`/`footer` shown on every
     slide. `content` and `slides` are mutually exclusive, validated by `show.ShowRequest`
     before this is called. Save is always client-side (a Blob download), regardless of
-    `submit_url`. Acknowledge only actually reaches the agent when `submit_url` is set —
+    `submit_url`. Acknowledge only actually reaches the agent when `submit_url` is set -
     see `show.run_show` for when that is: the shared session (always available) or, on
     the one-off fallback tab, only if the call opted into waiting for it. With no
     `submit_url`, the Acknowledge button still shows and responds, but purely as a local
@@ -301,7 +301,7 @@ _GAP_STEP = 10
 
 
 def _render_review_gap(gap: Gap) -> str:
-    """The bar standing for a hidden stretch of unchanged lines, expanded by the script.
+    """Return the bar standing for a hidden stretch of unchanged lines, expanded by the script.
 
     A divider with a pill: the middle shows the whole stretch, the step buttons ten lines
     from the hunk above (down) or below (up). A top gap has no hunk above and an end gap
@@ -399,7 +399,7 @@ def _render_review_chunks(
     asset_base_url: str | None,
     path: str,
 ) -> str:
-    """The rows of a whole file next to the rendered blocks they belong to, chunk by chunk.
+    """Return the rows of a whole file next to the rendered blocks they belong to, chunk by chunk.
 
     A chunk is one block of the rendered view, with the rows of its source lines on the
     left. A line outside every block (a blank line) goes with the block before it, a
@@ -484,12 +484,12 @@ def _render_review_diff(
     `_render_review_chunks`.
 
     `parse_unified_diff` is what turns raw diff text into the (side, line) coordinate a
-    comment on that row addresses — see `diff.DiffLine.side`/`.line`. A "hunk" row (the
+    comment on that row addresses, see `diff.DiffLine.side`/`.line`. A "hunk" row (the
     `@@ ...` header) is not addressable: there's no single line it could attach to.
 
     The whole row is the click/keyboard target for selecting it (`role`, `tabindex`; the
     wiring is in `assets/review.html`'s script, which also places a comment's note after its
-    last row) — the bubble glyph is a hover affordance only, not a click target itself.
+    last row), the bubble glyph is a hover affordance only, not a click target itself.
 
     With `lines` (the whole new-side file, only known for a `repo` source) the stretches
     the diff leaves out get a gap bar, and the text of each travels in one JSON script
@@ -579,7 +579,7 @@ def _plural(count: int, noun: str) -> str:
 def _render_review_header(
     header: str | None, pages: list[ReviewPage], asset_base_url: str | None
 ) -> str:
-    """The top of the page: one slim row, the agent's header folded under "Details".
+    """Return the top of the page: one slim row, the agent's header folded under "Details".
 
     The row holds the header's leading heading (or "Review") and chips with the file,
     comment and note counts; the comment count is kept live by the page script. The rest
@@ -617,12 +617,12 @@ def _render_review_header(
 def _render_review_pages(
     pages: list[ReviewPage], asset_base_url: str | None, *, with_files: bool
 ) -> str:
-    """The deck of `.deck-slide`s for a `review` call — one per page, in order.
+    """Return the deck of `.deck-slide`s for a `review` call, one per page, in order.
 
     Same free-navigation deck mechanics as `_render_deck` (`show`'s slides), reused here
-    via base.css's `.deck-slide`/`.deck-nav` — but each slide is an addressable diff
+    via base.css's `.deck-slide`/`.deck-nav`, but each slide is an addressable diff
     (`_render_review_diff`) rather than arbitrary Markdown, and the progress label reads
-    "Page", not "Slide" — see `_review_deck_script`.
+    "Page", not "Slide", see `_review_deck_script`.
     """
     # A single page has nothing to navigate between: the file list would be inert chrome
     # around the one diff, so it is skipped rather than rendered and left doing nothing.
@@ -678,7 +678,7 @@ _STATUS_WORDS = {"A": "added", "M": "modified", "D": "deleted", "R": "renamed"}
 
 
 def _status_badge(page: ReviewPage) -> str:
-    """The letter that says how the file changed (see `diff.file_status`), or "" if unknown.
+    """Return the letter that says how the file changed (see `diff.file_status`), or "" if unknown.
 
     A rename names its old path in the badge's tooltip.
     """
@@ -695,7 +695,7 @@ def _status_badge(page: ReviewPage) -> str:
 
 
 def _render_review_files(pages: list[ReviewPage]) -> str:
-    """The file list of a multi-page `review`: a sidebar, and below 900px a bar + drawer.
+    """Return the file list of a multi-page `review`: a sidebar, and below 900px a bar + drawer.
 
     Counts and the note mark start at zero/hidden and are kept current by
     `_review_files_script` from the comment and note boxes themselves, so the list never
@@ -778,19 +778,19 @@ def build_review_page(
 ) -> str:
     """Return the complete HTML document for one `review` call.
 
-    `pages` is one dict per `review.Page` (`path`, `diff` — raw unified diff text —,
+    `pages` is one dict per `review.Page` (`path`, `diff`, raw unified diff text -,
     optional `blurb` Markdown), rendered as a deck of freely-navigable pages, same nav
     mechanics as `show`'s slides (`_render_deck`) but each page is an addressable diff:
     every line gets a gutter comment toggle, resolved server-side (`diff.
-    parse_unified_diff`) to the old/new-file line number a comment on it addresses — see
-    CONTEXT.md's "Review" section. `header` is one Markdown block shown above every page.
+    parse_unified_diff`) to the old/new-file line number a comment on it addresses, see
+    GLOSSARY.md's "Review" section. `header` is one Markdown block shown above every page.
 
-    Submit always succeeds — there is nothing to validate, since an empty review (no
+    Submit always succeeds, there is nothing to validate, since an empty review (no
     comments, no overall note) is itself a valid answer. Cancel sends the same payload
-    shape as Submit, comments and overall note included, rather than discarding them —
+    shape as Submit, comments and overall note included, rather than discarding them -
     see `review.run_review`'s docstring and ADR 0002.
 
-    `submit_url`/`status_url`/`generation` mirror `build_page`'s — see
+    `submit_url`/`status_url`/`generation` mirror `build_page`'s, see
     there.
 
     `live` is "off" (no live session possible: a one-off tab), "offer" (the file list
@@ -850,7 +850,7 @@ def _fill(template: str, values: dict[str, str]) -> str:
 
 
 def _document(template: str, values: dict[str, str]) -> str:
-    """A page's final HTML: `template` filled, then locked down by a CSP.
+    """Return a page's final HTML: `template` filled, then locked down by a CSP.
 
     Only script tags carrying this page's nonce run: the template's own (`__NONCE__`) and
     those `_script` wrote. Text from the agent is never one of them, whatever it smuggles in.
@@ -884,7 +884,7 @@ def _document(template: str, values: dict[str, str]) -> str:
 
 
 def _glossary_assets(glossary: list[dict[str, str]] | None) -> tuple[str, str]:
-    """The stylesheet and `<script>` defining glossary terms on hover, or two empty strings."""
+    """Return the stylesheet and `<script>` defining glossary terms on hover, or "" twice."""
     if not glossary:
         return "", ""
     return (
@@ -910,7 +910,7 @@ def _glossary_assets(glossary: list[dict[str, str]] | None) -> tuple[str, str]:
 # - show.css and review.css deliberately duplicate ask.css's palette, font, actions and
 #   fallback rules rather than share them, so a page does not carry rules for elements it
 #   never renders. review.css's own pieces (from `.twb-review-path` down) are a whole-row
-#   comment target per diff line and the overall-note box; see CONTEXT.md's "Review".
+#   comment target per diff line and the overall-note box; see GLOSSARY.md's "Review".
 # Page templates: ask.html, multi.html (a wizard: one `.twb-step` visible at a time, toggled
 # by `.twb-step-active` and not by removing the others from the DOM, so every step's markup
 # is still present for a static read), show.html and review.html. show.html copies
@@ -966,8 +966,8 @@ def _blend_hex(rgb: tuple[int, int, int], onto: tuple[int, int, int], alpha: flo
 def _accent_css(accent_hex: str) -> str:
     """CSS overriding `--ntw-accent` (and what's derived from it) for a custom accent.
 
-    Same three selectors `base.css` and this page's own palette override use — see the
-    module docstring on why nothing here touches `base.css` itself — placed after both
+    Same three selectors `base.css` and this page's own palette override use, see the
+    module docstring on why nothing here touches `base.css` itself, placed after both
     in the stylesheet so equal specificity resolves to source order and this wins.
     """
     rgb = parse_accent(accent_hex)
@@ -1005,7 +1005,7 @@ def _js_string(value: object) -> str:
 
 
 # A body past this length, or one carrying an image or a fenced code block, is judged
-# "long" — it collapses behind a drawer. A short one is shown inline instead, so a
+# "long", it collapses behind a drawer. A short one is shown inline instead, so a
 # one-line body never costs the reader an extra click just to see it. Cheap and a
 # little arbitrary, but consistent, unlike guessing per-call which bodies "feel" long.
 _LONG_BODY_CHARS = 400
@@ -1021,11 +1021,11 @@ def _has_image_body(option: dict[str, object]) -> bool:
 
 
 def asset_base_url_for(status_url: str | None) -> str | None:
-    """The `/asset?t=...` URL local `file://` images should rewrite to, or None.
+    """Return the `/asset?t=...` URL local `file://` images should rewrite to, or None.
 
     Derived from `status_url` rather than taking its own parameter: the two are set
     together exactly when this page is served by a `listener.SessionListener` (see
-    `build_page`'s docstring) — the same, and only, case where a `file://` image needs
+    `build_page`'s docstring), the same, and only, case where a `file://` image needs
     rewriting at all, since a plain `file://`-opened page loads one directly. Same host,
     port and token as `status_url`, just a different path.
     """
@@ -1036,8 +1036,10 @@ def asset_base_url_for(status_url: str | None) -> str | None:
 
 
 def _is_gallery(options: list[dict[str, object]]) -> bool:
-    """Two or more image-bearing options make this a gallery, auto-detected the same way
-    a long body already auto-collapses into a drawer — nothing for the caller to flag.
+    """Return whether two or more image-bearing options make this a gallery.
+
+    Auto-detected the same way a long body already auto-collapses into a drawer, so there
+    is nothing for the caller to flag.
 
     One image alone stays the ordinary layout: comparing needs at least two things next
     to each other, and a single-image option is already well served by the existing
@@ -1076,14 +1078,14 @@ def _render_options(
         label_html = render_inline(raw_label, asset_base_url=asset_base_url)
         body = option.get("body")
         # aria-label, not reliance on the wrapping element, because the long-body case
-        # below wraps this input in <summary> rather than <label> — <summary> confers no
+        # below wraps this input in <summary> rather than <label>, <summary> confers no
         # implicit accessible name the way <label> does, so the input would otherwise
         # announce with none at all. Plain-escaped, not label_html: an aria-label is read
         # as text, not markup, so it must stay free of HTML tags.
         checked_attr = " checked" if option.get("selected") else ""
         body_html = render_markdown(str(body), asset_base_url=asset_base_url) if body else ""
-        # A gallery never drawers its images behind a click — the whole point is seeing
-        # them at once — so it always takes the inline branch, long body or not.
+        # A gallery never drawers its images behind a click, the whole point is seeing
+        # them at once, so it always takes the inline branch, long body or not.
         drawer = bool(body) and not gallery and _is_long_body(body_html)
 
         # The row is the drawer's <summary>, but only the Details pill opens it; the
@@ -1142,10 +1144,10 @@ def _render_options(
 
 
 def _theme_attr(theme: str | None) -> str:
-    """The ` data-theme="..."` to splice into `<html lang="en"...>`, or "" if unset.
+    """Return the ` data-theme="..."` to splice into `<html lang="en"...>`, or "" if unset.
 
     Baked into the markup rather than left to the page's own localStorage-reading script
-    so the saved theme applies on the very first paint — no flash of the other theme
+    so the saved theme applies on the very first paint, no flash of the other theme
     while the script catches up.
     """
     if theme not in _THEME_STATES:
@@ -1164,20 +1166,20 @@ _MERMAID_INTEGRITY = "sha384-EOXBFmc3gx5mb+vn0vPvvGqACToJD24hhacX5Yx+8NUUQrHIle/
 
 
 def _needs_mermaid(*fragments: str) -> bool:
-    """True if any rendered fragment carries a ```mermaid fence (see markdown.py)."""
+    """Return True if any rendered fragment carries a ```mermaid fence (see markdown.py)."""
     return any('class="mermaid"' in fragment for fragment in fragments)
 
 
 def _needs_wide_layout(*fragments: str) -> bool:
-    """True if any rendered fragment carries a ```diff/code fence or a table.
+    """Return True if any rendered fragment carries a ```diff/code fence or a table.
 
     These are exactly the content shapes that hit their own horizontal scrollbar
     (`.twb-diff`/`pre.code-block`/`table` all set `overflow-x: auto` or scroll their
-    container) well before an ordinary question or report would — `review`'s page hit
+    container) well before an ordinary question or report would, `review`'s page hit
     this with a fixed max-width that left most of the window unused (see its own
     width fix). Widened the same way a gallery question already is (`_is_gallery`),
     not by a length threshold: a merely long paragraph doesn't benefit from extra
-    width the way a wide structured block does — prose gets harder to read wider, not
+    width the way a wide structured block does, prose gets harder to read wider, not
     easier.
     """
     return any(
@@ -1187,11 +1189,11 @@ def _needs_wide_layout(*fragments: str) -> bool:
 
 
 def _mermaid_script(needed: bool) -> str:
-    """The `<script>` pair loading and running mermaid, or "" if this page has none.
+    """Return the `<script>` pair loading and running mermaid, or "" if this page has none.
 
-    Loaded only on a page that actually has a ```mermaid fence — every other page keeps
+    Loaded only on a page that actually has a ```mermaid fence, every other page keeps
     the "no network fetch but the one POST" contract intact. `theme` is read once, from
-    the page's own resolved theme (data-theme if set, else the OS preference) — it does
+    the page's own resolved theme (data-theme if set, else the OS preference), it does
     not react to the in-page toggle afterwards; mermaid has no live re-render for that,
     same gap no-text-wall's DIAGRAMS.md already discloses for its own vendored version.
     """
@@ -1204,9 +1206,9 @@ def _mermaid_script(needed: bool) -> str:
 
 
 def _deck_script(needed: bool) -> str:
-    """The `<script>` driving `.deck-slide` prev/next/keyboard nav, or "" if not a deck.
+    """Return the `<script>` driving `.deck-slide` prev/next/keyboard nav, or "" if not a deck.
 
-    Loaded only when `build_show_page` was given `slides` — a plain-content page has no
+    Loaded only when `build_show_page` was given `slides`, a plain-content page has no
     `.deck-slide` elements for this to act on. The nav mechanics (prev/next, keyboard,
     wraparound) are the same ones exercised in no-text-wall's `TEMPLATES.md` `deck`
     template; the progress bar it drives instead of that template's plain "N / total"
@@ -1219,12 +1221,12 @@ def _deck_script(needed: bool) -> str:
 
 
 def _export_script() -> str:
-    """The `<script>` of the export button, on every page that takes an answer."""
+    """Return the `<script>` of the export button, on every page that takes an answer."""
     return _script(_load_asset("export.js"))
 
 
 def _ask_live_assets(live: str) -> tuple[str, str]:
-    """The stylesheet and `<script>` of the live discussion, or two empty strings if "off".
+    """Return the stylesheet and `<script>` of the live discussion, or two empty strings if "off".
 
     The bubble icon is "Thought bubble" by SeregaCthtuf (game-icons.net, CC BY 3.0); its
     file carries the attribution, and so does NOTICE.
@@ -1261,7 +1263,7 @@ def build_page(
     the server starts, so a value from there never raises mid-call.
 
     `theme` is `"light"`, `"dark"`, or None to follow the OS preference until the page's
-    own toggle is used — see `read_saved_theme`.
+    own toggle is used, see `read_saved_theme`.
 
     `status_url` and `generation` are only set when this page is served by a
     `listener.SessionListener` for tab reuse: once answered, the page polls `status_url`
@@ -1293,7 +1295,7 @@ def build_page(
         free_text = (
             '  <label class="twb-free-text">Anything else'
             '<textarea id="twb-free-text" rows="4" '
-            'placeholder="Optional — type a free-text answer">\n'
+            'placeholder="Optional: type a free-text answer">\n'
             f"{html.escape(free_text_prefill)}</textarea></label>"
         )
 
@@ -1342,7 +1344,7 @@ def build_page(
 
 
 def _question_html(question: str, asset_base_url: str | None) -> tuple[str, str]:
-    """The question's HTML and the class marking a long one, so only its lead stays bold."""
+    """Return the question's HTML and the class marking a long one, so only its lead stays bold."""
     if len(first_paragraph(question)) <= LONG_QUESTION_CHARS:
         rendered = render_markdown(question, asset_base_url=asset_base_url)
         # ask.css already styles a short question's first block as its title; this makes
@@ -1383,7 +1385,7 @@ def _render_step(index: int, spec: dict[str, object], asset_base_url: str | None
         free_text_html = (
             f'    <label class="twb-free-text">Anything else'
             f'<textarea id="twb-free-text-{index}" data-step="{index}" rows="3" '
-            'placeholder="Optional — type a free-text answer">\n'
+            'placeholder="Optional: type a free-text answer">\n'
             f"{html.escape(str(spec.get('free_text') or ''))}</textarea></label>"
         )
     # The wizard's JS toggles `twb-step-active` on navigation; the first step starts with
@@ -1414,7 +1416,7 @@ def _render_rank(
     prefill: dict[str, object],
     asset_base_url: str | None,
 ) -> str:
-    """A rank question's widget: one ordered list, or tier rows plus Unsorted.
+    """Render a rank question's widget: one ordered list, or tier rows plus Unsorted.
 
     `prefill` is a resumed answer (`order`, or `tiers`); the page script reads the
     answer back from the DOM order, so the markup is the only state.
@@ -1522,7 +1524,7 @@ def build_step_fragments(
 
 
 def _render_header(header: str, asset_base_url: str | None = None) -> str:
-    """The multi-question page's header block, or "" if there is none.
+    """Return the multi-question page's header block, or "" if there is none.
 
     Muted text with no box, above the progress bar: picked over a clipped card and an
     accent-rule panel in a three-way visual A/B/C, as the lightest option that keeps the
@@ -1567,10 +1569,10 @@ def build_multi_page(
     expanded}`) stay exactly as they were. Each entry of `questions` takes the same keys
     `build_page` takes for one question (`question`, `options`, `multi_select`,
     `allow_free_text`). The page's wire format here is `{"answers": [{selected,
-    free_text, expanded}, ...]}`, one entry per question, in the order given — see
+    free_text, expanded}, ...]}`, one entry per question, in the order given, see
     `ask.run_ask` for how it's unpacked.
 
-    Presented as a wizard, one question per screen with a progress bar and Back/Next —
+    Presented as a wizard, one question per screen with a progress bar and Back/Next -
     picked over showing every question stacked at once and over an accordion in a
     three-way visual A/B/C (see the "paging style" pick in project history).
 

@@ -1,6 +1,7 @@
+# Any: live payloads are JSON dicts exchanged with the page.
 """A live `ask` session: one question page the operator and the agent talk across.
 
-See ADR 0005 and CONTEXT.md's "Live session". The page talks to this through its own
+See ADR 0005 and GLOSSARY.md's "Live session". The page talks to this through its own
 `SessionListener` (`POST /submit` with kind "live", `GET /live`), the agent through `live`
 calls, each running `LiveAsk.call` in a worker thread. The chat is the only exchange: one
 per question, each message optionally about one option. The operator ends the session by
@@ -61,10 +62,13 @@ class LiveAsk(LiveBase):
         build_result: Callable[[Submission | None], dict[str, Any]],
         prepare_refresh: Refresher | None = None,
     ) -> None:
-        """`questions` lists each question's id (if it has one) and option ids, in order;
+        """Set up a live ask.
+
+        `questions` lists each question's id (if it has one) and option ids, in order;
         `build_result` makes the `ask` result from the operator's final submission (None:
         the tab was abandoned). `prepare_refresh` validates a replacement of the question
-        or its options and returns what to publish; None if the ask cannot be refreshed."""
+        or its options and returns what to publish; None if the ask cannot be refreshed.
+        """
         self.id = "la-" + secrets.token_hex(4)
         self._session = session
         self._questions = questions
@@ -91,7 +95,7 @@ class LiveAsk(LiveBase):
 
     # ---- the page ----
 
-    def poll(self, *, restore: bool) -> dict[str, Any]:  # noqa: ARG002
+    def poll(self, *, restore: bool) -> dict[str, Any]:  # noqa: ARG002 - same signature as the live session
         with self._cond:
             return {
                 "session": self.id,
@@ -135,11 +139,14 @@ class LiveAsk(LiveBase):
             return 200, {}
 
     def _reference(self, raw: object) -> tuple[int, str | None, str] | None:
-        """The question a message belongs to, the option it is about (if the page named a
-        known one) and that option's label as the page showed it; None for an unknown
-        question. The page names the question by its position. A single-question ask
-        needs no reference: its one question is the default. The agent gets the question's
-        id, or its position (from 0) when it has none, only with several questions."""
+        """Return the question a message belongs to, its option and the option's label.
+
+        The option is the one the message is about (if the page named a known one), with
+        its label as the page showed it; None for an unknown question. The page names the
+        question by its position. A single-question ask needs no reference: its one
+        question is the default. The agent gets the question's id, or its position (from
+        0) when it has none, only with several questions.
+        """
         single = len(self._questions) == 1
         if not isinstance(raw, dict):
             return (0, None, "") if single else None
@@ -155,7 +162,7 @@ class LiveAsk(LiveBase):
         return index, option, label.strip()[:_MAX_LABEL_CHARS] if isinstance(label, str) else ""
 
     def on_progress(self, data: dict[str, Any]) -> None:
-        """The listener keeps the answers so far for `resume`; nothing more to do here."""
+        """Do nothing: the listener keeps the answers so far for `resume`."""
 
     def on_submission(self, submission: Submission) -> None:
         if submission.kind not in ("submit", "cancel", "interrupt"):
@@ -168,8 +175,11 @@ class LiveAsk(LiveBase):
     # ---- the agent ----
 
     def call(self, request: LiveCall) -> dict[str, Any]:
-        """One `live` call: post, maybe replace the question or options, then wait for the
-        operator's next message."""
+        """Handle one `live` call.
+
+        Post, maybe replace the question or options, then wait for the operator's next
+        message.
+        """
         try:
             return self._call(request)
         finally:
@@ -204,8 +214,11 @@ class LiveAsk(LiveBase):
                 self._busy = False
 
     def _refresh(self, question: str | None, options: list[Any] | None) -> list[str]:
-        """Republish the page with a new question or options; the option ids picked that
-        no longer exist. The page reloads itself and keeps what survives."""
+        """Republish the page with a new question or options.
+
+        Return the option ids picked that no longer exist. The page reloads itself and
+        keeps what survives.
+        """
         if self._prepare_refresh is None:
             raise LiveError("this session cannot be refreshed")
         if question is None and options is None:
@@ -219,7 +232,7 @@ class LiveAsk(LiveBase):
         return dropped
 
     def _reply_target(self, reply: Reply) -> int:
-        """The question a reply answers: its id or position, or "chat" with one question."""
+        """Return the question a reply answers: its id or position, or "chat" with one question."""
         if not reply.text.strip():
             raise LiveError("a reply needs text")
         if len(self._questions) == 1:
@@ -243,8 +256,10 @@ class LiveAsk(LiveBase):
         )
 
     def _transcript(self) -> list[dict[str, Any]]:
-        """Every message, without the page's own fields: flat for one question, grouped
-        by question (its id, else position) for several."""
+        """Return every message, without the page's own fields.
+
+        Flat for one question, grouped by question (its id, else position) for several.
+        """
         flat = [
             {k: v for k, v in message.items() if k not in ("html", "q", "label")}
             for message in self._chat

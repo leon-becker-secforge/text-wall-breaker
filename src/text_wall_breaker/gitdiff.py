@@ -87,7 +87,7 @@ def _path_of(chunk: str) -> str | None:
 
 
 def _end_revision(revision: str) -> str | None:
-    """The revision a diff's new side is, or None when it is the working tree.
+    """Return the revision a diff's new side is, or None when it is the working tree.
 
     `A..B` and `A...B` end at B (an empty B means HEAD), `X^!` at X; a single revision is
     compared with the working tree.
@@ -122,7 +122,7 @@ def _git(directory: Path, *args: str, text: bool = False) -> subprocess.Complete
             check=False,
             env=env,
         )
-    return subprocess.run(  # noqa: S603
+    return subprocess.run(  # noqa: S603 - fixed git argv, no shell
         command, capture_output=True, timeout=_GIT_TIMEOUT_SECONDS, check=False, env=env
     )
 
@@ -146,7 +146,7 @@ def _filter_blanks(directory: Path) -> list[str]:
 
 
 def _read_new_side(directory: Path, revision: str, path: str, blanks: list[str]) -> bytes | None:
-    """The file's bytes on the diff's new side, or None if it cannot be read safely."""
+    """Return the file's bytes on the diff's new side, or None if it cannot be read safely."""
     end = _end_revision(revision)
     if end is None:
         file = directory / path
@@ -171,7 +171,7 @@ def _read_new_side(directory: Path, revision: str, path: str, blanks: list[str])
 def _expandable_text(
     directory: Path, revision: str, path: str, diff: str, blanks: list[str]
 ) -> str | None:
-    """The new side's text if it is small, text, and exactly what `diff` was made from."""
+    """Return the new side's text if it is small, text, and exactly what `diff` was made from."""
     data = _read_new_side(directory, revision, path, blanks)
     if data is None or len(data) > MAX_FILE_BYTES or b"\x00" in data:
         return None
@@ -183,7 +183,7 @@ def _expandable_text(
 
 
 def repo_root(repo: str) -> Path:
-    """The top of the work tree `repo` is in: what `git diff` paths are relative to.
+    """Return the top of the work tree `repo` is in: what `git diff` paths are relative to.
 
     `repo` itself when git cannot say, so a caller still gets a directory to resolve in.
     Raises GitDiffError when the work tree is not the one git finds from its own top: the

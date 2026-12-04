@@ -1,4 +1,5 @@
-"""One `show` call: build the page, open it, and — unless told to wait — return at once.
+# Any: results are JSON dicts returned to the agent client.
+"""One `show` call: build the page, open it, and, unless told to wait, return at once.
 
 Two ways a call gets its tab, exactly mirroring `ask.run_ask`:
 
@@ -11,7 +12,7 @@ Two ways a call gets its tab, exactly mirroring `ask.run_ask`:
 Unlike `ask`, most `show` calls don't wait for anything: `wait_for_acknowledge=False`
 (the default) publishes the page and returns immediately once the browser has it. Only a
 call that opts into `wait_for_acknowledge` blocks on a response, and only the Acknowledge
-button ever sends one — Save is pure client-side Blob download and never reaches here.
+button ever sends one, Save is pure client-side Blob download and never reaches here.
 """
 
 from __future__ import annotations
@@ -55,7 +56,7 @@ class ShowRequest(BaseModel):
     """A validated `show` call.
 
     Either `content` (one Markdown document) or `slides` (several, shown one at a time
-    as a deck) is set — never both. See `page.build_show_page`/`_render_deck` for how
+    as a deck) is set, never both. See `page.build_show_page`/`_render_deck` for how
     `slides` renders; `header`/`footer` only mean anything alongside `slides`.
     """
 
@@ -119,7 +120,7 @@ def _run_show_reusing_tab(request: ShowRequest, session: SessionListener) -> dic
     """Show `request` on `session`'s already-claimed, possibly already-open tab.
 
     The shared session is always running once any call has touched it, so a submit URL
-    is always available here regardless of `wait_for_acknowledge` — an Acknowledge click
+    is always available here regardless of `wait_for_acknowledge`, an Acknowledge click
     on a call that isn't waiting still reaches the session, it's just that nothing reads
     it back out (the next `publish()` discards it, same as an ignored probe).
     """
@@ -175,7 +176,7 @@ def _sweep_old_reports() -> None:
 def _run_show_with_new_tab(request: ShowRequest) -> dict[str, Any]:
     """Show `request` with its own one-off tab, used when the shared one is busy.
 
-    Only binds a listener when `wait_for_acknowledge` is set — otherwise there is nothing
+    Only binds a listener when `wait_for_acknowledge` is set, otherwise there is nothing
     to wait for, and a socket kept alive with no one polling it would outlive this call
     for no reason. Without a listener, Acknowledge still shows on the page but is purely
     a local "seen" mark (see build_show_page's docstring); Save is unaffected either way.
@@ -207,11 +208,13 @@ def _run_show_with_new_tab(request: ShowRequest) -> dict[str, Any]:
 
 
 def run_show(request: ShowRequest) -> dict[str, Any]:
-    """Open the page for `request`. Returns `{"opened": True[, "path": ...]}` unless
-    `wait_for_acknowledge` is set, in which case it blocks until the Acknowledge button
-    is clicked (`{"acknowledged": True}`) or the tab is closed (`{"abandoned": True}`).
+    """Open the page for `request`.
 
-    Tries the process's one shared browser tab first — the same one `ask` uses — falling
+    Returns `{"opened": True[, "path": ...]}` unless `wait_for_acknowledge` is set, in
+    which case it blocks until the Acknowledge button is clicked
+    (`{"acknowledged": True}`) or the tab is closed (`{"abandoned": True}`).
+
+    Tries the process's one shared browser tab first, the same one `ask` uses, falling
     back to a fresh one-off tab if that shared tab is already asking something else or
     still holds an unacknowledged report. See the module docstring.
     """

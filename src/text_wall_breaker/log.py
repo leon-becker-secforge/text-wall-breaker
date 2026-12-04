@@ -36,7 +36,7 @@ def log_path() -> Path:
 
 
 def active_log() -> Path | None:
-    """The file `configure` attached, or None if logging is off or failed."""
+    """Return the file `configure` attached, or None if logging is off or failed."""
     return _active
 
 
@@ -82,13 +82,13 @@ def configure(level_name: str = "info") -> Path | None:
         try:
             _rotate(path)
         except OSError as exc:
-            print(f"text-wall-breaker: cannot rotate log {path}: {exc}", file=sys.stderr)
+            print(f"text-wall-breaker: cannot rotate log {path}: {exc}", file=sys.stderr)  # noqa: T201 - the log is what failed; stderr is the fallback
         path.touch(mode=0o600)
         path.chmod(0o600)
         handler = logging.FileHandler(path, encoding="utf-8")
     except OSError as exc:
         # Logging must never stop the server; stderr is the fallback.
-        print(f"text-wall-breaker: cannot write log {path}: {exc}", file=sys.stderr)
+        print(f"text-wall-breaker: cannot write log {path}: {exc}", file=sys.stderr)  # noqa: T201 - the log is what failed; stderr is the fallback
         return None
     handler.setFormatter(
         _RedactingFormatter("%(asctime)s pid=%(process)d %(levelname)s %(message)s")

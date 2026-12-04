@@ -39,7 +39,7 @@
 html { font-size: 18px; }
 body { margin: 0; padding: 20px 16px 40px; }
 main { max-width: 680px; margin: 0 auto; position: relative; }
-/* Same value and trigger condition as _ADDENDUM's main.twb-wide (_needs_wide_layout) —
+/* Same value and trigger condition as _ADDENDUM's main.twb-wide (_needs_wide_layout) -
    a ```diff/code fence or a table hits its own horizontal scrollbar well before an
    ordinary report would, at this width. */
 main.twb-wide { max-width: 920px; }
@@ -49,7 +49,7 @@ code { font-family: var(--twb-font-mono); font-size: 0.88em; background: var(--n
 pre.code-block { font-family: var(--twb-font-mono); }
 pre.code-block code { background: none; padding: 0; border-radius: 0; }
 
-/* Same reasoning as _ADDENDUM's pre.mermaid/pre.mermaid svg — see there. */
+/* Same reasoning as _ADDENDUM's pre.mermaid/pre.mermaid svg, see there. */
 pre.mermaid { margin: 0.6em 0; text-align: center; white-space: normal;
   font-family: inherit; }
 pre.mermaid svg { max-width: 100%; height: auto; }
@@ -82,10 +82,10 @@ main img { cursor: zoom-in; max-width: 100%; height: auto; border-radius: 6px; }
 .twb-content > :last-child { margin-block-end: 0; }
 
 /* Same visual language as _MULTI_ADDENDUM's .twb-progress (ask's wizard), duplicated
-   rather than shared for the same reason _SHOW_ADDENDUM as a whole is its own block —
+   rather than shared for the same reason _SHOW_ADDENDUM as a whole is its own block -
    see the module docstring. Deck's equivalent of that wizard's per-question progress. */
 /* 40px right margin, not 0: clears #twb-theme (absolute, top-right) the same way
-   _MULTI_ADDENDUM's original .twb-progress already does — dropping it earlier caused
+   _MULTI_ADDENDUM's original .twb-progress already does, dropping it earlier caused
    a real overlap with the theme toggle, caught in review. */
 .twb-progress { display: flex; align-items: center; gap: 10px; margin: 0 40px 16px 0; }
 .twb-progress-label { font-size: 0.8em; color: var(--ntw-fg-muted); white-space: nowrap; }
@@ -105,7 +105,7 @@ main img { cursor: zoom-in; max-width: 100%; height: auto; border-radius: 6px; }
   white-space: nowrap; }
 .twb-save-menu button:hover { background: var(--ntw-border); }
 
-/* Same reasoning and colours as _ADDENDUM's #twb-fallback — see there. No textarea here:
+/* Same reasoning and colours as _ADDENDUM's #twb-fallback, see there. No textarea here:
    an acknowledgement that fails to send loses nothing the way a lost answer would for
    `ask`, since the report itself is still on screen. */
 #twb-fallback { border: 1px solid var(--ntw-danger); border-radius: 6px;

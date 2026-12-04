@@ -1,3 +1,4 @@
+# Any: live payloads are JSON dicts exchanged with the page.
 """What a live review (`live.py`) and a live ask (`live_ask.py`) share.
 
 Its own module because `ask.py` starts a live ask while `live.py` imports `review.py`,
@@ -52,8 +53,10 @@ class Tab(Protocol):
 
 
 class LiveBase(ABC):
-    """What a live review and a live ask do alike: wait for the operator, and close the
-    session's listener after the call that ends it, or once its tab is gone.
+    """Shared base of a live review and a live ask.
+
+    It waits for the operator, and closes the session's listener after the call that ends
+    it, or once its tab is gone.
 
     A wait notices abandonment itself; the reaper thread covers an agent that never calls
     again, whose session would otherwise hold a thread and a socket until the process
@@ -81,7 +84,7 @@ class LiveBase(ABC):
         return messages
 
     def _wait(self, request: LiveCall, extra: dict[str, Any] | None = None) -> dict[str, Any]:
-        """The call's answer: what the operator sent, or the session's end; with `extra`."""
+        """Return the call's answer: what the operator sent, or the session's end; with `extra`."""
         extra = extra or {}
         with self._cond:
             if not request.wait:

@@ -11,7 +11,7 @@ from text_wall_breaker.review import Page
 
 
 def _git(repo: Path, *args: str) -> None:
-    subprocess.run(  # noqa: S603
+    subprocess.run(  # noqa: S603 - fixed git argv
         [
             *["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t"],
             *["-c", "commit.gpgsign=false", *args],  # a scratch repo needs no signing key
@@ -285,8 +285,8 @@ def test_a_missing_object_is_never_fetched_from_the_repos_remote(repo, tmp_path_
     _git(repo, "config", "remote.origin.url", f"ext::sh -c touch% {markers}/fetched")
     _git(repo, "config", "remote.origin.promisor", "true")
     _git(repo, "config", "protocol.ext.allow", "always")
-    blob = subprocess.run(  # noqa: S603
-        ["git", "-C", str(repo), "rev-parse", "HEAD~1:a.txt"],  # noqa: S607
+    blob = subprocess.run(  # noqa: S603 - fixed git argv
+        ["git", "-C", str(repo), "rev-parse", "HEAD~1:a.txt"],  # noqa: S607 - git from PATH
         capture_output=True,
         text=True,
         check=True,

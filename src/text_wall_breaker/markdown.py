@@ -1,4 +1,4 @@
-"""A small Markdown subset, rendered to HTML.
+r"""A small Markdown subset, rendered to HTML.
 
 Deliberately not a CommonMark implementation. The prompt text an agent writes is short
 and hand-authored, so the supported set is the one an agent actually reaches for:
@@ -11,16 +11,16 @@ Two extensions beyond that, both closed-set so an unrecognized value still falls
 to literal text rather than rendering something unintended: `!badge[text](value)` for a
 `base.css` severity badge (`value` is one of `success`/`warning`/`danger`/`info`), and a
 ` ```verdict ` fence for the one-sentence headline block `base.css` styles via
-`[data-role="verdict"]` — its body is run through inline rendering like a paragraph,
+`[data-role="verdict"]`, its body is run through inline rendering like a paragraph,
 not escaped as code, since it's prose.
 
 A ` ```mermaid ` fence is the one exception to "no network fetch but the one POST" (see
 page.py's module docstring): it's escaped and wrapped the same way any other fence is
-here, but page.py loads a mermaid renderer from a CDN — not vendored — to draw it. See
+here, but page.py loads a mermaid renderer from a CDN, not vendored, to draw it. See
 `page.py`'s `_needs_mermaid`/`_MERMAID_SRC` for why and the tradeoff that came with it.
 With the server started with `--no-mermaid` the fence is an ordinary code block.
 
-Raw HTML in the source is never passed through — every run of source text is escaped
+Raw HTML in the source is never passed through, every run of source text is escaped
 before any tag this module emits is added, so a `<script>` in a question becomes visible
 text. That is the whole reason rendering happens here rather than in the page's JS: the
 page never sees a string it has to trust.
@@ -30,7 +30,7 @@ rather than CommonMark's (where they collapse to a space). A prompt is written i
 string with explicit newlines in it; honouring them is what the author meant.
 
 A literal two-character `\n` (backslash then `n`, not a real newline byte) is treated the
-same way, outside fenced blocks — see `_expand_literal_newlines`. An agent authoring a
+same way, outside fenced blocks, see `_expand_literal_newlines`. An agent authoring a
 tool-call argument has no interpreter turning `\n` into a control character first, so it
 sometimes writes the escape where it means a line break; without this, that text would
 print as a visible `\n` instead. The one gap this doesn't cover: a literal `\n` shown
@@ -59,7 +59,7 @@ __all__ = [
 # Schemes a link or image may use. `file:` is here because the page is opened from disk
 # and images are referenced as file:// absolute paths (that is the only image mechanism
 # this server has; a bare absolute path is rewritten to one first, see `_image_url`).
-# Everything else — `javascript:` above all — falls through to being rendered as plain
+# Everything else, `javascript:` above all, falls through to being rendered as plain
 # text, so an unexpected scheme is visible instead of active.
 _SAFE_SCHEMES = ("http://", "https://", "file://", "mailto:", "data:image/")
 
@@ -82,15 +82,15 @@ _LITERAL_NEWLINE = re.compile(r"\\n")
 
 # A GFM pipe-table separator cell: optional colons around one or more dashes, e.g. `---`,
 # `:---`, `---:` or `:---:`. The row this belongs to is what tells a table apart from a
-# paragraph that merely contains a `|` — no header row on its own is enough.
+# paragraph that merely contains a `|`, no header row on its own is enough.
 _TABLE_SEPARATOR_CELL = re.compile(r"^:?-+:?$")
 
-# The closed severity set a badge's value may take — matches base.css's own rule that
+# The closed severity set a badge's value may take, matches base.css's own rule that
 # colour follows severity only; anything else falls through to literal text below.
 _BADGE_VALUES = ("success", "warning", "danger", "info")
 
 # A link/image URL: runs of non-space-non-paren characters, or a single parenthesised
-# group of such characters — one level of nesting, enough for a URL like a Wikipedia
+# group of such characters, one level of nesting, enough for a URL like a Wikipedia
 # disambiguation link (`.../a_(b)`) to keep its own parens without closing the markdown
 # syntax early.
 #
@@ -101,7 +101,7 @@ _BADGE_VALUES = ("success", "warning", "danger", "info")
 _URL_BODY = r"(?:[^\s()]++|\([^\s()]*+\))++"
 
 # One alternation over the raw source: whatever does not match is escaped as literal
-# text. Order matters — code spans come first so that `**` inside backticks stays
+# text. Order matters, code spans come first so that `**` inside backticks stays
 # literal, `!badge[...]` before the plain image pattern so `!` isn't consumed by it
 # first, and `**` precedes `*` so bold is not mis-read as two italics.
 #
@@ -169,7 +169,7 @@ def render_inline(text: str, *, asset_base_url: str | None = None) -> str:
     """Render the inline span constructs in `text`, escaping everything else.
 
     `asset_base_url`, if set, is where a `file://` image is rewritten to instead of
-    embedding the `file://` URL as-is — see `_render_match`'s image branch for why.
+    embedding the `file://` URL as-is, see `_render_match`'s image branch for why.
     """
     return _inline(text, asset_base_url, 0)
 
@@ -193,16 +193,16 @@ def _inline(text: str, asset_base_url: str | None, depth: int) -> str:
 
 
 def image_src(url: str, asset_base_url: str | None) -> str:
-    """The `src` to embed for image `url`, rewriting a `file://` one if asked to.
+    """Return the `src` to embed for image `url`, rewriting a `file://` one if asked to.
 
     A page opened straight from disk (`file://`) can load a `file://` image with no
-    help; a page served over `http://` (a reused `ask`/`show` tab — see
+    help; a page served over `http://` (a reused `ask`/`show` tab, see
     `listener.SessionListener`) cannot, since browsers refuse a `file://` subresource
     referenced from a non-`file://` document. `asset_base_url` is that session's
     `/asset?t=...` route (see `SessionListener.asset_base_url`/`read_asset`), which
     reads the file itself and streams it back over the same `http://` origin the page
-    already trusts. `asset_base_url` is None exactly when there is no such session — the
-    ordinary `file://`-opened page — where the raw URL already works.
+    already trusts. `asset_base_url` is None exactly when there is no such session, the
+    ordinary `file://`-opened page, where the raw URL already works.
     """
     if asset_base_url is not None and url.lower().startswith("file://"):
         path = unquote(urlsplit(url).path)
@@ -290,7 +290,7 @@ def _table_alignment(cell: str) -> str | None:
 
 def _is_table_separator(line: str) -> bool:
     # A pipe is required, not just optional: a bare `---` is a thematic break (see
-    # `_THEMATIC_BREAK`), and GFM itself never writes a separator row without pipes —
+    # `_THEMATIC_BREAK`), and GFM itself never writes a separator row without pipes -
     # treating one as a single-cell table is what let a divider after a line that happens
     # to contain `|` swallow both lines into a bogus table.
     if "|" not in line:
@@ -331,7 +331,7 @@ def _render_list(
 
     `entries` is a flat (indent, tag, text) sequence for a contiguous run of list lines;
     nesting is inferred from indent increasing, the same way the block loop above infers
-    nesting for nothing else — there is no separate tree built ahead of time. A deeper
+    nesting for nothing else, there is no separate tree built ahead of time. A deeper
     indent right after an item becomes that item's own nested list (recursing); a tag
     change at the *same* indent ends the current list rather than joining it, so `1. one`
     followed by `- two` renders as two sibling lists, not one with a mismatched marker.
@@ -350,7 +350,7 @@ def _render_list(
 
 
 def _render_diff_block(body_lines: list[str]) -> str:
-    """A ```diff fenced block, one `.line` per row, classified by its leading marker.
+    """Render a ```diff fenced block, one `.line` per row, classified by its leading marker.
 
     The marker itself is stripped from the text and re-added by CSS (`::before`), which
     is what lets the minimal diff style show it in a fixed accent colour instead of
@@ -372,10 +372,10 @@ def _render_diff_block(body_lines: list[str]) -> str:
 
 
 def _expand_literal_newlines(lines: list[str]) -> list[str]:
-    """Split a literal `\\n` escape into a real line break, everywhere except a fence.
+    r"""Split a literal `\n` escape into a real line break, everywhere except a fence.
 
     Skips fenced blocks (tracked the same way the main loop tracks them, via `_FENCE`)
-    because a literal `\\n` there is often the point — regex source, JSON shown as text —
+    because a literal `\n` there is often the point, regex source, JSON shown as text ,
     and expanding it would corrupt code the author meant literally.
     """
     out: list[str] = []
@@ -409,7 +409,7 @@ def _lead_end(paragraph: str, terminator: str) -> int:
 
     A `[link text](url)` is skipped as one unit, the same as a code span: a `. `/`: `
     inside the link text would otherwise get a `**` spliced into the middle of the
-    `[...](...)` construct, which `_INLINE`'s link pattern then fails to match at all —
+    `[...](...)` construct, which `_INLINE`'s link pattern then fails to match at all -
     turning a working link into a dangling `]` plus a raw, unlinked `(url)`.
     """
     in_code = False
@@ -463,7 +463,7 @@ def bold_lead(question: str) -> str | None:
 def render_markdown(text: str, *, asset_base_url: str | None = None) -> str:
     """Render `text` to an HTML fragment. Returns "" for empty or whitespace-only input.
 
-    `asset_base_url` is threaded down to every inline render — see `image_src`.
+    `asset_base_url` is threaded down to every inline render, see `image_src`.
     """
     if not text or not text.strip():
         return ""
@@ -513,7 +513,7 @@ class _Blocks:
         self.flush_quote()
 
     def add(self, html: str) -> None:
-        """A block that stands alone: whatever was collecting ends before it."""
+        """Add a block that stands alone: whatever was collecting ends before it."""
         self.flush_all()
         self.out.append(html)
 
@@ -562,7 +562,7 @@ def _render_block(blocks: _Blocks, lines: list[str], index: int) -> int:
 
 
 def mermaid_enabled() -> bool:
-    """False when the server runs with `--no-mermaid`: a mermaid fence is then a code block."""
+    """Return False under `--no-mermaid`: a mermaid fence is then a code block."""
     # Imported here: config imports page, which imports this module.
     from . import config
 

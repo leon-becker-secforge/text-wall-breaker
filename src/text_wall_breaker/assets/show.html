@@ -77,9 +77,9 @@ __ACK_BUTTON__
     try { localStorage.setItem(THEME_KEY, next); } catch (e) { /* not persisted, still applied */ }
   });
 
-  // Client-side only — a save never touches SUBMIT_URL, so it works exactly the same
+  // Client-side only, a save never touches SUBMIT_URL, so it works exactly the same
   // whether or not this show call is being waited on. Markdown saves RAW_CONTENT (the
-  // Markdown the agent actually passed, the portable/diffable record — see no-text-wall's
+  // Markdown the agent actually passed, the portable/diffable record, see no-text-wall's
   // "HTML is a view, never the record"); HTML saves this page's own rendered markup, a
   // snapshot of what was on screen, tables/diff formatting and all.
   function download(filename, mime, data) {
@@ -188,7 +188,7 @@ __ACK_BUTTON__
           clearInterval(timer);
           location.reload();
         }
-      } catch (e) { /* process gone — nothing left to reload for */ }
+      } catch (e) { /* process gone, nothing left to reload for */ }
     }, 1500);
   }
 
@@ -242,7 +242,7 @@ __ACK_BUTTON__
 
   if (SUBMIT_URL) {
     // Proves the token and CORS response are readable before the user has done
-    // anything, same as ask's page — never consumes the one acknowledgement.
+    // anything, same as ask's page, never consumes the one acknowledgement.
     send('probe', {});
     startHeartbeat();
   }

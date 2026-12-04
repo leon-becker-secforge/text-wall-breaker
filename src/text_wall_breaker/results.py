@@ -1,3 +1,4 @@
+# Any: results are JSON dicts returned to the agent client.
 """The shapes the tools return, so the MCP client gets an `outputSchema` for each.
 
 Plain `TypedDict`s with every key optional, not models: a model would fill the keys a
@@ -64,8 +65,11 @@ class ShowStatusResult(TypedDict, total=False):
 
 
 class LiveResult(AskResult, ReviewResult, total=False):
-    """A `live` call returns what the user sent, or, once the session ends, the result of
-    the `ask` or `review` that started it plus what was said in the session."""
+    """Result of a `live` call.
+
+    It holds what the user sent, or, once the session ends, the result of the `ask` or
+    `review` that started it plus what was said in the session.
+    """
 
     messages: list[dict[str, Any]]
     posted: bool

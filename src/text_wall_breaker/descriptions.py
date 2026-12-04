@@ -18,7 +18,7 @@ __all__ = [
     "SHOW_STATUS_DESCRIPTION",
 ]
 
-# The MCP client silently truncates a tool's description at this length — a hard prefix
+# The MCP client silently truncates a tool's description at this length, a hard prefix
 # cut, mid-sentence, with no signal to the agent that anything was cut.
 # test_server.py's test_no_tool_description_risks_truncation keeps every registered tool
 # a margin below it.
@@ -168,7 +168,7 @@ unknown. `title` tells you which shared-tab report the state is about."""
 
 
 def twb_review_prompt(base: str | None) -> str:
-    """The text of the `twb-review` prompt: review the current branch against its base."""
+    """Return the text of the `twb-review` prompt: review the current branch against its base."""
     base_step = (
         f"The base is `{base}`."
         if base

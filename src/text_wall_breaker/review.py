@@ -1,12 +1,13 @@
+# Any: comments and results are JSON dicts shaped by the page and the agent client.
 """One `review` round trip: validate, write the page, open it, wait for the submission.
 
-`run_review` is synchronous and blocking, exactly the same shape as `ask.run_ask` — see
+`run_review` is synchronous and blocking, exactly the same shape as `ask.run_ask`, see
 there for the shared-tab/one-off-tab split this mirrors, and the module docstring for why
 `review` is its own tool rather than a mode of `ask` (ADR 0001).
 
 The one deliberate divergence from `ask`: cancelling a review returns whatever comments
 and overall_note the operator already left, instead of discarding them the way `ask`'s
-all-or-nothing cancel does — see ADR 0002. Submit and Cancel share one payload shape;
+all-or-nothing cancel does, see ADR 0002. Submit and Cancel share one payload shape;
 only `Submission.kind` tells them apart.
 """
 
@@ -95,7 +96,7 @@ class Page(BaseModel):
 
 
 class Note(BaseModel):
-    """The agent's remark on a line or run of lines of a page — CONTEXT.md's "Agent note".
+    """The agent's remark on a line or run of lines of a page, GLOSSARY.md's "Agent note".
 
     Anchored like a comment: `side`/`line` is the first row, `end_side`/`end_line` the last
     (set both or neither). Read-only on the page and not echoed in the result.
@@ -115,7 +116,7 @@ class Note(BaseModel):
 
 
 class ReviewRequest(BaseModel):
-    """A validated `review` call — see CONTEXT.md's "Review" section."""
+    """A validated `review` call, see GLOSSARY.md's "Review" section."""
 
     pages: list[Page] = []
     notes: list[Note] = []
@@ -262,7 +263,7 @@ def _build_html(
 
 
 def build_live_html(request: ReviewRequest, session: SessionListener, generation: int) -> str:
-    """The page of a live session's `generation`, on the shared tab."""
+    """Return the page of a live session's `generation`, on the shared tab."""
     return _build_html(
         request,
         submit_url=session.submit_url,
@@ -280,7 +281,7 @@ def addressable_rows(
 ) -> dict[str, list[DiffLine]]:
     """Per path, the rows of its diff a comment can address, in display order.
 
-    A comment's coordinates are checked against these rather than trusted outright — the
+    A comment's coordinates are checked against these rather than trusted outright, the
     page is the only thing that should ever POST here, but the result is what the agent
     acts on, same reasoning as `ask._extract_answer` filtering ids against known options.
     The rows' text doubles as `context` in the returned comment, so the agent doesn't have
@@ -378,7 +379,7 @@ def extract_comments(
 
 
 def _extract_page_notes(pages: list[Page], raw: object) -> list[dict[str, str]]:
-    """The non-empty page notes whose path is one of `pages`, in the order sent."""
+    """Return the non-empty page notes whose path is one of `pages`, in the order sent."""
     if not isinstance(raw, list):
         return []
     paths = {page.path for page in pages}
@@ -449,7 +450,7 @@ def _run_review_reusing_tab(
 
 
 def _run_review_with_new_tab(request: ReviewRequest) -> dict[str, Any]:
-    """Review `request` with its own one-off tab — used when the shared one is busy."""
+    """Review `request` with its own one-off tab, used when the shared one is busy."""
     token = secrets.token_hex(16)
 
     with LoopbackListener(token) as listener:
@@ -486,17 +487,17 @@ def run_review(
     Returns `{"comments": [...], "page_notes": [{"path", "text"}], "overall_note": "..." |
     None}` on Submit, the same
     shape plus `"cancelled": True` on Cancel (comments/overall_note reflect whatever
-    existed at that point — see the module docstring and ADR 0002), the same plus
+    existed at that point, see the module docstring and ADR 0002), the same plus
     `"abandoned": True` if the tab was closed without either (comments/overall_note from
     the page's last progress report), or `{"not_delivered": True}`
     if the page never loaded in a browser at all. Each comment is
     `{"path", "side", "line", "text", "context"}`, `side` being "old" or "new", `line`
     that side's 1-based line number in the file at `path`, and `context` the diff line's
-    own text (not the operator's remark) — see CONTEXT.md's "Comment".
+    own text (not the operator's remark), see GLOSSARY.md's "Comment".
 
     Tries to reuse the process's one shared browser tab first (the same one `ask`/`show`
     use), falling back to a fresh one-off tab if that shared tab is already busy with
-    another call — see `ask.run_ask`'s module docstring for the same split.
+    another call, see `ask.run_ask`'s module docstring for the same split.
     """
     request = request.validated()
 

@@ -1,6 +1,7 @@
+# Any: live payloads are JSON dicts exchanged with the page.
 """A live review session: one review page the operator and the agent work through together.
 
-See ADR 0004 and CONTEXT.md's "Live review". The page talks to this through the shared
+See ADR 0004 and GLOSSARY.md's "Live review". The page talks to this through the shared
 `SessionListener` (`POST /submit` with kind "live", `GET /live`); the agent through
 `live` calls, each running `LiveSession.call` in a worker thread. The session runs on the
 listener it took over from the shared one (see `session.detach_shared_session`) and closes

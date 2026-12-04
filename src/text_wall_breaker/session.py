@@ -1,7 +1,8 @@
+# Any: live results are JSON dicts returned to the agent client.
 """The one `SessionListener` shared by every `ask` and `show` call in this process.
 
 Factored out of `ask.py` so both tools reuse the same already-open browser tab instead
-of each keeping its own — a `show` right after an `ask` (or vice versa) lands in the
+of each keeping its own, a `show` right after an `ask` (or vice versa) lands in the
 same tab rather than opening a second one. Created lazily, not at import time, so
 importing this module never binds a port as a side effect (tests import it freely).
 
@@ -76,6 +77,6 @@ def forget_live(session_id: str) -> None:
 
 
 def live_for(session_id: str) -> LiveTarget | None:
-    """The live session `session_id` names (`LiveSession` or `LiveAsk`), or None."""
+    """Return the live session `session_id` names (`LiveSession` or `LiveAsk`), or None."""
     with _lock:
         return _live.get(session_id)

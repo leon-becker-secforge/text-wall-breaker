@@ -31,14 +31,14 @@ def fetch(
     status is returned like any other, not raised.
     """
     data = raw if raw is not None else None if payload is None else json.dumps(payload).encode()
-    request = urllib.request.Request(  # noqa: S310 — tests only reach 127.0.0.1
+    request = urllib.request.Request(  # noqa: S310 - tests only reach 127.0.0.1
         url,
         data=data,
         headers={"Content-Type": "text/plain"},
         method="GET" if data is None else "POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
+        with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310 - loopback URL of the test listener
             return Reply(response.status, response.headers, response.read())
     except urllib.error.HTTPError as error:
         with error:

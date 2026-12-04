@@ -1,7 +1,7 @@
 """Parses a unified diff into per-line old/new coordinates for `review`.
 
 Only what `review` needs: enough structure to render each line with a clickable,
-resolvable address — not a general-purpose diff/patch library. Deliberately tolerant of
+resolvable address, not a general-purpose diff/patch library. Deliberately tolerant of
 missing `---`/`+++` file-header lines, since the caller already gives the path via
 `review.Page.path`; a diff that starts straight at its first `@@` hunk is accepted as-is.
 """
@@ -50,7 +50,7 @@ class DiffLine:
     def side(self) -> str | None:
         """Which side a comment on this row addresses, or None for a "hunk" row.
 
-        `new_line` wins when both exist (a context line) — see CONTEXT.md's "Comment":
+        `new_line` wins when both exist (a context line), see GLOSSARY.md's "Comment":
         the coordinate `review` hands back is the one the agent can act on in the file
         as it now stands.
         """
@@ -69,7 +69,7 @@ class DiffLine:
 def parse_unified_diff(diff: str) -> list[DiffLine]:
     """Parse `diff` into its renderable, addressable lines, in order.
 
-    Raises `InvalidDiff` if it contains no `@@ -a,b +c,d @@` hunk header — nothing to
+    Raises `InvalidDiff` if it contains no `@@ -a,b +c,d @@` hunk header, nothing to
     resolve a line's coordinate against, and rendering it as a diff at all would
     misrepresent it.
     """
@@ -92,10 +92,10 @@ def parse_unified_diff(diff: str) -> list[DiffLine]:
         if not in_hunk:
             # Before the first hunk: `--- a/path`/`+++ b/path` file headers, or nothing
             # (a caller who starts straight at `@@`). Either way, nothing addressable
-            # yet, and the path itself is already given by Page.path — skip.
+            # yet, and the path itself is already given by Page.path, skip.
             continue
         if raw.startswith("\\"):
-            continue  # "\ No newline at end of file" — not a real row
+            continue  # "\ No newline at end of file", not a real row
         if raw.startswith("+"):
             rows.append(DiffLine(kind="add", text=raw[1:], old_line=None, new_line=new_no))
             new_no += 1
@@ -179,7 +179,7 @@ class Gap:
 
 
 def split_lines(text: str) -> list[str]:
-    """The lines of a file as the diff shows them: split on `\\n` only, no line ending."""
+    r"""Return the file's lines as the diff shows them: split on `\n` only, no line ending."""
     lines = text.split("\n")
     if lines and lines[-1] == "":
         lines.pop()
@@ -208,7 +208,7 @@ def _hunk_spans(diff: str) -> list[tuple[int, int, int, int]]:
 
 
 def gaps_of(diff: str, line_count: int) -> list[Gap]:
-    """The unchanged stretches `diff` leaves out of a new file of `line_count` lines.
+    """Return the unchanged stretches `diff` leaves out of a new file of `line_count` lines.
 
     Empty if the hunks do not fit that file, so a file that changed since the diff was
     taken is never expanded.
@@ -234,7 +234,7 @@ def gaps_of(diff: str, line_count: int) -> list[Gap]:
 
 
 def shown_new_side(diff: str) -> list[str]:
-    """The new side as far as `diff` shows it, each line at its number.
+    """Return the new side as far as `diff` shows it, each line at its number.
 
     For a page whose file text is unknown: the lines between the hunks are blank, so a
     rendered view built from this shows the hunks' text and nothing invented. Never
@@ -265,7 +265,7 @@ def expansion_lines(diff: str, text: str) -> list[str] | None:
 
 
 def rows_with_context(diff: str, lines: list[str]) -> list[DiffLine]:
-    """The addressable rows of `diff` with every hidden stretch filled in from `lines`.
+    """Return the addressable rows of `diff` with every hidden stretch filled in from `lines`.
 
     In display order, which is what a comment's range is measured in. The hunk header
     rows are left out, as they are not addressable.

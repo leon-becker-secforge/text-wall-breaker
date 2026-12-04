@@ -64,7 +64,7 @@ def test_custom_accent_overrides_the_built_in_green():
     html = _page(accent="#2563eb")
     assert "#2563eb" in html
     # The override is appended after the built-in palette, not instead of it, so the
-    # built-in values are still present in the stylesheet — only the cascade changes.
+    # built-in values are still present in the stylesheet, only the cascade changes.
     assert "#1f7a4c" in html
 
 
@@ -368,7 +368,7 @@ def test_option_not_recommended_has_no_badge():
 
 
 def test_a_drawer_input_has_an_accessible_name():
-    # A long body wraps the input in <summary>, not <label> — <summary> confers no
+    # A long body wraps the input in <summary>, not <label>, <summary> confers no
     # implicit accessible name, so this has to come from aria-label instead.
     body = _body(_page(options=[_option(label="Postgres", body="x " * 250)]))
     assert 'aria-label="Postgres"' in body
@@ -411,7 +411,7 @@ def test_option_label_aria_name_stays_plain_text():
 
 def test_option_label_leading_quote_marker_stays_literal():
     # Block syntax (a leading `>`) has nowhere to go in a one-line title, same reasoning
-    # as a caveat's inline-only rendering — it stays visible text, not a <blockquote>.
+    # as a caveat's inline-only rendering, it stays visible text, not a <blockquote>.
     body = _body(_page(options=[_option(label="> quoted title")]))
     assert "<blockquote>" not in body
     assert '<span class="twb-option-label">&gt; quoted title</span>' in body
@@ -487,7 +487,7 @@ def _multi_page(**overrides):
 
 
 def test_multi_page_renders_every_question():
-    # Every step's markup is in the page even though only one is shown at a time — the
+    # Every step's markup is in the page even though only one is shown at a time, the
     # wizard toggles visibility with CSS, it doesn't omit the other steps.
     body = _body(_multi_page())
     assert "first" in body
@@ -647,7 +647,7 @@ def test_two_image_options_trigger_gallery_mode():
     )
     assert "twb-options-gallery" in body
     # Gallery mode never drawers an image behind a click. Scoped to the markup, not the
-    # script — the script's own drawer-querying selector is a `twb-option-drawer` literal
+    # script, the script's own drawer-querying selector is a `twb-option-drawer` literal
     # regardless of whether the page has any.
     markup = body.split("<script", 1)[0]
     assert "twb-option-drawer" not in markup
@@ -713,7 +713,7 @@ def test_long_question_widens_the_page():
 def test_lightbox_display_rule_is_guarded_against_the_hidden_attribute():
     # Regression: `.twb-lightbox { display: flex; ... }` alone beats the browser's own
     # `[hidden] { display: none }` (author origin outranks user-agent origin regardless
-    # of specificity), which left the full-page overlay visible at all times — the whole
+    # of specificity), which left the full-page overlay visible at all times, the whole
     # page reading as uniformly, wrongly dark, not just while an image was zoomed.
     for html in (_page(), _multi_page()):
         assert ".twb-lightbox[hidden] { display: none; }" in html
@@ -938,7 +938,7 @@ def test_the_export_script_is_valid_javascript():
     if node is None:
         pytest.skip("node is not installed")
     asset = resources.files("text_wall_breaker").joinpath("assets", "export.js")
-    result = subprocess.run(  # noqa: S603 — fixed argv: the node found above, our own asset
+    result = subprocess.run(  # noqa: S603 - fixed argv: the node found above, our own asset
         [node, "--check", str(asset)], capture_output=True, text=True, check=False
     )
     assert result.returncode == 0, result.stderr

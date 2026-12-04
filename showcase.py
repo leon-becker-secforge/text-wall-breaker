@@ -1,4 +1,5 @@
 #!/usr/bin/env -S uv run
+# Any: tool results are JSON whose shape the MCP server defines at runtime.
 # /// script
 # requires-python = ">=3.12"
 # dependencies = [
@@ -379,11 +380,11 @@ ADOC_NEW = (
 
 
 def _demo_repo(root: Path) -> Path:
-    """A scratch repo whose last commit touches Markdown, AsciiDoc and Python files."""
+    """Build a scratch repo whose last commit touches Markdown, AsciiDoc and Python files."""
     repo = root / "repo"
     (repo / "docs").mkdir(parents=True)
     (repo / "src").mkdir()
-    subprocess.run(["git", "init", "-q", str(repo)], check=True)  # noqa: S603, S607
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)  # noqa: S603, S607 - fixed git argv
     (repo / "docs" / "guide.md").write_text("\n".join(GUIDE_OLD) + "\n")
     (repo / "docs" / "arch.adoc").write_text(ADOC_OLD)
     (repo / "src" / "service.py").write_text("\n".join(SERVICE_OLD) + "\n")

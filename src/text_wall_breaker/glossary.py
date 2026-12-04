@@ -18,7 +18,7 @@ _MAX_DEFINITION_CHARS = 400
 
 
 def parse(text: str) -> list[dict[str, str]]:
-    """The `{"term", "definition"}` entries of a glossary, in file order."""
+    """Return the `{"term", "definition"}` entries of a glossary, in file order."""
     entries: list[dict[str, str]] = []
     term: str | None = None
     lines: list[str] = []
@@ -48,7 +48,7 @@ def parse(text: str) -> list[dict[str, str]]:
 
 
 def find_file(start: Path) -> Path | None:
-    """The nearest glossary file from `start` up to the enclosing git root, or None.
+    """Return the nearest glossary file from `start` up to the enclosing git root, or None.
 
     Nearest wins, so a subfolder's own glossary beats the repository root's, which is
     how a repo with several contexts picks the one for the folder it is working in.
@@ -64,7 +64,7 @@ def find_file(start: Path) -> Path | None:
 
 
 def load(project: str | None = None) -> list[dict[str, str]] | None:
-    """The glossary entries for `project` (a folder), or the server's cwd; None if none.
+    """Return the glossary entries for `project` (a folder), or the server's cwd; None if none.
 
     Never raises: a glossary is a convenience, and an unreadable one must not fail an ask.
     """

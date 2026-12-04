@@ -1,4 +1,5 @@
-"""Which program hands a page to the user's browser, per platform.
+# Any: the webbrowser module returns an untyped controller.
+r"""Which program hands a page to the user's browser, per platform.
 
 `find_opener` picks one, in this order:
 
@@ -10,7 +11,7 @@
   4. WSL: the Windows browser, not a Linux one inside WSLg, since that is the browser
      the person actually uses. `wslview` (from `wslu`) if it is installed, otherwise
      `explorer.exe` (on `PATH`, else at `/mnt/c/Windows/explorer.exe`) with a file target
-     translated to its `\\\\wsl.localhost\\...` path.
+     translated to its `\\wsl.localhost\...` path.
      The loopback URLs work as-is, since WSL2 forwards `127.0.0.1` to Windows.
   5. Any other POSIX desktop: `webbrowser.open`, then `xdg-open` if that finds no
      browser. Only with `DISPLAY` or `WAYLAND_DISPLAY` set; a headless host gets a reason
@@ -197,7 +198,7 @@ def _startfile(target: Path | str, name: str) -> None:
     if sys.platform != "win32":
         raise BrowserUnavailable(f"{name} is only available on Windows")
     try:
-        os.startfile(str(target))  # noqa: S606 — the shell's default handler, by design
+        os.startfile(str(target))  # noqa: S606 - the shell's default handler, by design
     except OSError as exc:
         raise BrowserUnavailable(f"{name} failed: {exc}") from exc
 
@@ -216,7 +217,7 @@ def _run(argv: list[str], name: str) -> subprocess.CompletedProcess[str]:
     try:
         # Fixed argv, no shell, and the only caller-influenced part is a path this
         # process just wrote into its own temp directory, or a loopback URL it owns.
-        return subprocess.run(  # noqa: S603 — resolved executable, no shell
+        return subprocess.run(  # noqa: S603 - resolved executable, no shell
             argv,
             capture_output=True,
             text=True,

@@ -12,8 +12,6 @@ does, and records whether the browser actually requested the page, and how fast.
 the whole output back. Nothing leaves the machine; nothing is installed.
 """
 
-# ruff: noqa: S603, S607
-# A diagnostic: it runs the opener commands the user names, on purpose.
 from __future__ import annotations
 
 import argparse
@@ -97,7 +95,7 @@ def attempt(
     outcome = ""
     try:
         outcome = str(opener(base + path))
-    except Exception as exc:  # report everything: this is a diagnostic
+    except Exception as exc:  # noqa: BLE001 - report everything: this is a diagnostic
         outcome = f"raised {exc!r}"
     opener_seconds = time.monotonic() - start
     seen_at = None

@@ -1,4 +1,4 @@
-"""The rendered view of a Markdown or AsciiDoc file — CONTEXT.md's "Rendered view".
+"""The rendered view of a Markdown or AsciiDoc file, GLOSSARY.md's "Rendered view".
 
 `rendered_view` turns the new side of a page into HTML in which every block carries
 `data-first`/`data-last`, the new-side source lines it stands for. The page script uses
@@ -81,7 +81,7 @@ def _last_line(lines: list[str], first: int, end: int) -> int:
 
 
 def _local_image(src: str, path: str, root: str | None) -> str | None:
-    """The `file://` URL of `src` if it is an image file inside the repository."""
+    """Return the `file://` URL of `src` if it is an image file inside the repository."""
     if root is None or "://" in src or src.startswith(("/", "~", "data:")):
         return None
     base = Path(root).resolve()
@@ -114,7 +114,7 @@ def _tidy_inline(token: Token, path: str, root: str | None, asset_base_url: str 
 def _mermaid_fence(
     renderer: RendererHTML, tokens: list[Token], idx: int, options: OptionsDict, env: EnvType
 ) -> str:
-    """A ` ```mermaid ` fence as the `<pre class="mermaid">` the page script draws.
+    """Render a ` ```mermaid ` fence as the `<pre class="mermaid">` the page script draws.
 
     Same element `markdown.py` writes for `ask` and `show`; the line marks stay on it so a
     click on the diagram still comments on the fence.
@@ -277,7 +277,7 @@ def _asciidoc(
     if ruby is None:
         return None
     try:
-        done = subprocess.run(  # noqa: S603
+        done = subprocess.run(  # noqa: S603 - fixed asciidoctor argv, no shell
             # The word after the script is the script's ARGV: it leaves `[mermaid]` a listing.
             [ruby, "-e", _ADOC_SCRIPT, *([] if mermaid_enabled() else ["no-mermaid"])],
             input="\n".join(lines) + "\n",
@@ -379,7 +379,7 @@ class _Splitter(HTMLParser):
 
 
 def split_blocks(rendered: str) -> list[Block]:
-    """The outermost marked blocks of `rendered_view` output, in document order."""
+    """Return the outermost marked blocks of `rendered_view` output, in document order."""
     splitter = _Splitter()
     splitter.feed(rendered)
     splitter.close()

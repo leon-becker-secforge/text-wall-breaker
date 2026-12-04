@@ -54,7 +54,7 @@ __CONTENT__
   var STATUS_URL = __STATUS_URL__;
   var GENERATION = __GENERATION__;
   var THEME_KEY = 'no-text-wall:theme';
-  // Same reasoning as ask's page — see there.
+  // Same reasoning as ask's page, see there.
   var BASE_TITLE = document.title;
   document.title = '\u2753 ' + BASE_TITLE;
 
@@ -729,7 +729,7 @@ __CONTENT__
           clearInterval(timer);
           location.reload();
         }
-      } catch (e) { /* process gone — nothing left to reload for */ }
+      } catch (e) { /* process gone, nothing left to reload for */ }
     }, 1500);
   }
 
@@ -772,7 +772,7 @@ __CONTENT__
   });
 
   cancelBtn.addEventListener('click', async function () {
-    // Cancel still sends whatever comments/overall note already exist — see
+    // Cancel still sends whatever comments/overall note already exist, see
     // review.run_review's docstring and ADR 0002. Same payload shape as Submit; only
     // `kind` differs.
     var data = collect();

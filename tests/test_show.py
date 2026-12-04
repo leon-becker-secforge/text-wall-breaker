@@ -68,7 +68,7 @@ def test_deck_page_renders_header_and_footer_once_each():
 def test_plain_page_has_no_deck_script():
     html = build_show_page(content="just text")
     assert "data-deck-prev" not in html
-    # base.css (shared by every page) always defines the .deck-slide rules — only their
+    # base.css (shared by every page) always defines the .deck-slide rules, only their
     # use as an actual element class is what a non-deck page must not have.
     assert 'class="deck-slide' not in html
 

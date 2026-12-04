@@ -1,3 +1,4 @@
+# Any: tool results are JSON dicts returned to the agent client.
 """The `text-wall-breaker` MCP server.
 
 Browser pages for the user instead of terminal text: `ask` is a richer alternative to
@@ -122,7 +123,7 @@ async def _blocking[T](
             beats += 1
             try:
                 await ctx.report_progress(beats, message="waiting for the user")
-            except Exception:
+            except Exception:  # noqa: BLE001 - a failed heartbeat must not abort the call; logged below
                 # The answer still matters more than the heartbeat that failed.
                 logger.exception("progress report failed; no more heartbeats for this call")
                 return
@@ -305,6 +306,7 @@ def twb_review(base: str | None = None) -> str:
 
 @server.tool(name="show_status", description=SHOW_STATUS_DESCRIPTION)
 async def show_status_tool() -> ShowStatusResult:
+    # cast: show_status returns a dict that has exactly the TypedDict keys.
     return cast(ShowStatusResult, show_status())
 
 
@@ -402,7 +404,7 @@ async def review(
 
     try:
         # run_review owns a socket and, ordinarily, a browser tab for its whole
-        # duration — off the event loop for the same reason ask's run_ask is.
+        # duration, off the event loop for the same reason ask's run_ask is.
         return cast(
             ReviewResult,
             await _blocking(ctx, partial(run_review, request, live=live, start_live=start_live)),
@@ -519,7 +521,7 @@ def main() -> None:
     config.current = config.parse_args()
     problem = environment_problem()
     if problem is not None:
-        print(f"text-wall-breaker: {problem}", file=sys.stderr)
+        print(f"text-wall-breaker: {problem}", file=sys.stderr)  # noqa: T201 - startup failure before logging exists; stderr is the only channel
         raise SystemExit(2)
     path = configure_logging(config.current.log_level)
     logger.info("server start, log %s", path)

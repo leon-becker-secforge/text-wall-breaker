@@ -42,18 +42,18 @@ __FREE_TEXT__
   var SUBMIT_URL = __SUBMIT_URL__;
   var THEME_KEY = 'no-text-wall:theme';
   // So the tab bar shows whether this question is open or done without switching to the
-  // tab — useful once several are open, or once one is answered and left to wait its
+  // tab, useful once several are open, or once one is answered and left to wait its
   // turn. The pending mark goes on right away; submit/cancel below replace it.
   var BASE_TITLE = document.title;
   document.title = '\u2753 ' + BASE_TITLE;
   // Set only when this tab is reused across `ask` calls (see listener.py's
-  // SessionListener) — null on the ordinary one-shot page, where startReusePolling()
+  // SessionListener), null on the ordinary one-shot page, where startReusePolling()
   // below is then a no-op.
   var STATUS_URL = __STATUS_URL__;
   var GENERATION = __GENERATION__;
 
   // Any image (a gallery thumbnail or one in an option/question body) expands full-size
-  // on click — a thumbnail is otherwise too small to actually compare against another.
+  // on click, a thumbnail is otherwise too small to actually compare against another.
   var lightbox = document.getElementById('twb-lightbox');
   var lightboxImg = document.getElementById('twb-lightbox-img');
   document.querySelectorAll('main img').forEach(function (img) {
@@ -85,7 +85,7 @@ __FREE_TEXT__
     document.querySelectorAll('.twb-option-drawer[data-option-id]')
   );
   // `expanded` (below, in collect()) is "was this ever opened", not "is it open right
-  // now" — with several long-bodied options, closing one after reading it to get to the
+  // now", with several long-bodied options, closing one after reading it to get to the
   // next is the expected motion, and a snapshot at submit time would read that as never
   // having been opened at all. The initial `open` attribute (recommended: true) counts
   // as having been shown too, seeded here rather than waiting for a first `toggle`.
@@ -106,7 +106,7 @@ __FREE_TEXT__
   var frozen = false;
 
   // A reload on a reused tab (see STATUS_URL/startReusePolling below) always means a
-  // genuinely new question, never the one just answered — but the browser doesn't know
+  // genuinely new question, never the one just answered, but the browser doesn't know
   // that, and some (Firefox in particular) restore form field values across a plain
   // reload keyed by field identity/position. Since the new question's fields can occupy
   // the same identity as the old ones, that restore has to be undone before anything
@@ -126,7 +126,7 @@ __FREE_TEXT__
     } catch (e) { /* private mode: fall back to the OS preference */ }
   }
   document.getElementById('twb-theme').addEventListener('click', function () {
-    // rgb(30, 30, 30) is --ntw-bg's dark value (#1e1e1e) — kept in sync with the
+    // rgb(30, 30, 30) is --ntw-bg's dark value (#1e1e1e), kept in sync with the
     // palette in _ADDENDUM by hand, since this runs before that stylesheet's custom
     // properties can be read back out as anything other than a computed colour.
     var dark = getComputedStyle(document.body).backgroundColor === 'rgb(30, 30, 30)';
@@ -146,7 +146,7 @@ __FREE_TEXT__
                       .map(function (i) { return i.dataset.optionId; }),
       free_text: freeText ? freeText.value.trim() : '',
       // Every drawer opened at any point this page has been up, not just the ones still
-      // open at submit time — see the `_wasExpanded` tracking above.
+      // open at submit time, see the `_wasExpanded` tracking above.
       expanded: drawers.filter(function (d) { return d._wasExpanded; })
                         .map(function (d) { return d.dataset.optionId; }),
       changed_from: picked.map(function (i) { return i.dataset.optionId; })
@@ -300,7 +300,7 @@ __FREE_TEXT__
     freezeStop();
     submitBtn.disabled = true;
     cancelBtn.disabled = true;
-    // Unlike refresh()'s hint, this message (sending/sent/cancelled) is never hidden —
+    // Unlike refresh()'s hint, this message (sending/sent/cancelled) is never hidden -
     // it's always relevant, not just while the form is unanswerable.
     status.hidden = false;
     status.textContent = message;
@@ -362,7 +362,7 @@ __FREE_TEXT__
   }
 
   function fallback(payload, reason, title) {
-    // No navigator.clipboard.writeText() here — writing to the clipboard without the
+    // No navigator.clipboard.writeText() here, writing to the clipboard without the
     // user asking for it is a surprise, not a convenience. The textarea is selected
     // instead, so copying is still one keypress away, but it's the user's keypress.
     var box = document.getElementById('twb-fallback');
@@ -377,7 +377,7 @@ __FREE_TEXT__
     textarea.select();
   }
 
-  // Only meaningful on a reused tab (STATUS_URL set — see listener.py's
+  // Only meaningful on a reused tab (STATUS_URL set, see listener.py's
   // SessionListener): once this question is answered, keep checking whether the process
   // has published a new one, and reload to pick it up when it has. On the ordinary
   // one-shot page this never runs.
@@ -392,7 +392,7 @@ __FREE_TEXT__
           clearInterval(timer);
           location.reload();
         }
-      } catch (e) { /* process gone — nothing left to reload for */ }
+      } catch (e) { /* process gone, nothing left to reload for */ }
     }, 1500);
   }
 
@@ -425,7 +425,7 @@ __FREE_TEXT__
     }
   }
 
-  // "You can close this tab" is only true on the ordinary one-shot page — a reused tab
+  // "You can close this tab" is only true on the ordinary one-shot page, a reused tab
   // (STATUS_URL set) is about to reload itself for the next question instead. A tab whose
   // discussion started has left the shared session: nothing reloads it.
   function doneMessage(base) {

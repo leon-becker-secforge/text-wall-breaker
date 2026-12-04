@@ -114,7 +114,7 @@ def test_ask_show_show_status_review_and_live_are_the_only_registered_tools():
 
 
 def test_no_tool_description_risks_truncation():
-    # The MCP client silently truncates a tool's description past this length — a hard
+    # The MCP client silently truncates a tool's description past this length, a hard
     # prefix cut, mid-sentence, with no signal to the agent that anything was cut. This
     # caught `ask`'s description once (4268 chars) doing exactly that; the tool's whole
     # later sections were invisible to every agent until it was compressed.
@@ -132,7 +132,7 @@ def test_ask_schema_matches_the_agreed_shape():
     schema = tool.input_schema
     # No required properties: `question` alone answers the single-question shorthand,
     # `questions` alone answers the multi-question prototype, and either can carry the
-    # whole call — schema-level "required" cannot express an either/or across the two.
+    # whole call, schema-level "required" cannot express an either/or across the two.
     assert "required" not in schema
     properties = schema["properties"]
     assert set(properties) >= {

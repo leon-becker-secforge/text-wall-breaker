@@ -1,3 +1,4 @@
+# Any: request payloads are JSON from the page; socketserver hooks are untyped.
 """Loopback listeners the pages talk back to the agent through.
 
 `LoopbackListener` serves one call's one-off page, opened from a `file://` URL: it binds
@@ -8,7 +9,7 @@ long as the process runs.
 
 The token is the whole of the authentication. A `file://` page reports its origin as
 `null`, so an Origin check cannot distinguish our page from any other local page that
-guessed the port — the unguessable token in the query string is what stands in for it.
+guessed the port, the unguessable token in the query string is what stands in for it.
 This mirrors the contract in no-text-wall's `INTERACTIVE.md`, which the page's submit
 script is adapted from.
 
@@ -67,7 +68,7 @@ _ASSET_HEADERS = (
 # not so high that a bad path turns the route into a memory hog.
 _MAX_ASSET_BYTES = 25 * 1024 * 1024
 
-# Bodies larger than this are rejected unread. Nothing legitimate approaches it — a
+# Bodies larger than this are rejected unread. Nothing legitimate approaches it, a
 # submission is a handful of option ids and a free-text box.
 _MAX_BODY_BYTES = 1 << 20
 
@@ -140,7 +141,7 @@ def _handle_submit_payload(
     """Parse one POST /submit body and act on it via `respond`/`deliver`.
 
     Shared between `_Handler` (one listener, one submission) and `_SessionHandler` (one
-    listener, many submissions over its life) — a probe, a theme change, or an answer
+    listener, many submissions over its life), a probe, a theme change, or an answer
     means the same thing to either one; only what "deliver" does with an answer differs.
     """
     try:
@@ -161,7 +162,7 @@ def _handle_submit_payload(
         return
     if kind == "theme":
         # The page's toggle reports a change here so the *next* page this process
-        # serves can start in it — see page.py's save_theme/read_saved_theme. Never
+        # serves can start in it, see page.py's save_theme/read_saved_theme. Never
         # consumes the one submission, the same as a probe.
         data = payload.get("data")
         theme = data.get("theme") if isinstance(data, dict) else None
@@ -268,7 +269,7 @@ class _ThreadedServer(ThreadingHTTPServer):
             if request in self._connections:
                 self._connections[request] = True
 
-    def handle_error(self, request: _Request, client_address: Any) -> None:  # noqa: ARG002
+    def handle_error(self, request: _Request, client_address: Any) -> None:  # noqa: ARG002 - signature fixed by socketserver
         # The default prints a traceback to stderr, which the MCP client keeps as its
         # log; an evicted or reset connection is routine here.
         logger.debug("connection failed", exc_info=True)
@@ -287,13 +288,14 @@ class _BaseHandler(BaseHTTPRequestHandler):
 
     # Signature fixed by BaseHTTPRequestHandler; neither argument is used because the
     # whole point of the override is to drop the access log.
-    def log_message(self, format: str, *args: Any) -> None:  # noqa: ARG002
+    def log_message(self, format: str, *args: Any) -> None:  # noqa: ARG002 - signature fixed by BaseHTTPRequestHandler
         # stdout is the MCP stdio transport. Anything written there corrupts the
         # protocol stream, so the access log is dropped entirely.
         return
 
     def _trust(self) -> None:
         """Exempt this connection from eviction: its request carried the token."""
+        # The handler class is only ever served by _ThreadedServer, typed as BaseServer.
         cast("_ThreadedServer", self.server).trust(self.request)
 
     def _foreign_host(self) -> bool:
@@ -309,7 +311,7 @@ class _BaseHandler(BaseHTTPRequestHandler):
         return True
 
     def _read_body(self) -> bytes | None:
-        """The request body, or None after answering 400/413 for an unusable length."""
+        """Return the request body, or None after answering 400/413 for an unusable length."""
         try:
             length = int(self.headers.get("Content-Length", 0) or 0)
         except ValueError:
@@ -356,7 +358,7 @@ class _BaseHandler(BaseHTTPRequestHandler):
             self.send_header(name, value)
         if cors:
             # Without an explicit allow-origin the browser treats the response as opaque
-            # and the page's `res.ok` check can never see it — so a rejected token would
+            # and the page's `res.ok` check can never see it, so a rejected token would
             # look identical to a successful submit from inside the page.
             self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
@@ -367,6 +369,7 @@ class _BaseHandler(BaseHTTPRequestHandler):
 class _Handler(_BaseHandler):
     @property
     def listener(self) -> LoopbackListener:
+        # cast: the handler class is only ever served by _Server, typed as BaseServer.
         return cast("_Server", self.server).listener
 
     def do_POST(self) -> None:
@@ -427,7 +430,7 @@ class LoopbackListener:
     def note_activity(self) -> None:
         self._last_activity = time.monotonic()
 
-    def deliver(self, submission: Submission, generation: object = None) -> bool:  # noqa: ARG002
+    def deliver(self, submission: Submission, generation: object = None) -> bool:  # noqa: ARG002 - same signature as the live listener
         # One page per listener, so the page's generation has nothing to tell apart.
         # Handlers run on threads: the first answer wins, a second one gets 409.
         with self._lock:
@@ -436,11 +439,11 @@ class LoopbackListener:
             self._submission = submission
             return True
 
-    def set_progress(self, data: dict[str, Any], generation: object = None) -> None:  # noqa: ARG002
+    def set_progress(self, data: dict[str, Any], generation: object = None) -> None:  # noqa: ARG002 - same signature as the live listener
         self._progress = data
 
     def progress(self) -> dict[str, Any] | None:
-        """The answer the page last reported before it ended, for resuming the ask."""
+        """Return the answer the page last reported before it ended, for resuming the ask."""
         return self._progress
 
     def mark_seen(self) -> None:
@@ -493,6 +496,7 @@ class _SessionServer(_ThreadedServer):
 class _SessionHandler(_BaseHandler):
     @property
     def session(self) -> SessionListener:
+        # cast: the handler class is only ever served by _SessionServer, typed as BaseServer.
         return cast("_SessionServer", self.server).session
 
     def _token_ok(self, query: str) -> bool:
@@ -578,17 +582,18 @@ class LiveHandler(Protocol):
 
 
 class SessionListener:
-    """A loopback server that outlives a single `ask` call, so the same browser tab can
-    answer several questions instead of a new one opening for each.
+    """Serve a loopback server that outlives a single `ask` call.
+
+    The same browser tab can answer several questions instead of a new one opening for each.
 
     Unlike `LoopbackListener` (one bind, one submission, then closed), this binds once
     and keeps a background thread servicing it for as long as the process runs. `ask.py`
-    calls `publish()` with each new question, already-open tab notices the change itself
-    — the page polls `GET /status` once it is done with the question it has, and reloads
+    calls `publish()` with each new question, already-open tab notices the change itself,
+    the page polls `GET /status` once it is done with the question it has, and reloads
     when the generation number moves, landing on `GET /` for the new one (see page.py's
     `startReusePolling`). Concurrent `ask` calls cannot share one tab without one
     clobbering the other's in-progress question, so only one caller may hold this at a
-    time — see `try_claim`/`release` — and a caller that can't claim it falls back to its
+    time, see `try_claim`/`release`, and a caller that can't claim it falls back to its
     own one-off `LoopbackListener` tab instead of blocking on this one.
     """
 
@@ -626,7 +631,7 @@ class SessionListener:
         self._httpd.session = self
         # serve_forever(), not handle_request() in a loop: unlike LoopbackListener this
         # has to keep answering GET /status between `ask` calls, while nothing is
-        # blocked waiting on it — there may be no `run_ask` call in flight at all.
+        # blocked waiting on it, there may be no `run_ask` call in flight at all.
         self._thread = threading.Thread(target=self._httpd.serve_forever, daemon=True)
         self._thread.start()
 
@@ -684,7 +689,7 @@ class SessionListener:
             self._last_poll = time.monotonic()
 
     def report_status(self) -> dict[str, Any]:
-        """The last report's state, for the `show_status` tool.
+        """Return the last report's state, for the `show_status` tool.
 
         `state` is "none" (no report was shown here, or something else replaced it),
         "unacknowledged" or "acknowledged".
@@ -713,7 +718,7 @@ class SessionListener:
     def asset_base_url(self) -> str:
         """Where the page can fetch a local image through, instead of a `file://` URL.
 
-        Passed to `markdown.render_markdown`/`render_inline` as `asset_base_url` — see
+        Passed to `markdown.render_markdown`/`render_inline` as `asset_base_url`, see
         `image_src` there for why a page this session serves (over `http://`) needs
         this instead of the `file://` URL an agent wrote working as-is.
         """
@@ -723,7 +728,7 @@ class SessionListener:
         """Read a local image file for `GET /asset`, returning (status, body, content_type).
 
         `path` is the absolute filesystem path a `file://` image URL held (see
-        `markdown.image_src`) — this is what stands in for the browser loading it
+        `markdown.image_src`), this is what stands in for the browser loading it
         directly, which it refuses to do from an `http://` document. Restricted to paths
         a rendered page references (`markdown.is_rendered_asset`), a closed set of image
         extensions, regular files reached without a symlink, and a size cap: the token
@@ -756,7 +761,7 @@ class SessionListener:
             return self._page, self._generation
 
     def serve_page(self) -> bytes:
-        """The current page, for a tab loading it: records that it reached one."""
+        """Return the current page, for a tab loading it: records that it reached one."""
         with self._state_lock:
             self._served_generation = self._generation
             return self._page
@@ -806,7 +811,7 @@ class SessionListener:
         """Swap in the next question's page, built from the generation it will carry.
 
         `build_html` gets the new generation number so it can be baked into the page's
-        own `GENERATION` — a page it matches means it's already showing this content, no
+        own `GENERATION`, a page it matches means it's already showing this content, no
         reload needed; anything else means a newer question is waiting. Returns the new
         generation, for `show_in_tab`.
 
@@ -859,7 +864,7 @@ class SessionListener:
             live.on_progress(data)
 
     def progress(self) -> dict[str, Any] | None:
-        """The answers the page last reported before it ended, for resuming the ask."""
+        """Return the answers the page last reported before it ended, for resuming the ask."""
         with self._state_lock:
             return self._progress
 

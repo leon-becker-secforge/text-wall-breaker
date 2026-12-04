@@ -1,3 +1,4 @@
+# Any: test helpers pass JSON dicts through unchanged.
 from __future__ import annotations
 
 import json
@@ -132,7 +133,7 @@ class FakeBrowser:
 
     `open_in_browser` is called with a `Path` for the one-off tab, or a
     `http://127.0.0.1:...` URL string for the shared, reused-tab session (see
-    `SessionListener`) — this reads either the same way the real browser would.
+    `SessionListener`), this reads either the same way the real browser would.
     """
 
     def __init__(self, respond):
@@ -144,7 +145,7 @@ class FakeBrowser:
     def __call__(self, target):
         self.path = target
         if isinstance(target, str):
-            with urllib.request.urlopen(target, timeout=5) as response:  # noqa: S310
+            with urllib.request.urlopen(target, timeout=5) as response:  # noqa: S310 - loopback URL of the test listener
                 self.page = response.read().decode("utf-8")
         else:
             self.page = target.read_text(encoding="utf-8")
@@ -181,7 +182,7 @@ def _short_delivery_waits(monkeypatch):
 def browser(monkeypatch):
     """Installs FakeBrowser and forces the one-off tab path (no shared-session reuse).
 
-    Pre-claiming the shared session's busy lock — and never releasing it — makes every
+    Pre-claiming the shared session's busy lock, and never releasing it, makes every
     `run_ask` call under this fixture fall back to its own fresh `LoopbackListener` tab,
     exactly as it always did before tab reuse existed. That is what the ~20 tests using
     this fixture are actually testing (the page's content, validation, timeouts, ...);
@@ -487,7 +488,7 @@ def _answer_current_generation(session, expected_generation, payload, timeout=5.
         if generation == expected_generation and page:
             # Loaded over HTTP, the way the tab's own reload does, so the session sees
             # the page arrive.
-            with urllib.request.urlopen(session.page_url, timeout=5) as response:  # noqa: S310
+            with urllib.request.urlopen(session.page_url, timeout=5) as response:  # noqa: S310 - loopback URL of the test listener
                 html = response.read().decode("utf-8")
             submit_url = html.split('var SUBMIT_URL = "')[1].split('"')[0]
             _post(submit_url, _from_page(html, payload))
@@ -517,7 +518,7 @@ def test_run_ask_reuses_the_tab_for_a_second_call(monkeypatch):
     result = run_ask(AskRequest(question="second"))
     thread.join(timeout=5)
     assert result == {"cancelled": True}
-    # Still just the one open — the second question was published into the same tab.
+    # Still just the one open, the second question was published into the same tab.
     assert len(opened) == 1
 
 
