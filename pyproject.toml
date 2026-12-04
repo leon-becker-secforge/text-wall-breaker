@@ -44,7 +44,7 @@ include = ["src", "tests", "scripts", "showcase.py"]
 dev = [
     "pytest>=9.2",
     # Pre-1.0 like ty: rules change between releases, so CI and local agree only on one exact version.
-    "ruff==0.17.5",
+    "ruff==0.17.6",
     # Pre-1.0: its diagnostics change between releases, so CI and local agree only on one.
     "ty==0.0.105",
     # What the uv scripts (scripts/, showcase.py) import, so ty can check them.
