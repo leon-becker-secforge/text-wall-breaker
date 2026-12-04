@@ -23,3 +23,7 @@ Human docs: [README.md](README.md), [docs/developing.md](docs/developing.md).
   by the user's agent client has nothing to deploy or back up.
 - No parallel test run (`pytest-xdist`). Reason: not yet adopted, adding a dependency needs
   the maintainer's decision; the serial suite takes 91 s.
+- File size: `page.py` (about 1650 lines), `listener.py` and `ask.py` (about 900) and
+  `markdown.py` (about 610) stay past the ~600 line signal. Reason: each is one cohesive
+  concern (page building, the HTTP listener, the ask flow, the Markdown subset), and a split
+  would be a refactor beyond conformance.
