@@ -214,7 +214,7 @@ def repo_root(repo: str) -> Path:
 
 
 def describe_checkout(directory: Path) -> tuple[str, str | None, str | None]:
-    """The (project, branch, worktree) a page shows as its origin, for work in `directory`.
+    """Return the (project, branch, worktree) a page shows as its origin, for `directory`.
 
     The project is the folder of the repository, or of the checkout's main repository when
     it is a worktree under `<project>/.claude/worktrees/<name>`. The branch is None when

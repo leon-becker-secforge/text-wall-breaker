@@ -40,7 +40,7 @@ def validated_agent(agent: str | None, error: type[ValueError] = ValueError) -> 
 
 
 def render_origin(agent: str | None, directory: str | Path | None) -> str:
-    """The origin's HTML for work in `directory` (default: the working directory)."""
+    """Return the origin's HTML for work in `directory` (default: the working directory)."""
     project, branch, worktree = describe_checkout(Path(directory) if directory else Path.cwd())
     segments = [("project", "", project)]
     if branch:

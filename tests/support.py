@@ -107,7 +107,7 @@ def make_live_review(diff: str = DIFF, agent: str | None = None) -> tuple[FakeSe
 
 def git(repo, *args: str) -> None:
     """Run git in `repo` without signing, so a scratch repo needs no key."""
-    subprocess.run(  # noqa: S603
+    subprocess.run(  # noqa: S603 - fixed git argv
         [
             *["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t"],
             *["-c", "commit.gpgsign=false", *args],
