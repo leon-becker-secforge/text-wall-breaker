@@ -5,6 +5,8 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-15
+
 ### Added
 
 - `review` has an Approve button: the page's primary button reads Approve while no
