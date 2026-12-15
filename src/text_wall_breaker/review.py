@@ -7,8 +7,8 @@ there for the shared-tab/one-off-tab split this mirrors, and the module docstrin
 
 The one deliberate divergence from `ask`: cancelling a review returns whatever comments
 and overall_note the operator already left, instead of discarding them the way `ask`'s
-all-or-nothing cancel does, see ADR 0002. Submit and Cancel share one payload shape;
-only `Submission.kind` tells them apart.
+all-or-nothing cancel does, see ADR 0002. Approve, Submit and Cancel share one payload
+shape; `Submission.kind` tells them apart and the result names the outcome (ADR 0007).
 """
 
 from __future__ import annotations
@@ -403,7 +403,7 @@ def result_from_submission(
     progress: dict[str, Any] | None,
     expansion: dict[str, list[str]] | None = None,
 ) -> dict[str, Any]:
-    """Submit, cancel or abandon, all in one shape.
+    """Approve, submit, cancel or abandon, all in one shape, named by `outcome`.
 
     An abandoned review (no submission) returns what the page last reported in its
     heartbeat, the same way cancel keeps its comments (ADR 0002). `expansion` is
@@ -419,8 +419,17 @@ def result_from_submission(
     }
     if submission is None:
         result["abandoned"] = True
+        result["outcome"] = "abandoned"
     elif submission.kind == "cancel":
         result["cancelled"] = True
+        result["outcome"] = "cancelled"
+    else:
+        # The page is untrusted input: "approved" holds only when nothing was left, so an
+        # agent may proceed on it without reading comments.
+        has_remarks = bool(comments or result["page_notes"] or result["overall_note"])
+        result["outcome"] = (
+            "approved" if submission.kind == "approve" and not has_remarks else "submitted"
+        )
     return result
 
 
@@ -482,18 +491,19 @@ def run_review(
     live: bool = False,
     start_live: Callable[[SessionListener, int], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Open the page for `request` and block until it is submitted, cancelled, or abandoned.
+    """Open the page for `request` and block until the user ends it.
 
     When the user starts a live session (or `live` is set), `start_live(session, generation)`
     builds it on the shared tab and returns what the caller gets instead of a result; without
     it the result is `{LIVE_START: generation}`.
 
-    Returns `{"comments": [...], "page_notes": [{"path", "text"}], "overall_note": "..." |
-    None}` on Submit, the same
-    shape plus `"cancelled": True` on Cancel (comments/overall_note reflect whatever
-    existed at that point, see the module docstring and ADR 0002), the same plus
-    `"abandoned": True` if the tab was closed without either (comments/overall_note from
-    the page's last progress report), or `{"not_delivered": True}`
+    Returns `{"outcome", "comments": [...], "page_notes": [{"path", "text"}],
+    "overall_note": "..." | None}`. `outcome` is "approved" (Approve, all three empty) or
+    "submitted" (Submit). Cancel adds `"cancelled": True` and outcome "cancelled"
+    (comments/overall_note reflect whatever existed at that point, see the module docstring
+    and ADR 0002). `"abandoned": True` with outcome "abandoned" means the tab was closed
+    first (comments/overall_note from the page's last progress report). Instead of all of
+    that, `{"not_delivered": True}`
     if the page never loaded in a browser at all. Each comment is
     `{"path", "side", "line", "text", "context"}`, `side` being "old" or "new", `line`
     that side's 1-based line number in the file at `path`, and `context` the diff line's

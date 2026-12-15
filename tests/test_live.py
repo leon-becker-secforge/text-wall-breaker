@@ -267,3 +267,11 @@ def test_a_review_session_rejects_ask_arguments():
         call(live, question="new?")
     with pytest.raises(LiveError, match="ask sessions"):
         call(live, options=[])
+
+
+def test_approving_a_live_session_ends_it_with_outcome_approved():
+    _, live = make()
+    live.on_submission(Submission(kind="approve", data={"comments": [], "generation": 1}))
+    result = call(live)
+    assert result["outcome"] == "approved"
+    assert result["threads"] == []

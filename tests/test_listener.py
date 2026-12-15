@@ -510,3 +510,12 @@ def test_asset_refuses_a_symlink(session, tmp_path):
     link.symlink_to(secret)
     render_markdown(f"![s]({link})", asset_base_url=session.asset_base_url)
     assert _get_asset(session, link).status == 404
+
+
+def test_approve_is_accepted_as_a_submission_kind():
+    with LoopbackListener("tok") as listener:
+        thread, result = wait_in_thread(listener)
+        post(listener.port, "?t=tok", {"kind": "approve", "data": {}})
+        thread.join(timeout=5)
+
+    assert result[0].kind == "approve"

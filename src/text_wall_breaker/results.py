@@ -41,6 +41,7 @@ class ReviewResult(TypedDict, total=False):
     comments: list[dict[str, Any]]
     page_notes: list[dict[str, Any]]
     overall_note: str | None
+    outcome: str
     cancelled: bool
     abandoned: bool
     not_delivered: bool

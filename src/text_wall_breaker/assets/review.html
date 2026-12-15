@@ -25,7 +25,7 @@ __CONTENT__
     <button type="button" id="twb-cancel">Cancel</button>
     <div class="twb-actions-end">
       <span id="twb-status" role="status"></span>
-      <button type="button" id="twb-submit">Send review</button>
+      <button type="button" id="twb-submit">Approve</button>
     </div>
   </div>
 
@@ -706,6 +706,21 @@ __CONTENT__
   overallNote.addEventListener('input', reportSoon);
   pageNotes.forEach(function (t) { t.addEventListener('input', reportSoon); });
 
+  // One primary action: Approve while nothing was written, Send review once something was.
+  // The server re-checks (review.result_from_submission), this only picks label and kind.
+  function hasRemarks() {
+    return comments.length > 0 || collectPageNotes().length > 0 || overallNote.value.trim() !== '';
+  }
+  function syncPrimary() {
+    var n = comments.length;
+    submitBtn.textContent = !hasRemarks() ? 'Approve'
+      : n ? 'Send ' + n + ' comment' + (n === 1 ? '' : 's') : 'Send review';
+  }
+  document.addEventListener('twb-comments', syncPrimary);
+  overallNote.addEventListener('input', syncPrimary);
+  pageNotes.forEach(function (t) { t.addEventListener('input', syncPrimary); });
+  syncPrimary();
+
   function fallback(payload, reason, title) {
     var box = document.getElementById('twb-fallback');
     var text = JSON.stringify(payload, null, 2);
@@ -764,9 +779,10 @@ __CONTENT__
 
   submitBtn.addEventListener('click', async function () {
     var data = collect();
-    freeze('Sending\u2026');
-    if (await send('submit', data)) {
-      freeze(doneMessage('Review sent.'));
+    var approving = !hasRemarks();
+    freeze(approving ? 'Approving\u2026' : 'Sending\u2026');
+    if (await send(approving ? 'approve' : 'submit', data)) {
+      freeze(doneMessage(approving ? 'Approved.' : 'Review sent.'));
       document.title = '\u2705 ' + BASE_TITLE;
       startReusePolling();
     } else status.textContent = 'Not sent.';

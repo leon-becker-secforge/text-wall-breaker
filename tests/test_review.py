@@ -27,6 +27,7 @@ def test_submit_returns_comments_with_their_context():
         "comments": [{**COMMENT, "text": "why?", "context": "new"}],
         "page_notes": [],
         "overall_note": "ok",
+        "outcome": "submitted",
     }
 
 
@@ -81,6 +82,7 @@ def test_abandoned_without_any_report_is_an_empty_review():
         "page_notes": [],
         "overall_note": None,
         "abandoned": True,
+        "outcome": "abandoned",
     }
 
 
@@ -423,3 +425,37 @@ def test_an_undelivered_review_carries_a_reason(monkeypatch):
     result = review_module.run_review(request)
     assert result["not_delivered"] is True
     assert "reason" in result
+
+
+def test_approve_without_remarks_is_outcome_approved():
+    result = result_from_submission(PAGES, Submission(kind="approve", data={}), None)
+    assert result["outcome"] == "approved"
+    assert result["comments"] == []
+    assert "cancelled" not in result
+    assert "abandoned" not in result
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"comments": [COMMENT]},
+        {"overall_note": "but check the tests"},
+        {"page_notes": [{"path": "a.py", "text": "nit"}]},
+    ],
+)
+def test_approve_with_remarks_is_outcome_submitted_so_approved_means_no_remarks(
+    data: dict[str, Any],
+):
+    result = result_from_submission(PAGES, Submission(kind="approve", data=data), None)
+    assert result["outcome"] == "submitted"
+
+
+def test_submit_cancel_and_abandon_name_their_outcome():
+    submit = result_from_submission(PAGES, Submission(kind="submit", data={}), None)
+    cancel = result_from_submission(PAGES, Submission(kind="cancel", data={}), None)
+    abandon = result_from_submission(PAGES, None, None)
+    assert [submit["outcome"], cancel["outcome"], abandon["outcome"]] == [
+        "submitted",
+        "cancelled",
+        "abandoned",
+    ]

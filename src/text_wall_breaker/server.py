@@ -46,7 +46,7 @@ from .listener import SessionListener, cancellable
 from .live import ATTACH_INSTRUCTION, LiveSession, RepoSource
 from .live_common import LiveCall, LiveError, Reply, no_such_session
 from .log import configure as configure_logging
-from .log import logger
+from .log import log_outcome, logger
 from .opener import find_opener
 from .origin import AGENT_DESCRIPTION
 from .results import AskResult, LiveResult, ReviewResult, ShowResult, ShowStatusResult
@@ -262,7 +262,9 @@ async def ask(
     try:
         # run_ask owns a socket and a browser tab for its whole duration. Off the event
         # loop, so a second ask can open its own tab while this one is still waiting.
-        return cast(AskResult, await _blocking(ctx, partial(run_ask, request)))
+        result = cast(AskResult, await _blocking(ctx, partial(run_ask, request)))
+        log_outcome("ask", result)
+        return result
     except BrowserUnavailable as exc:
         raise ToolError(f"could not open the question page: {exc}") from exc
 
@@ -322,7 +324,9 @@ async def show(
     try:
         # Writing and xdg-open are both quick, but off the event loop for the same
         # reason ask's run_ask is: nothing here should block the server's loop.
-        return cast(ShowResult, await _blocking(ctx, partial(run_show, request)))
+        shown = cast(ShowResult, await _blocking(ctx, partial(run_show, request)))
+        log_outcome("show", shown)
+        return shown
     except BrowserUnavailable as exc:
         raise ToolError(f"could not open the page: {exc}") from exc
 
@@ -442,10 +446,12 @@ async def review(
     try:
         # run_review owns a socket and, ordinarily, a browser tab for its whole
         # duration, off the event loop for the same reason ask's run_ask is.
-        return cast(
+        reviewed = cast(
             ReviewResult,
             await _blocking(ctx, partial(run_review, request, live=live, start_live=start_live)),
         )
+        log_outcome("review", reviewed)
+        return reviewed
     except BrowserUnavailable as exc:
         raise ToolError(f"could not open the review page: {exc}") from exc
     except InvalidReview as exc:

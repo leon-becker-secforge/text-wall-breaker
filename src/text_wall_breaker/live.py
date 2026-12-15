@@ -255,7 +255,7 @@ class LiveSession(LiveBase):
             self._take_progress(data)
 
     def on_submission(self, submission: Submission) -> None:
-        if submission.kind not in ("submit", "cancel"):
+        if submission.kind not in ("submit", "approve", "cancel"):
             return
         with self._cond:
             self._take_progress(submission.data)

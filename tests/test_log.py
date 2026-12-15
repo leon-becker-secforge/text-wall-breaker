@@ -96,3 +96,26 @@ def test_not_delivered_says_when_logging_is_off():
     reason = not_delivered()["reason"]
     assert "local/state" not in reason
     assert "--log-level" in reason
+
+
+@pytest.mark.parametrize(
+    ("result", "line"),
+    [
+        ({"outcome": "approved", "comments": []}, "review ended: outcome=approved comments=0"),
+        (
+            {"outcome": "submitted", "comments": [{}, {}]},
+            "review ended: outcome=submitted comments=2",
+        ),
+        ({"cancelled": True}, "review ended: outcome=cancelled"),
+        ({"abandoned": True}, "review ended: outcome=abandoned"),
+        ({"not_delivered": True}, "review ended: outcome=not_delivered"),
+        ({"answers": []}, "review ended: outcome=answered"),
+        ({"opened": True}, "review ended: outcome=opened"),
+    ],
+)
+def test_a_call_outcome_is_logged_without_its_content(result, line):
+    path = log.configure()
+    assert path is not None
+    log.log_outcome("review", result)
+    _flush()
+    assert line in path.read_text()

@@ -76,6 +76,12 @@ never the name of a tool itself; see
 question kind in `ask` instead; see
 [ADR 0006](./docs/adr/0006-ranking-is-a-question-kind-in-ask.md).
 
+**Outcome** (review):
+How a review ended, named on every result: `approved` (Approve with nothing written),
+`submitted`, `cancelled` or `abandoned`. `approved` never carries comments; see
+[ADR 0007](./docs/adr/0007-review-result-names-its-outcome-and-approve-is-a-button.md).
+_Avoid_: verdict, status, decision
+
 **Page** (review):
 One file's diff, submitted as raw unified diff text. The unit `review` paginates by,
 freely navigable in either direction. Distinct from a `show` slide: a page carries an

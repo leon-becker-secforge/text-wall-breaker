@@ -99,8 +99,8 @@ Otherwise returns `{"opened": true, "path": "..."}` (`path` only for a one-off t
 likely failed and whether a retry is worth it."""
 
 REVIEW_DESCRIPTION = """Have the user review a diff in a local browser page, one file per page;
-blocks until submit, cancel, or the tab is closed. For a reaction that reduces to a choice, use
-`ask`.
+blocks until approve, submit, cancel, or the tab is closed. For a reaction that reduces to a
+choice, use `ask`.
 
 Source, one of:
   - `repo`: the server runs `git diff` itself. Prefer it for anything in git: passing the
@@ -114,18 +114,19 @@ The user comments on a line or a run of lines, can select text inside them, and 
 leave a note per file and one overall note. A `notes` entry on a row the diff does not
 show is an error.
 
-Returns `{"comments": [...], "page_notes": [{"path", "text"}], "overall_note": "..." |
-null}` on Submit (`page_notes` lists only files with a note). Each comment
+Returns `{"outcome", "comments": [...], "page_notes": [{"path", "text"}], "overall_note":
+"..." | null}`. `outcome` "approved": the user clicked Approve, nothing to change, proceed
+(all three empty). "submitted": act on the comments. Each comment
 is `{"path", "side", "line", "text", "context"}`: `side` "old" or "new", `line` that
 side's 1-based line number in the file (not its position in the diff text),
 `context` that line's text. A run of lines adds `end_side`/`end_line` (its last row;
 the two ends may be on different sides) and `context` is every row of it, one per
 line, each prefixed `+`, `-` or a space. A text selection adds `quote`, the selected
-part. Cancel returns the same shape plus `"cancelled": true`,
-keeping what was entered, since a cancel may be deliberate after a partial pass.
-The same shape plus `"abandoned": true`: the tab was closed first; comments are
-those entered so far. `{"not_delivered": true,
-"reason": "..."}`: the page never loaded; `reason` says why and whether to retry.
+part. Cancel (outcome "cancelled", plus `"cancelled": true`) keeps what was entered:
+a cancel may be deliberate after a partial pass. Outcome "abandoned" (plus
+`"abandoned": true`): the tab was closed; comments are those so far.
+`{"not_delivered": true, "reason": "..."}`: the page never loaded; `reason` says why and
+whether to retry.
 
 `{"live": {"session": id}}`: the user started a live session (or you set `live`):
 call `live` now, as `instruction` says."""

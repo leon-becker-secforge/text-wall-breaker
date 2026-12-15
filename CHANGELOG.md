@@ -5,6 +5,15 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 
+### Added
+
+- `review` has an Approve button: the page's primary button reads Approve while no
+  comment or note exists and Send N comments once one does. Every result carries
+  `outcome` (`approved`, `submitted`, `cancelled`, `abandoned`), so an agent can tell
+  "all fine" from an empty submission; the `cancelled` and `abandoned` flags stay.
+- The log file records how each `ask`, `show` and `review` call ended
+  (`review ended: outcome=approved comments=0`), without page content.
+
 ## [0.26.0] - 2026-12-03
 
 ### Changed

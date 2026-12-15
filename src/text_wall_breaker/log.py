@@ -1,3 +1,4 @@
+# Any: `log_outcome` takes a tool result, a JSON dict whose shape the tool defines.
 """File logging in a fixed place, so a failed call can be diagnosed afterwards.
 
 The server's stderr lands in the MCP client's own per-session log, which neither the
@@ -13,9 +14,11 @@ import logging
 import os
 import re
 import sys
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
-__all__ = ["active_log", "configure", "log_path", "logger"]
+__all__ = ["active_log", "configure", "log_outcome", "log_path", "logger"]
 
 logger = logging.getLogger("text_wall_breaker")
 
@@ -38,6 +41,37 @@ def log_path() -> Path:
 def active_log() -> Path | None:
     """Return the file `configure` attached, or None if logging is off or failed."""
     return _active
+
+
+# First key present decides the label; order matters (a review result has `outcome` and
+# `cancelled` both). Only the label and a comment count are logged, never page content.
+_OUTCOME_KEYS = (
+    ("not_delivered", "not_delivered"),
+    ("cancelled", "cancelled"),
+    ("abandoned", "abandoned"),
+    ("interrupted", "interrupted"),
+    ("live", "live_started"),
+    ("acknowledged", "acknowledged"),
+    ("opened", "opened"),
+    ("answers", "answered"),
+    ("selected", "answered"),
+    ("order", "answered"),
+    ("tiers", "answered"),
+    ("free_text", "answered"),
+)
+
+
+def log_outcome(tool: str, result: Mapping[str, Any]) -> None:
+    """Log how a `tool` call ended, so the file shows outcomes and not only page opens."""
+    label = result.get("outcome")
+    if not isinstance(label, str):
+        label = next(
+            (name for key, name in _OUTCOME_KEYS if result.get(key) not in (None, False)),
+            "returned",
+        )
+    comments = result.get("comments")
+    detail = f" comments={len(comments)}" if isinstance(comments, list) else ""
+    logger.info("%s ended: outcome=%s%s", tool, label, detail)
 
 
 class _RedactingFormatter(logging.Formatter):
