@@ -46,8 +46,8 @@ text-wall-breaker review --range main..HEAD
 text-wall-breaker history
 ```
 
-This README describes the checkout it is in. What the newest release does not have yet, for
-example the command, is under "Unreleased" in the [changelog](CHANGELOG.md).
+This README describes the checkout it is in. Anything the newest release does not have yet is
+under "Unreleased" in the [changelog](CHANGELOG.md).
 
 To work on the project, in the checkout:
 

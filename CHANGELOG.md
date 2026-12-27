@@ -32,6 +32,9 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
   [ADR 0010](docs/adr/0010-stop-is-the-one-way-to-end-a-page-early.md).
 - A stopped `ask` with a single question returns `resume` too.
 - Enter on an option no longer sends a single question; Ctrl+Enter and the button do.
+- pydantic 2.12 or newer is required (was 2.7).
+- The README is shorter. The server's options, what each platform needs, the log file and the
+  other ways to install are in the [reference](docs/reference.md).
 
 ### Security
 
