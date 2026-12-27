@@ -191,10 +191,10 @@ pages that silently ignore it.
 
 ### Log file
 
-The server writes `text-wall-breaker.log` under `$XDG_STATE_HOME/text-wall-breaker/`
+The server and the command write `text-wall-breaker.log` under `$XDG_STATE_HOME/text-wall-breaker/`
 (default `~/.local/state/text-wall-breaker/`), readable only by the user. It records
 the opener's command and exit status, each page's delivery and each timeout, and a
-`not_delivered` result names it. It is rotated at server start once past 1 MB, keeping two backups.
+`not_delivered` result names it. It is rotated at start once past 1 MB, keeping two backups.
 `--log-level` sets how much it records; `--log-level off` keeps no log.
 
 ## Contributing

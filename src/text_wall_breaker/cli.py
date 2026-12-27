@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from collections.abc import Callable, Sequence
 from enum import IntEnum
@@ -46,12 +47,18 @@ class InvalidInput(ValueError):
     """The input file or stdin does not hold what the command needs."""
 
 
-# `resume` and `live` need a process that outlives the call; `free_text` is resume's own.
-_ASK_KEYS_LEFT_OUT = ("resume", "live", "free_text")
+_ASK_KEYS_LEFT_OUT = {
+    "resume": "works only in the MCP server",
+    "live": "works only in the MCP server",
+    "free_text": 'belongs in an entry of "questions"',
+}
 
 
 def _read(source: str) -> bytes:
     if source == "-":
+        # None when the caller closed it (`<&-`).
+        if sys.stdin is None:
+            raise InvalidInput("stdin is closed")
         return sys.stdin.buffer.read()
     try:
         return Path(source).read_bytes()
@@ -61,16 +68,26 @@ def _read(source: str) -> bytes:
 
 def _read_json(source: str) -> Any:
     try:
-        return json.loads(_read(source))
+        data = json.loads(_read(source))
     except ValueError as exc:
         raise InvalidInput(f"{source} is not valid JSON: {exc}") from exc
+    _require_text(data, source)
+    return data
 
 
 def _read_text(source: str) -> str:
     try:
-        return _read(source).decode("utf-8")
+        return _read(source).decode("utf-8-sig")
     except UnicodeDecodeError as exc:
         raise InvalidInput(f"{source} is not UTF-8 text: {exc}") from exc
+
+
+def _require_text(data: Any, source: str) -> None:
+    """Raise `InvalidInput` if a string in `data` holds half a character, as JSON can."""
+    try:
+        json.dumps(data, ensure_ascii=False).encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise InvalidInput(f"{source} holds text that is not valid Unicode: {exc.reason}") from exc
 
 
 def _checked[T](validate: Callable[[], T], source: str) -> T:
@@ -89,6 +106,8 @@ def _ask_schema() -> dict[str, Any]:
     schema = AskRequest.model_json_schema()
     for key in _ASK_KEYS_LEFT_OUT:
         del schema["properties"][key]
+    for each in (schema, *schema["$defs"].values()):
+        each["additionalProperties"] = False
     schema["title"] = "ask"
     schema["description"] = "Set either question (with options) or questions."
     return schema
@@ -111,8 +130,9 @@ def _ask(args: argparse.Namespace) -> dict[str, Any]:
     else:
         data = _read_json(args.file)
     source = args.file or "--question"
-    if isinstance(data, dict) and (unusable := [k for k in _ASK_KEYS_LEFT_OUT if k in data]):
-        raise InvalidInput(f"{source}: {', '.join(unusable)} works only in the MCP server")
+    for key, reason in _ASK_KEYS_LEFT_OUT.items():
+        if isinstance(data, dict) and key in data:
+            raise InvalidInput(f"{source}: {key} {reason}")
     request = _checked(partial(AskRequest.model_validate, data, extra="forbid"), source)
     if args.agent is not None:
         request.agent = args.agent
@@ -172,7 +192,7 @@ def _parser() -> argparse.ArgumentParser:
         description="Ask a question, show a report or have a diff reviewed in a browser page. "
         "Prints the result as JSON.",
         epilog="Exit status: 0 answered, 1 cancelled, closed or stopped by the user, "
-        "2 bad input or no way to open a page, 3 the page never loaded.",
+        "2 bad input or another failure, 3 the page never loaded, 130 ended with Ctrl-C.",
         allow_abbrev=False,
     )
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
@@ -216,7 +236,11 @@ def _parser() -> argparse.ArgumentParser:
         help="what to diff, as `git diff` takes it, e.g. main..HEAD (default: HEAD)",
     )
     review.add_argument(
-        "--context", type=int, default=3, metavar="N", help="unchanged lines around a change"
+        "--context",
+        type=_line_count,
+        default=3,
+        metavar="N",
+        help="unchanged lines around a change",
     )
     review.add_argument(
         "--notes", metavar="FILE", help="JSON list of notes to show on lines, or - for stdin"
@@ -227,6 +251,13 @@ def _parser() -> argparse.ArgumentParser:
             "--title", default="text-wall-breaker", metavar="TEXT", help="the browser tab's title"
         )
     return parser
+
+
+def _line_count(value: str) -> int:
+    count = int(value)
+    if count < 0:
+        raise argparse.ArgumentTypeError("must not be negative")
+    return count
 
 
 def _exit_code(result: dict[str, Any]) -> ExitCode:
@@ -241,11 +272,18 @@ def _exit_code(result: dict[str, Any]) -> ExitCode:
     return ExitCode.ANSWERED
 
 
-def _print_json(value: dict[str, Any]) -> None:
+def _print_json(value: dict[str, Any], status: ExitCode) -> ExitCode:
+    """Print `value` and return `status`, or FAILED if stdout does not take it."""
     # Bytes, because a Windows console's own encoding cannot hold every answer.
     text = json.dumps(value, indent=2, ensure_ascii=False) + "\n"
-    sys.stdout.buffer.write(text.encode("utf-8", "replace"))
-    sys.stdout.buffer.flush()
+    try:
+        sys.stdout.buffer.write(text.encode("utf-8", "replace"))
+        sys.stdout.buffer.flush()
+    except OSError as exc:
+        # Python flushes stdout again at exit, and that failure would replace the status.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return _fail(f"cannot write the result: {exc.strerror}")
+    return status
 
 
 def _fail(message: object) -> ExitCode:
@@ -257,8 +295,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Run one command and return its exit status."""
     args = _parser().parse_args(argv)
     if getattr(args, "schema", False):
-        _print_json(_ask_schema())
-        return ExitCode.ANSWERED
+        return _print_json(_ask_schema(), ExitCode.ANSWERED)
     config.current = config.from_namespace(args)
     opener = find_opener()
     if isinstance(opener, str):
@@ -282,5 +319,4 @@ def main(argv: Sequence[str] | None = None) -> int:
         logger.exception("command %s failed unexpectedly", args.command)
         return _fail(f"{type(exc).__name__}: {exc}")
     log_outcome(args.command, result)
-    _print_json(result)
-    return _exit_code(result)
+    return _print_json(result, _exit_code(result))

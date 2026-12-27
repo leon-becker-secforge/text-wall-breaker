@@ -57,7 +57,7 @@ JSON
 
 `text-wall-breaker ask --schema` prints the JSON Schema of that object, for an agent or an
 editor. An unknown key is an error, so a typo does not go unnoticed. `live` and `resume`
-work only in the MCP server.
+work only in the MCP server. `--agent` replaces an `agent` in the file.
 
 ## `show`
 
@@ -67,7 +67,8 @@ make-report | text-wall-breaker show - --title "Nightly report" --wait
 ```
 
 Without `--wait` the command returns at once and prints the page's `path`; the page has no
-Acknowledge button. With it, the command waits for the click.
+Acknowledge button. With it, the command waits for the click. A page shown without `--wait`
+stays in the system's temporary folder; a later `show` removes it once it is a day old.
 
 ## `review`
 
@@ -80,7 +81,7 @@ text-wall-breaker review --range main..HEAD src docs    # a range, limited to tw
 | --- | --- | --- |
 | `--repo DIR` | The git repository | `.` |
 | `--range RANGE` | What to diff, as `git diff` takes it | `HEAD` |
-| `--context N` | Unchanged lines around each change | `3` |
+| `--context N` | Unchanged lines around each change, 0 or more | `3` |
 | `--notes FILE` | JSON list of [notes](review-tool.md) to show on lines, or `-` for stdin | none |
 | `--header TEXT` | Markdown for the top of the page | none |
 
@@ -90,9 +91,17 @@ A finished review exits with 0 whether or not it has comments. Read `outcome` to
 ## Options of every command
 
 `--agent NAME` says who is asking, in the [origin line](how-a-call-works.md#the-origin-line).
-`show` and `review` take `--title TEXT` for the browser tab. The server's
+`show` and `review` take `--title TEXT` for the browser tab (default: `text-wall-breaker`). The server's
 [options](../README.md#options) (`--opener`, `--accent`, `--log-level`, `--no-glossary`,
-`--no-mermaid`) go after the command's name.
+`--no-mermaid`) go after the command's name. The command writes to the same [log file](../README.md#log-file)
+as the server.
+
+## Waiting
+
+A call that waits has no deadline: it ends when the user answers or the page goes silent for
+3 minutes, for example because the tab was closed. Give it a long timeout if your shell or
+agent stops slow commands. If no browser loads the page within 30 seconds, the call ends as
+`not_delivered`. See [How a call works](how-a-call-works.md).
 
 ## Exit status
 
@@ -100,22 +109,23 @@ A finished review exits with 0 whether or not it has comments. Read `outcome` to
 | --- | --- | --- |
 | 0 | Answered, shown, acknowledged or reviewed | the result |
 | 1 | The user cancelled, closed the page, or pressed "Stop here" | the result |
-| 2 | Bad input, or this host cannot open a page | a message on stderr |
+| 2 | Bad input, no way to open a page on this host, or another failure | a message on stderr |
 | 3 | The page never loaded (`not_delivered`) | the result, with `reason` |
 | 130 | Ended with Ctrl-C | none |
 
-A cancelled `ask` prints only `{"cancelled": true}`; the answers entered until then are lost.
+A cancelled or abandoned `ask` returns no answers; what was entered until then is lost.
 
-So a script can continue only on an answer:
+An answer of only free text also exits with 0 and leaves `selected` empty. A script that
+needs a pick checks for one; here `jq -e` fails without it:
 
 ```bash
-if answer=$(text-wall-breaker ask --question "Which environment?" --option staging --option live); then
-  deploy "$(jq -r '.selected[0]' <<<"$answer")"
+if answer=$(text-wall-breaker ask --question "Which environment?" --option staging --option live) &&
+  target=$(jq -er '.selected[0]' <<<"$answer"); then
+  deploy "$target"
 fi
 ```
 
-Pressing Send with only free text also exits with 0, and leaves `selected` empty. Pass a
-JSON file with `"allow_free_text": false` when only a pick will do.
+A JSON file with `"allow_free_text": false` shows no text box at all.
 
 ## Differences from the MCP server
 

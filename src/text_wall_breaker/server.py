@@ -180,40 +180,30 @@ def environment_problem() -> str | None:
     return opener if isinstance(opener, str) else None
 
 
+def _ask_description(field: str) -> str | None:
+    return AskRequest.model_fields[field].description
+
+
 @server.tool(name="ask", description=ASK_DESCRIPTION)
 @_explained
 async def ask(
     question: Annotated[
         str,
-        Field(description="The question, as Markdown. Leave unset when `questions` is used."),
+        Field(description=_ask_description("question")),
     ] = "",
     options: Annotated[
         list[Option] | None,
-        Field(description="The choices to offer. May be omitted only if allow_free_text is true."),
+        Field(description=_ask_description("options")),
     ] = None,
-    multi_select: Annotated[
-        bool, Field(description="Allow more than one option to be selected.")
-    ] = False,
-    allow_free_text: Annotated[
-        bool, Field(description="Show a free-text box alongside the options.")
-    ] = True,
+    multi_select: Annotated[bool, Field(description=_ask_description("multi_select"))] = False,
+    allow_free_text: Annotated[bool, Field(description=_ask_description("allow_free_text"))] = True,
     questions: Annotated[
         list[Question] | None,
-        Field(
-            description="Several questions on one page, as a list of objects (not a "
-            "JSON string). Set instead of "
-            "question/options/multi_select/allow_free_text; the result is "
-            '{"answers": [...]}.'
-        ),
+        Field(description=_ask_description("questions")),
     ] = None,
     header: Annotated[
         str,
-        Field(
-            description="Questions only: Markdown above every question, "
-            "typically what earlier rounds settled, so the user answers with it in view. "
-            "A long one collapses behind a Context toggle. With a single question, it is "
-            "appended to that question as a further paragraph."
-        ),
+        Field(description=_ask_description("header")),
     ] = "",
     resume: Annotated[
         str | None,
@@ -233,11 +223,7 @@ async def ask(
     agent: Annotated[str | None, Field(description=AGENT_DESCRIPTION)] = None,
     project: Annotated[
         str | None,
-        Field(
-            description="Folder whose GLOSSARY.md (or CONTEXT.md) defines terms on hover. "
-            "Default: the server's working directory, walking up to the git root. Set it "
-            "when you work somewhere else, such as a git worktree."
-        ),
+        Field(description=_ask_description("project")),
     ] = None,
     ctx: Context | None = None,
 ) -> AskResult:

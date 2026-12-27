@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shlex
 import subprocess
 import sys
@@ -10,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from text_wall_breaker import config
+from text_wall_breaker import config, listener
 from text_wall_breaker import log as log_module
 from text_wall_breaker.cli import ExitCode, main
 
@@ -22,8 +23,11 @@ import sys, urllib.request
 urllib.request.urlopen(sys.argv[1], data=sys.argv[2].encode(), timeout=5).close()
 """
 _BROWSER = f"""
-import pathlib, subprocess, sys
+import os, pathlib, signal, subprocess, sys
 record, message, page = sys.argv[1:]
+if message == '"SIGINT"':
+    os.kill(os.getppid(), signal.SIGINT)
+    raise SystemExit
 html = pathlib.Path(page).read_text(encoding="utf-8")
 pathlib.Path(record).write_text(html, encoding="utf-8")
 if message:
@@ -58,14 +62,17 @@ def _submit(**data):
 
 
 def test_ask_reads_json_and_prints_the_answer(run, tmp_path):
-    request = {"question": "Which?", "options": [{"id": "a", "label": "A", "sample": "x = 1"}]}
+    request = {
+        "question": "Which?",
+        "options": [{"id": "a", "label": "A", "sample": "Sample text"}],
+    }
     (tmp_path / "q.json").write_text(json.dumps(request))
     status, result, page, _ = run(
         "ask", "q.json", message=_submit(selected=["a"], free_text="schön")
     )
     assert status == ExitCode.ANSWERED
     assert result["selected"] == ["a"] and result["free_text"] == "schön"
-    assert "twb-option-sample" in page
+    assert "Sample text" in page
 
 
 def test_ask_reads_stdin(run, tmp_path, monkeypatch):
@@ -118,6 +125,8 @@ def test_a_stopped_wizard_exits_with_1_and_offers_no_resume(run, tmp_path):
         ('{"question": "q", "optoins": []}', "optoins"),
         ('{"question": "q", "options": [{"label": "A", "bodi": "x"}]}', "options.0.bodi"),
         ('{"question": "q", "live": true}', "live works only in the MCP server"),
+        ('{"question": "q", "free_text": "x"}', "questions"),
+        ('{"question": "\\ud800"}', "Unicode"),
         ('{"question": " "}', "question is empty"),
         ("[]", "input"),
     ],
@@ -151,11 +160,15 @@ def test_schema_describes_options_and_leaves_out_what_needs_the_server(run):
     assert "sample" in schema["$defs"]["Option"]["properties"]
     assert "question" in schema["properties"]
     assert not {"resume", "live"} & set(schema["properties"])
+    assert all(field.get("description") for field in schema["properties"].values())
+    assert schema["additionalProperties"] is False
 
 
 def test_show_returns_at_once_and_keeps_the_page_on_disk(run, tmp_path, monkeypatch):
+    """The browser reads the page after the command has ended. The file starts with a BOM,
+    as Windows editors write it, which must not hide the heading."""
     monkeypatch.setattr("tempfile.tempdir", str(tmp_path))
-    (tmp_path / "report.md").write_text("# Done")
+    (tmp_path / "report.md").write_text("# Done", encoding="utf-8-sig")
     status, result, page, _ = run("show", "report.md")
     assert status == ExitCode.ANSWERED
     assert result["opened"] is True and Path(result["path"]).is_file()
@@ -189,12 +202,15 @@ def test_review_diffs_the_repository_and_shows_notes(run, tmp_path):
         (repo / name).write_text("two\n")
     notes = [{"path": "a.txt", "side": "new", "line": 1, "text": "Because of X."}]
     (tmp_path / "notes.json").write_text(json.dumps(notes))
+    _git(repo, "commit", "-qam", "y")
     status, result, page, _ = run(
-        "review", "a.txt", "--repo", "repo", "--notes", "notes.json",
+        "review", "a.txt", "--repo", "repo", "--range", "HEAD~1..HEAD",
+        "--notes", "notes.json", "--agent", "Release script",
         message={"kind": "approve", "data": {}},
     )  # fmt: skip
     assert status == ExitCode.ANSWERED
     assert result["outcome"] == "approved"
+    assert "Release script" in page
     assert "Because of X." in page and "b.txt" not in page
 
 
@@ -208,3 +224,64 @@ def test_an_unusable_opener_exits_with_2(monkeypatch, capsys):
     monkeypatch.setattr(config, "current", config.current)
     assert main(["ask", "--question", "q", "--opener", "/nonexistent/browser"]) == ExitCode.FAILED
     assert "--opener" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("window", "outcome", "expected"),
+    [
+        ("DELIVERY_SECONDS", "not_delivered", ExitCode.NOT_DELIVERED),
+        ("ABANDON_SECONDS", "abandoned", ExitCode.NOT_ANSWERED),
+    ],
+)
+def test_a_page_nobody_answers_ends_the_call(run, monkeypatch, window, outcome, expected):
+    """A script must tell a page that never opened (worth a retry) from one the user closed."""
+    monkeypatch.setattr(listener, window, 0.1)
+    seen = {"kind": "probe", "data": {}} if outcome == "abandoned" else None
+    status, result, _, _ = run("ask", "--question", "q", message=seen)
+    assert result[outcome] is True
+    assert status == expected
+
+
+def test_ctrl_c_exits_with_130_and_leaves_no_page_behind(tmp_path):
+    """In a process of its own, since the signal would otherwise reach the test runner."""
+    script = tmp_path / "browser.py"
+    script.write_text(_BROWSER)
+    opener = shlex.join([sys.executable, str(script), str(tmp_path / "page.html"), '"SIGINT"'])
+    code = "import sys; from text_wall_breaker.cli import main; sys.exit(main())"
+    pages = tmp_path / "tmp"
+    pages.mkdir()
+    done = subprocess.run(  # noqa: S603 - fixed test arguments
+        [sys.executable, "-c", code, "ask", "--question", "q", "--opener", opener],
+        env={**os.environ, "TMPDIR": str(pages), "XDG_STATE_HOME": str(tmp_path / "state")},
+        capture_output=True,
+        check=False,
+        timeout=20,
+    )
+    assert (done.returncode, done.stdout) == (ExitCode.INTERRUPTED, b"")
+    assert list(pages.iterdir()) == []
+
+
+def test_a_closed_pipe_is_a_failure_not_a_refusal():
+    """`ask --schema | head -0`: Python would exit with 1, which means the user declined."""
+    reader, writer = os.pipe()
+    os.close(reader)
+    code = "import sys; from text_wall_breaker.cli import main; sys.exit(main())"
+    try:
+        done = subprocess.run(  # noqa: S603 - fixed test arguments
+            [sys.executable, "-c", code, "ask", "--schema"],
+            stdout=writer,
+            stderr=subprocess.PIPE,
+            check=False,
+            timeout=20,
+        )
+    finally:
+        os.close(writer)
+    assert done.returncode == ExitCode.FAILED
+    assert b"Traceback" not in done.stderr
+
+
+def test_a_negative_context_is_refused(capsys):
+    with pytest.raises(SystemExit) as exit_info:
+        main(["review", "--context=-1"])
+    assert exit_info.value.code == ExitCode.FAILED
+    assert "--context" in capsys.readouterr().err

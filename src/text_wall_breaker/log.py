@@ -4,7 +4,7 @@
 The server's stderr lands in the MCP client's own per-session log, which neither the
 user nor an agent knows to look in. This writes `text-wall-breaker.log` under
 `$XDG_STATE_HOME/text-wall-breaker/` (default `~/.local/state/text-wall-breaker/`), private
-to the user, and rotated at server start once past 1 MB, keeping two backups.
+to the user, and rotated at start once past 1 MB, keeping two backups.
 `--log-level` sets the level (default `info`) or `off`.
 """
 

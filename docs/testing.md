@@ -23,6 +23,8 @@ A change is done when plain `./check` is green. A single test: `uv run pytest te
 - **Tool surface** (`server.py`, `show.py`, `ask.py`, `review.py`, `live.py`): a request goes in
   as the MCP tool would receive it, the result comes back as the agent sees it. Catches
   validation, result shape and wiring. Misses real MCP transport.
+- **Command line** (`cli.py`): `main` with real arguments, and a script as `--opener` that
+  reads the page and posts to it. Catches exit status, stdin and output. Misses the shell.
 - **Listener over loopback HTTP** (`listener.py`): a fake browser reads the generated page
   and posts back, so the port and token handshake and the page's own markup are covered
   without a display. Misses a real browser's JavaScript engine.
