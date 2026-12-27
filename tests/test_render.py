@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -129,8 +130,13 @@ def test_a_local_image_outside_the_repo_is_not(tmp_path: Path):
 
 _RUBY = shutil.which("ruby")
 needs_asciidoctor = pytest.mark.skipif(
-    _RUBY is None
-    or subprocess.run([_RUBY, "-e", "require 'asciidoctor'"], capture_output=True).returncode != 0,  # noqa: S603 - fixed ruby argv
+    # CI installs it: a skip there would hide that the install broke.
+    not os.environ.get("CI")
+    and (
+        _RUBY is None
+        or subprocess.run([_RUBY, "-e", "require 'asciidoctor'"], capture_output=True).returncode  # noqa: S603 - fixed ruby argv
+        != 0
+    ),
     reason="Asciidoctor is not installed",
 )
 

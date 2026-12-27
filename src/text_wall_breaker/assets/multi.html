@@ -85,6 +85,7 @@ __STEPS__
   // The furthest step shown so far, for the progress report a `resume` draft is built from.
   var furthest = __REACHED__;
   var frozen = false;
+  var draft = window.twbDraft(SUBMIT_URL + '#' + GENERATION);
   // answered.js's recap once the answer is sent or stopped; null before.
   var recap = null;
 
@@ -400,6 +401,9 @@ __STEPS__
     nextBtn.disabled = false;
     nextBtn.classList.toggle('twb-skip', skipping);
     reportProgress();
+    draft.save({
+      answers: collect().answers, current: current, furthest: furthest, visits: visits
+    });
   }
 
   // Reported so an ask can be resumed with these answers prefilled if it times out or
@@ -480,6 +484,7 @@ __STEPS__
     if (await send('stop', data)) {
       freeze(doneMessage('Stopped. ' + stopSummary() + '.'));
       window.twbStage('stopped');
+      draft.clear();
       showAnswered('stopped');
       startReusePolling();
     } else status.textContent = 'Not sent.';
@@ -715,6 +720,7 @@ __STEPS__
     if (await send('submit', data)) {
       freeze(doneMessage('Answers sent.'));
       window.twbStage('sent');
+      draft.clear();
       showAnswered('sent');
       startReusePolling();
     } else status.textContent = 'Not sent.';
@@ -729,9 +735,42 @@ __STEPS__
     }
   });
 
-  showStep(0);
-  if (inputs.length) inputs[0].focus();
-  else if (freeTexts.length) freeTexts[0].focus();
+  function restore(kept) {
+    kept.answers.forEach(function (answer, s) {
+      stepInputs(s).forEach(function (i) {
+        i.checked = answer.selected.indexOf(i.dataset.optionId) >= 0;
+      });
+      var ft = stepFreeText(s);
+      if (ft) ft.value = answer.free_text;
+      var widget = stepRank(s);
+      if (!widget) return;
+      function item(id) {
+        return widget.querySelector('[data-option-id="' + CSS.escape(id) + '"]');
+      }
+      if (answer.tiers) {
+        widget.querySelectorAll('.twb-tier').forEach(function (t) {
+          (answer.tiers[t.dataset.tier] || []).forEach(function (id) {
+            t.querySelector('.twb-tier-items').appendChild(item(id));
+          });
+        });
+      } else {
+        var cut = widget.querySelector('.twb-rank-cut');
+        answer.order.forEach(function (id) { widget.appendChild(item(id)); });
+        if (cut) widget.appendChild(cut);
+        answer.excluded.forEach(function (id) { widget.appendChild(item(id)); });
+      }
+    });
+    current = kept.current;
+    furthest = kept.furthest;
+    visits = kept.visits;
+    // showStep counts the view again.
+    visits[current] -= 1;
+  }
+  var kept = draft.load();
+  if (kept) restore(kept);
+  showStep(current);
+  var firstField = steps[current].querySelector('input[data-option-id], textarea');
+  if (firstField) firstField.focus();
   // Proves the token and the CORS response are readable from a real page load before
   // the operator has spent any time answering. Never consumes the one submission.
   send('probe', {});

@@ -496,7 +496,7 @@ async def live(
         Field(
             description="Ask session with one question: the new options, replacing all of "
             "them. The page reloads; the user's pick and typed text stay where the option "
-            "id still exists."
+            "id still exists (without your own ids: where the label is unchanged)."
         ),
     ] = None,
     wait: Annotated[

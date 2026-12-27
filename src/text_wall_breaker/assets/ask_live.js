@@ -258,6 +258,7 @@
   // operator picked, typed in the answer and typed in the chat survives the reload, and so
   // does a Stop still waiting for its reason.
   var DRAFT_KEY = 'twb-ask-live-draft';
+  var notice = false;
   function reloadForRefresh() {
     stop();
     try {
@@ -265,11 +266,40 @@
       // Not answer.free_text: a box that Stop added is not part of the answer.
       var reason = document.getElementById('twb-free-text');
       sessionStorage.setItem(DRAFT_KEY, JSON.stringify({
-        selected: answer.selected, free_text: reason ? reason.value : '', typed: box.value,
+        selected: answer.selected, names: names(answer.selected), notice: notice, free_text: reason ? reason.value : '', typed: box.value,
         stopping: !document.getElementById('twb-stop-send').hidden
       }));
     } catch (e) { /* storage refused: the reload still shows the new page */ }
     location.reload();
+  }
+  // An answer sent while the agent was changing the page: true if that was why it failed.
+  A.stale = async function () {
+    var body;
+    try {
+      var res = await fetch(LIVE_URL);
+      if (!res.ok) return false;
+      body = await res.json();
+    } catch (e) { return false; }
+    if (!body.session || body.ended || body.generation === A.generation) return false;
+    notice = true;
+    reloadForRefresh();
+    return true;
+  };
+  function names(ids) {
+    var found = {};
+    document.querySelectorAll('input[data-option-id]').forEach(function (i) {
+      if (ids.indexOf(i.dataset.optionId) >= 0) {
+        found[i.dataset.optionId] = i.getAttribute('aria-label');
+      }
+    });
+    return found;
+  }
+  function showNotice() {
+    var p = el('p', 'twb-live-notice',
+      'The agent changed this page while you were sending. Check it and send again.');
+    p.setAttribute('role', 'status');
+    var row = document.querySelector('.twb-actions');
+    row.parentNode.insertBefore(p, row);
   }
   function restoreDraft() {
     var draft = null;
@@ -279,13 +309,17 @@
     } catch (e) { return; }
     if (!draft) return;
     Array.prototype.forEach.call(document.querySelectorAll('input[data-option-id]'), function (i) {
-      var pick = draft.selected.indexOf(i.dataset.optionId) >= 0;
+      var id = i.dataset.optionId;
+      // A numbered option is only the same one if it still reads the same.
+      var pick = draft.selected.indexOf(id) >= 0 &&
+        (!('numbered' in i.dataset) || draft.names[id] === i.getAttribute('aria-label'));
       if (i.checked !== pick) { i.checked = pick; i.dispatchEvent(new Event('change', { bubbles: true })); }
     });
     if (draft.stopping) document.getElementById('twb-stop').click();
     var free = document.getElementById('twb-free-text');
     if (free && draft.free_text) { free.value = draft.free_text; free.dispatchEvent(new Event('input', { bubbles: true })); }
     box.value = draft.typed || '';
+    if (draft.notice) showNotice();
     grow();
   }
   function start() { if (timer === null) { poll(); timer = setInterval(poll, POLL_MS); } }
@@ -375,5 +409,13 @@
     start();
   } else {
     setState('offer');
+    // The page was reloaded after the user had started the discussion.
+    fetch(LIVE_URL).then(function (res) { return res.ok ? res.json() : {}; })
+      .then(function (body) {
+        if (!body.session || body.ended || A.liveStarted) return;
+        A.liveStarted = true;
+        open();
+        start();
+      }).catch(function () { /* no session, nothing to join */ });
   }
 }());

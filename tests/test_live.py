@@ -275,3 +275,12 @@ def test_approving_a_live_session_ends_it_with_outcome_approved():
     result = call(live)
     assert result["outcome"] == "approved"
     assert result["threads"] == []
+
+
+def test_the_end_brings_the_messages_the_agent_had_not_received():
+    """The operator writes while the agent works, then sends the review."""
+    _, live = make()
+    live.handle({"type": "chat", "text": "also add a test"})
+    live.on_submission(Submission(kind="submit", data={}))
+    result = call(live)
+    assert (result["outcome"], result["messages"]) == ("submitted", [{"chat": "also add a test"}])

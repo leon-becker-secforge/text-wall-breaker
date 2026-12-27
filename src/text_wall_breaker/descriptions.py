@@ -154,7 +154,8 @@ gone.
 
 The session ends only through the user. The call that sees the end returns the result
 of `review` or `ask` (with `stopped`/`abandoned` as there), plus `threads`
-for a review and `chat` (every message) for an ask. A refresh sent after the end is not
+for a review, with `messages` if some had not reached you, and `chat` (every message) for
+an ask. A refresh sent after the end is not
 applied: `"refresh_dropped": true`. Keep calling until that result arrives; do no other
 work while the user waits on you."""
 

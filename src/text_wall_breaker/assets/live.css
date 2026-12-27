@@ -106,3 +106,6 @@ body.twb-live-on #twb-dock-hint { display: none; }
 .twb-live-interdiff-note { padding: 6px 12px; color: var(--ntw-fg-muted); border-bottom: 1px solid var(--ntw-border);
   font: 13px -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
 .twb-live-interdiff .twb-review-row { cursor: default; }
+
+/* Above the buttons, after a send that came too late for the page it was made on. */
+.twb-live-notice { border-left: 3px solid var(--ntw-warning); padding: 6px 12px; margin: 14px 0; }

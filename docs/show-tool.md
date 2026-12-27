@@ -43,8 +43,8 @@ The page carries two buttons, on by default, either can be turned off:
 `show` shares its tab with `ask` and `review`. While a report is unacknowledged and its
 tab is still open, any later call (`ask`, `review` or another `show`) opens a second
 tab instead of taking the first over, so the report stays on screen. Once it is
-acknowledged, or its tab is closed, the next call reuses the tab again and the report is
-gone. When a question about the report follows, set `wait_for_acknowledge`, or
+acknowledged, or its tab has been closed for 70 seconds, the next call reuses the tab again
+and the report is gone. (A browser may let a hidden tab report only once a minute.) When a question about the report follows, set `wait_for_acknowledge`, or
 check `show_status` first.
 
 ## `show_status`

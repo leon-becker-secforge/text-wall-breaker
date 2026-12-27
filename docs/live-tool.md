@@ -68,7 +68,11 @@ Only the user ends a session. The call that receives the end returns the `review
 (`stopped` and `abandoned` as there), plus `threads`, one
 `{"id", "path", "side", "line", "resolved", "last"}` per thread. Outdated comments come
 back with `"outdated": true` and their old `context`. A refresh sent after the end is not
-applied and the result contains `"refresh_dropped": true`.
+applied and the result contains `"refresh_dropped": true`. If the user wrote something the
+agent had not received yet, the result has it as `messages`, in the shape shown above.
+
+If the user sends just as a refresh arrives, the page loads the new version with everything
+they entered and asks them to send again.
 
 ## Live ask
 
@@ -123,3 +127,9 @@ exists shows it as quoted and struck through. `question` and `options` fail for 
 The panel uses the page's text size. On a viewport 1672 px wide or more, it sits in the
 gutter beside the question and the question stays centered. On a narrower one, it sits
 under the form. A page whose options have a `sample` is wider, so there the limit is 1952 px.
+
+When a call replaces the options, the user's pick stays on the option with the same `id`.
+An option without an `id` of its own counts as the same only if its label is unchanged. A
+pick that did not survive is listed in `refreshed.dropped_picks`. If the user answered
+before the new options were shown, the result has `"refresh_dropped": true`, and the answer
+is to the question as it was.

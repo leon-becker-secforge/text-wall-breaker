@@ -546,3 +546,10 @@ def test_approve_is_accepted_as_a_submission_kind():
         thread.join(timeout=5)
 
     assert result[0].kind == "approve"
+
+
+def test_a_report_nobody_saw_does_not_hold_the_tab(session, monkeypatch):
+    monkeypatch.setattr(listener_module, "DELIVERY_SECONDS", 0.05)
+    generation = _published_report(session)
+    assert not session.show_in_tab(generation, lambda _: None)
+    assert not session.holds_unread_report()

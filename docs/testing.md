@@ -31,6 +31,9 @@ A change is done when plain `./check` is green. A single test: `uv run pytest te
 - **Listener over loopback HTTP** (`listener.py`): a fake browser reads the generated page
   and posts back, so the port and token handshake and the page's own markup are covered
   without a display. Misses a real browser's JavaScript engine.
+- **Pages in Firefox** (`test_browser.py`): each page opened in headless Firefox through
+  Selenium and used like a person would (pick, type, send, Stop, reload); the call's result
+  is checked. Tagged `slow`. Misses the look of a page and other browsers.
 - **Pure functions** (`markdown.py`, `diff.py`, `intraline.py`, `highlight.py`,
   `glossary.py`): input text in, output out.
 
@@ -41,6 +44,14 @@ docstring.
 
 Current numbers: serial suite 91 s (2026-12-04). Tests are not run in parallel yet, see
 `CLAUDE.md`, Deviations.
+
+## What it needs
+
+- Firefox, for `test_browser.py`. Selenium fetches `geckodriver` on the first run unless it
+  is on the `PATH`. Without Firefox these tests are skipped.
+- Ruby with the `asciidoctor` gem, for four tests in `test_render.py`, skipped without it.
+
+In CI (the variable `CI` is set) nothing is skipped: a missing tool fails the run.
 
 ## Layout
 

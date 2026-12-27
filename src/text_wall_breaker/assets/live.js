@@ -353,6 +353,7 @@
   var timer = null;
   var version = -1;
   var VIEW_KEY = 'twb-live:view';
+  var notice = false;
   async function reloadNow() {
     await R.send('progress', R.collect());
     var slide = document.querySelector('.deck-slide.is-active');
@@ -360,7 +361,7 @@
     try {
       sessionStorage.setItem(VIEW_KEY, JSON.stringify({
         path: diff ? diff.dataset.path : null, y: window.scrollY,
-        stopping: !document.getElementById('twb-stop-send').hidden
+        stopping: !document.getElementById('twb-stop-send').hidden, notice: notice
       }));
     } catch (e) { /* not kept: the reload starts at the first file */ }
     location.reload();
@@ -375,11 +376,19 @@
     } catch (e) { return; }
     if (!view) return;
     if (view.stopping) document.getElementById('twb-stop').click();
+    if (view.notice) showNotice();
     if (!view.path) return;
     var slide = slideOf(view.path);
     var file = slide && fileButton(slide);
     if (file && !file.classList.contains('is-current')) file.click();
     window.scrollTo(0, view.y || 0);
+  }
+  function showNotice() {
+    var p = el('p', 'twb-live-notice',
+      'The agent changed this review while you were sending. Check it and send again.');
+    p.setAttribute('role', 'status');
+    var row = document.querySelector('.twb-actions');
+    row.parentNode.insertBefore(p, row);
   }
   async function poll(first) {
     if (frozen) return;
@@ -390,6 +399,7 @@
       body = await res.json();
     } catch (e) { return; }
     if (!body.session) return;
+    active = true;
     var attaching = !state;
     state = body;
     if (first && body.restore) restore(body.restore);
@@ -425,11 +435,28 @@
     dockClosed: function () {
       if (held) { held = false; stopPolling(); reloadNow(); }
     },
+    // A new version waits for the comment box: sending would only be refused.
+    held: function () { return held; },
+    noteOnReload: function () { notice = true; },
+    // Something sent while the agent was changing the page: true if that was why it failed.
+    stale: async function () {
+      var body;
+      try {
+        var res = await fetch(LIVE_URL);
+        if (!res.ok) return false;
+        body = await res.json();
+      } catch (e) { return false; }
+      if (!body.session || body.ended || body.generation === R.generation) return false;
+      notice = true;
+      await reloadNow();
+      return true;
+    },
     frozen: function () { frozen = true; stopPolling(); }
   };
 
   renderCard();
   relabel();
-  if (active) poll(true);
+  // Also when nothing says so yet: the page may have been reloaded in a running session.
+  poll(true);
   timer = setInterval(function () { if (active) poll(false); }, POLL_MS);
 }());

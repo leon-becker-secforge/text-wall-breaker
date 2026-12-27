@@ -45,6 +45,9 @@ include = ["src", "tests", "scripts", "showcase.py"]
 [dependency-groups]
 dev = [
     "pytest>=9.2",
+    # Drives the pages' scripts in the installed Firefox (tests/test_browser.py). Not
+    # Playwright: that downloads its own browser, about 330 MB.
+    "selenium>=4.55",
     # Pre-1.0: rules change between releases, so CI and local agree only on one exact version.
     "ruff==0.17.8",
     # Exact although past 1.0: a release can add diagnostics, which would fail CI unasked.

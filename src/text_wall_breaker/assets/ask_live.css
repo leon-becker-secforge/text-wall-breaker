@@ -132,3 +132,6 @@
 #twb-live-panel.is-folded .twb-live-hint { display: none; }
 #twb-live-panel.is-folded .twb-live-head { padding-bottom: 9px; }
 @media (min-width: 1672px) { #twb-live-panel.is-folded { bottom: auto; } }
+
+/* Above the buttons, after a send that came too late for the page it was made on. */
+.twb-live-notice { border-left: 3px solid var(--ntw-warning); padding: 6px 12px; margin: 14px 0; }

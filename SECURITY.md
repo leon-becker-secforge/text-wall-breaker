@@ -40,5 +40,9 @@ A report is out of scope when it concerns one of these:
 
 - an attacker who already runs code on the machine as the user who runs the
   server,
+- another user of the same machine reading the session token from the process list: the
+  page's address, token included, is an argument of the browser that opens it. On a
+  machine shared with people you do not trust, hide other users' processes (mount `/proc`
+  with `hidepid=2`) or do not use this tool,
 - the mermaid renderer that pages load from jsDelivr. The `--no-mermaid` option
   turns that loading off.

@@ -919,7 +919,9 @@ def _document(template: str, values: dict[str, str]) -> str:
     )
     head = (
         f'<head>\n<meta http-equiv="Content-Security-Policy" content="{policy}">\n'
-        '<meta name="referrer" content="no-referrer">\n' + _tab_icon()
+        '<meta name="referrer" content="no-referrer">\n'
+        + _tab_icon()
+        + _script(_load_asset("draft.js"))
     )
     values = {**values, "__LIGHTBOX_SCRIPT__": _script(_load_asset("lightbox.js"))}
     return _fill(template, {**values, "__NONCE__": nonce}).replace("<head>", head, 1)
@@ -1169,6 +1171,7 @@ def _render_options(
         )
         describe_attr = f' aria-describedby="{described_by}"' if described_by else ""
         checked_attr = " checked" if option.get("selected") else ""
+        numbered_attr = " data-numbered" if option.get("numbered") else ""
         body_html = render_markdown(str(body), asset_base_url=asset_base_url) if body else ""
         # A gallery never drawers its images behind a click, the whole point is seeing
         # them at once, so it always takes the inline branch, long body or not.
@@ -1187,7 +1190,7 @@ def _render_options(
         tags_html = f'<span class="twb-option-tags">{tags}</span>' if tags else ""
         select_html = (
             f'<input type="{kind}" name="{name}" data-option-id="{option_id}"{step_attr}'
-            f'{checked_attr} aria-label="{label}"{describe_attr}>'
+            f'{numbered_attr}{checked_attr} aria-label="{label}"{describe_attr}>'
             f'<span class="twb-option-label">{tags_html}{label_html}</span>'
         )
 
@@ -1683,7 +1686,7 @@ def build_multi_page(
 ) -> str:
     """Return the complete HTML document for an `ask` call carrying several questions.
 
-    `reached` is the last question a resumed ask had got to: the page reports the answers up
+    `reached` is the last question a resumed ask brings an answer for: the page reports up
     to there from the start, or closing it early would drop the later ones.
 
     A sibling of `build_page` rather than a generalisation of it, so the

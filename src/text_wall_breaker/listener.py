@@ -86,11 +86,8 @@ _MAX_CONNECTIONS = 32
 # How long a request body may take to arrive in full.
 _BODY_SECONDS = 10.0
 
-# How long a single handle_request() blocks before the loop re-checks the deadline.
+# How long a wait for an answer blocks before it re-checks its deadline.
 _POLL_SECONDS = 0.5
-
-# How long the one-off listener gives a request's thread before it accepts the next one.
-_HANDLER_SECONDS = 0.05
 
 # A page that hasn't loaded this long after its tab was opened never will: the browser
 # didn't open it, or opened it somewhere the user can't see. Long enough for a cold
@@ -408,10 +405,18 @@ class _Handler(BaseHandler):
 
         listener.note_activity()
         listener.mark_seen()
+        taken = False
+
+        def deliver(submission: Submission, generation: object) -> bool:
+            nonlocal taken
+            taken = listener.deliver(submission, generation)
+            return taken
+
         try:
-            _handle_submit_payload(raw, self._respond, listener.deliver, listener.set_progress)
+            _handle_submit_payload(raw, self._respond, deliver, listener.set_progress)
         finally:
-            listener.request_handled()
+            if taken:
+                listener.answer_acknowledged()
 
 
 class LoopbackListener:
@@ -432,7 +437,6 @@ class LoopbackListener:
         # Port 0 lets the OS pick a free port, which removes the pick-then-race that
         # choosing a port ourselves would introduce.
         self._httpd = _Server(("127.0.0.1", 0), _Handler)
-        self._httpd.timeout = _POLL_SECONDS
         self._httpd.listener = self
 
     @property
@@ -458,14 +462,13 @@ class LoopbackListener:
             self._submission = submission
             return True
 
-    def request_handled(self) -> None:
-        """End `wait` if the request brought the answer.
+    def answer_acknowledged(self) -> None:
+        """End `wait`: the page got the reply to its answer.
 
-        Called after the page got its reply: `wait` returning can end the process, and the
-        page would then say that the answer did not arrive.
+        Not before: `wait` returning can end the process, and the page would then say that
+        the answer did not arrive.
         """
-        if self._submission is not None:
-            self._answered.set()
+        self._answered.set()
 
     def set_progress(self, data: dict[str, Any], generation: object = None) -> None:  # noqa: ARG002 - same signature as the live listener
         self._progress = data
@@ -491,21 +494,23 @@ class LoopbackListener:
         """
         self.note_activity()
         started = time.monotonic()
-        while not self._answered.is_set():
-            now = time.monotonic()
-            if now > self._last_activity + ABANDON_SECONDS or call_cancelled():
-                return None
-            if not self._seen and now > started + DELIVERY_SECONDS:
-                logger.warning(
-                    "one-off page never requested within %ss on port %s",
-                    DELIVERY_SECONDS,
-                    self.port,
-                )
-                return None
-            self._httpd.handle_request()
-            # It returns once the handler's thread has started. Without this pause the loop
-            # would miss the answer and sit out another _POLL_SECONDS.
-            self._answered.wait(_HANDLER_SECONDS)
+        serving = threading.Thread(target=self._httpd.serve_forever, args=(0.05,), daemon=True)
+        serving.start()
+        try:
+            while not self._answered.wait(_POLL_SECONDS):
+                now = time.monotonic()
+                if now > self._last_activity + ABANDON_SECONDS or call_cancelled():
+                    return None
+                if not self._seen and now > started + DELIVERY_SECONDS:
+                    logger.warning(
+                        "one-off page never requested within %ss on port %s",
+                        DELIVERY_SECONDS,
+                        self.port,
+                    )
+                    return None
+        finally:
+            self._httpd.shutdown()
+            serving.join()
         return self._submission
 
     def close(self) -> None:
@@ -826,7 +831,7 @@ class SessionListener:
             logger.info("generation %s picked up by the open tab", generation)
             return True
         if call_cancelled():
-            self.end_question()
+            self._give_up()
             return False
         logger.info("opening %s for generation %s", self.page_url, generation)
         open_tab(self.page_url)
@@ -837,7 +842,7 @@ class SessionListener:
         else:
             # The caller gives up on this page; a tab loading it late must not take an
             # answer nobody will read.
-            self.end_question()
+            self._give_up()
             logger.warning(
                 "generation %s not served within %ss: no request reached %s",
                 generation,
@@ -845,6 +850,12 @@ class SessionListener:
                 self.page_url,
             )
         return served
+
+    def _give_up(self) -> None:
+        # The report goes too: one that nobody saw must not hold the tab as unread.
+        with self._state_lock:
+            self._open = False
+            self._report = None
 
     def publish(self, build_html: Callable[[int], str]) -> int:
         """Swap in the next question's page, built from the generation it will carry.

@@ -75,5 +75,9 @@ jobs:
           rm osv-scanner
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
+      # Firefox and geckodriver, for tests/test_browser.py, are on the runner image.
+      - name: Install Asciidoctor
+        run: sudo gem install --no-document asciidoctor -v 2.0.26
+
       - name: Check
         run: ./check

@@ -165,6 +165,9 @@ class Option(BaseModel):
         ),
     ] = False
 
+    # The id is only the option's position: another option can get it when they are replaced.
+    _numbered: bool = PrivateAttr(default=False)
+
     @property
     def key(self) -> str:
         """`id`, typed as filled in: `AskStep.validated` gives every option one."""
@@ -250,6 +253,7 @@ class Question(BaseModel):
         for position, option in enumerate(self.options, start=1):
             if option.id is None:
                 option.id = str(position)
+                option._numbered = True
         recommended = sum(1 for option in self.options if option.recommended)
         if recommended > 1 and not self.multi_select:
             raise InvalidAsk(
@@ -363,7 +367,7 @@ class AskRequest(BaseModel):
     free_text: str | None = None  # prefill of the single-question shorthand; set by resume only
     # The question history entry this ask is recorded under; a resumed ask keeps its own.
     _record: str | None = PrivateAttr(default=None)
-    # The last question the page had shown when a resumed ask ended.
+    # How far the answers reached that a resumed ask starts with.
     _reached: int = PrivateAttr(default=0)
 
     @model_validator(mode="after")
@@ -530,6 +534,10 @@ def _entered(step: Question, answer: dict[str, Any]) -> bool:
     return bool(answer.get("selected"))
 
 
+def _page_option(option: Option) -> dict[str, object]:
+    return {**option.model_dump(), "numbered": option._numbered}
+
+
 def _build_html(
     request: AskRequest,
     steps: list[Question],
@@ -551,7 +559,7 @@ def _build_html(
         step = steps[0]
         return build_page(
             question=step.question,
-            options=[option.model_dump() for option in step.options],
+            options=[_page_option(option) for option in step.options],
             multi_select=step.multi_select,
             allow_free_text=step.allow_free_text,
             free_text_prefill=step.free_text or "",
@@ -568,7 +576,7 @@ def _build_html(
         questions=[
             {
                 "question": step.question,
-                "options": [option.model_dump() for option in step.options],
+                "options": [_page_option(option) for option in step.options],
                 "multi_select": step.multi_select,
                 "allow_free_text": step.allow_free_text,
                 "free_text": step.free_text,
@@ -933,7 +941,9 @@ def _start_live(
             raise LiveError(str(exc)) from exc
         ids = {option.key for option in new.options}
         picked = (session.progress() or {}).get("selected")
-        dropped = [i for i in picked if i not in ids] if isinstance(picked, list) else []
+        before = {option.key: option.label for option in steps[0].options}
+        same = {o.key for o in new.options if not o._numbered or before.get(o.key) == o.label}
+        dropped = [i for i in picked if i not in same] if isinstance(picked, list) else []
         steps[0] = new
         refreshed = AskRequest(
             question=new.question,

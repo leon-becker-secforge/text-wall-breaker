@@ -81,6 +81,7 @@ __FREE_TEXT__
     });
   });
   var frozen = false;
+  var draft = window.twbDraft(SUBMIT_URL + '#' + GENERATION);
 
   // A reload on a reused tab (see STATUS_URL/startReusePolling below) always means a
   // genuinely new question, never the one just answered, but the browser doesn't know
@@ -142,6 +143,7 @@ __FREE_TEXT__
     submitBtn.disabled = d.selected.length === 0 && d.free_text === '';
     status.hidden = !submitBtn.disabled;
     reportProgress();
+    if (!frozen) draft.save(d);
   }
 
   // The answer so far, kept by the server so an ask that times out or is closed can be
@@ -254,6 +256,7 @@ __FREE_TEXT__
     if (await send('stop', data)) {
       freeze(doneMessage('Stopped. ' + stopSummary() + '.'));
       window.twbStage('stopped');
+      draft.clear();
       showAnswered('stopped');
       startReusePolling();
     } else status.textContent = 'Not sent.';
@@ -385,6 +388,8 @@ __FREE_TEXT__
         // Branch on the status, not on whether fetch threw: a 403 from a stale token
         // resolves successfully and would otherwise be reported as sent.
         if (kind === 'submit' || kind === 'stop') {
+          // The agent changed the page meanwhile: it loads again with everything entered.
+          if (res.status === 409 && window.twbAsk.stale && await window.twbAsk.stale()) return false;
           fallback(payload, 'Claude Code rejected the answer (HTTP ' + res.status + ')');
         }
         return false;
@@ -429,11 +434,18 @@ __FREE_TEXT__
     if (await send('submit', data)) {
       freeze(doneMessage('Answer sent.'));
       window.twbStage('sent');
+      draft.clear();
       showAnswered('sent');
       startReusePolling();
     } else status.textContent = 'Not sent.';
   });
 
+  // Enter on an option would submit the form by itself. Only Ctrl+Enter and the button send,
+  // as on a page with several questions.
+  form.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey &&
+        event.target.matches('input[data-option-id]')) event.preventDefault();
+  });
   document.addEventListener('keydown', function (event) {
     // The live discussion's box sends its message with Enter; it never submits the answer.
     if (event.target.closest && event.target.closest('[data-twb-no-shortcuts]')) return;
@@ -443,6 +455,11 @@ __FREE_TEXT__
     }
   });
 
+  var kept = draft.load();
+  if (kept) {
+    inputs.forEach(function (i) { i.checked = kept.selected.indexOf(i.dataset.optionId) >= 0; });
+    if (freeText) freeText.value = kept.free_text;
+  }
   refresh();
   if (freeText) freeText.focus();
   else if (inputs.length) inputs[0].focus();

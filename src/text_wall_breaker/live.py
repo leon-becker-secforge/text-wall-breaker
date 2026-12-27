@@ -528,6 +528,8 @@ class LiveSession(LiveBase):
             {k: v for k, v in c.items() if k not in ("near", "thread")} for c in self._outdated
         ]
         result["threads"] = [self._thread_summary(t) for t in self._threads.values()]
+        if self._inbox:
+            result["messages"] = self._take_inbox()
         if refresh_dropped:
             result["refresh_dropped"] = True
         self._done = True

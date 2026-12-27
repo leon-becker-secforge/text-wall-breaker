@@ -31,6 +31,7 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
   is `stopped`. After a stop without a reason the agent asks in the chat how to go on. See
   [ADR 0010](docs/adr/0010-stop-is-the-one-way-to-end-a-page-early.md).
 - A stopped `ask` with a single question returns `resume` too.
+- Enter on an option no longer sends a single question; Ctrl+Enter and the button do.
 
 ### Security
 
@@ -51,6 +52,15 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
 - An unread `show` report keeps its tab when the browser slows the timers of a hidden tab.
 - A `live` call whose refresh fails posts none of its replies, so repeating it posts no
   reply twice.
+- Reloading an `ask` or `review` page lost everything entered.
+- `review`: a comment typed but not added was dropped, and the review could go out as
+  approved. It now counts when the review is sent.
+- Live review: messages the agent had not received when the review ended were lost. The
+  result has them as `messages`.
+- Live sessions: sending while the agent changed the page froze it. It now loads the new
+  version with everything entered and asks to send again.
+- Live `ask` with options without ids: a pick could end up on a different option after the
+  agent replaced them.
 - `show` and the Markdown on `review` pages: a diff fence looked the same for added and
   deleted lines, and on `show` a wide table or a long word widened the whole page.
 - A double click on Next no longer skips the following question, or sends the form.
