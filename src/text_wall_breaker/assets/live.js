@@ -357,8 +357,16 @@
   var version = -1;
   var VIEW_KEY = 'twb-live:view';
   var notice = false;
+  var reloading = false;
   async function reloadNow() {
+    reloading = true;
+    // A poll under way at the click on Send can bring the new version before the refusal does.
+    if (frozen) notice = true;
     await R.send('progress', R.collect());
+    saveView();
+    location.reload();
+  }
+  function saveView() {
     var slide = document.querySelector('.deck-slide.is-active');
     var diff = slide && slide.querySelector('.twb-review-diff[data-path]');
     try {
@@ -367,7 +375,6 @@
         stopping: !document.getElementById('twb-stop-send').hidden, notice: notice
       }));
     } catch (e) { /* not kept: the reload starts at the first file */ }
-    location.reload();
   }
   // Back on the file and scroll position the operator had before a refresh reloaded the page,
   // and in the middle of Stop if they were.
@@ -477,7 +484,13 @@
       await reloadNow();
       return true;
     },
-    frozen: function () { frozen = true; stopPolling(); }
+    frozen: function () {
+      frozen = true;
+      stopPolling();
+      // Sent while the page was already leaving for a new version: the refusal may come too
+      // late to be read here, so the next page is told now.
+      if (reloading) { notice = true; saveView(); }
+    }
   };
 
   renderCard();

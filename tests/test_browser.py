@@ -16,7 +16,7 @@ from typing import Any
 
 import pytest
 from selenium import webdriver
-from selenium.common.exceptions import WebDriverException
+from selenium.common.exceptions import StaleElementReferenceException, WebDriverException
 from selenium.webdriver import ActionChains, Keys
 from selenium.webdriver.common.by import By
 from selenium.webdriver.remote.webelement import WebElement
@@ -100,8 +100,37 @@ class Tab:
         wait_until(visible)
         return found[0]
 
+    def wait_for_text(self, selector: str, text: str) -> None:
+        """Wait until the element holds the text; a reload in between is no failure."""
+
+        def shown() -> bool:
+            try:
+                return text in self.find(selector).text
+            except WebDriverException:
+                return False
+
+        wait_until(shown)
+
+    def wait_until_gone(self, selector: str, text: str) -> None:
+        def gone() -> bool:
+            try:
+                return text not in self.find(selector).text
+            except WebDriverException:
+                return False
+
+        wait_until(gone)
+
     def click(self, selector: str) -> None:
-        self.find(selector).click()
+        """Click the element, again if a reload replaced it before the click reached it."""
+
+        def clicked() -> bool:
+            try:
+                self.find(selector).click()
+            except StaleElementReferenceException:
+                return False
+            return True
+
+        wait_until(clicked)
 
     def type(self, selector: str, text: str) -> None:
         self.find(selector).send_keys(text)
@@ -117,10 +146,52 @@ class Tab:
         self._driver.refresh()
 
     def stop_noticing_updates(self) -> None:
-        """Freeze the page's polling, as in the moment before it notices a new version."""
+        """Keep a new version from the page until Send is clicked, however slow the machine.
+
+        The answers are held, not the requests: one may already be on its way.
+        """
         self._driver.execute_script(
-            "const last = setInterval(() => {}, 1e6);"
-            "for (let i = 0; i <= last; i++) clearInterval(i)"
+            "const real = Response.prototype.json; let sent = false;"
+            "document.addEventListener('click',"
+            " e => { if (e.target.closest('#twb-submit')) sent = true; }, true);"
+            "Response.prototype.json = function () {"
+            " const held = !sent && this.url.includes('/live?');"
+            " return held ? new Promise(() => {}) : real.call(this);"
+            "};"
+        )
+
+    def delay_sending(self) -> None:
+        """Hold an answer back for longer than the page takes to ask for updates."""
+        self._driver.execute_script(
+            "const real = window.fetch;"
+            "window.fetch = async (url, options) => {"
+            " if (String((options && options.body) || '').includes('\"submit\"'))"
+            "  await new Promise(done => setTimeout(done, 4000));"
+            " return real(url, options);"
+            "};"
+        )
+
+    def send_while_it_reloads(self) -> None:
+        """Click Send once the page starts to leave for a new version; the refusal comes late."""
+        self._driver.execute_script(
+            "const real = window.fetch; let changed = false, leaving = false;"
+            "const wait = ms => new Promise(done => setTimeout(done, ms));"
+            "window.fetch = async (url, options) => {"
+            " const body = String((options && options.body) || '');"
+            " if (String(url).includes('/live?')) {"
+            "  const answer = await real(url, options);"
+            "  const now = (await answer.clone().json()).generation;"
+            "  changed = now !== window.twbReview.generation;"
+            "  return answer;"
+            " }"
+            " if (changed && !leaving && body.includes('\"progress\"')) {"
+            "  leaving = true;"
+            "  setTimeout(() => document.getElementById('twb-submit').click(), 0);"
+            "  await wait(100);"
+            " }"
+            " if (body.includes('\"submit\"')) await wait(3000);"
+            " return real(url, options);"
+            "};"
         )
 
     def double_click(self, selector: str) -> None:
@@ -242,7 +313,7 @@ def test_the_next_question_in_the_same_tab_starts_empty(tab):
     second = tab(
         lambda: run_ask(AskRequest(question="Two?", options=_options("Yes", "No"))), reused=True
     )
-    wait_until(lambda: "Two?" in second.find("main").text)
+    second.wait_for_text("main", "Two?")
     assert second.checked() == []
     second.click('input[data-option-id="2"]')
     second.click("#twb-submit")
@@ -298,7 +369,7 @@ def test_a_pick_stays_only_on_the_same_option_when_the_agent_replaces_them(tab, 
     wait_until(lambda: bool((_listener(session).progress() or {}).get("selected")))
     refresh = LiveCall(session_id=session.id, options=_options(*replacement), wait=False)
     dropped = session.call(refresh)["refreshed"]["dropped_picks"]
-    wait_until(lambda: "SQLite" not in page.find("main").text)
+    page.wait_until_gone("main", "SQLite")
     assert (page.checked(), dropped) == (kept, [] if kept else ["1"])
 
 
@@ -333,17 +404,20 @@ def test_a_reload_keeps_an_item_taken_out_of_a_tier_of_the_resumed_ask(tab):
     assert answer["tiers"] == {"Now": []}
 
 
-def test_sending_an_answer_the_agent_just_changed_loads_the_new_version_first(tab):
+@pytest.mark.parametrize("refused_late", [False, True])
+def test_sending_an_answer_the_agent_just_changed_loads_the_new_version_first(tab, refused_late):
     request = AskRequest(question="Store?", options=_options("Postgres", "SQLite"), live=True)
     page = tab(lambda: run_ask(request))
     session = _session(page)
     page.click('input[data-option-id="1"]')
     wait_until(lambda: bool((_listener(session).progress() or {}).get("selected")))
     page.stop_noticing_updates()
+    if refused_late:
+        page.delay_sending()
     replaced = _options("Postgres", "Files")
     session.call(LiveCall(session_id=session.id, options=replaced, wait=False))
     page.click("#twb-submit")
-    assert "send again" in page.find(".twb-live-notice").text
+    page.wait_for_text(".twb-live-notice", "send again")
     page.click("#twb-submit")
     assert session.call(LiveCall(session_id=session.id))["selected"] == ["1"]
 
@@ -434,12 +508,24 @@ def test_sending_a_review_the_agent_just_changed_loads_the_new_version_first(tab
     if box_open:
         page.find(".twb-live-held")
     page.click("#twb-submit")
-    assert "send again" in page.find(".twb-live-notice").text
-    wait_until(lambda: page.find("#twb-submit").text == "Send 1 comment")
+    page.wait_for_text(".twb-live-notice", "send again")
+    page.wait_for_text("#twb-submit", "Send 1 comment")
     page.click("#twb-submit")
     result = session.call(LiveCall(session_id=session.id))
     assert result["outcome"] == "submitted"
     assert [c["text"] for c in result["comments"]] == ["keep me"]
+
+
+def test_a_review_sent_while_the_page_reloads_itself_says_to_send_again(tab):
+    page, session = _live_review(tab)
+    _row(page, 3).click()
+    page.type("#twb-dock-text", "keep me" + Keys.CONTROL + Keys.ENTER)
+    page.wait_for_text("#twb-submit", "Send 1 comment")
+    page.send_while_it_reloads()
+    changed = [Page(path="a.txt", diff=DIFF.replace("+TWO", "+2"))]
+    session.call(LiveCall(session_id=session.id, pages=changed, wait=False))
+    page.wait_for_text(".twb-live-notice", "send again")
+    page.wait_for_text("#twb-submit", "Send 1 comment")
 
 
 def _live_review(tab, diff: str = DIFF) -> tuple[Tab, LiveTarget]:

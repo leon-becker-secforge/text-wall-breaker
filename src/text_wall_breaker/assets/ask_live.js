@@ -261,6 +261,8 @@
   var notice = false;
   function reloadForRefresh() {
     stop();
+    // A poll can bring the new version before the refusal of an answer does.
+    if (A.isFrozen()) notice = true;
     try {
       var answer = A.collect();
       // Not answer.free_text: a box that Stop added is not part of the answer.

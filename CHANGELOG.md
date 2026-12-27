@@ -5,6 +5,11 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 
+### Fixed
+
+- Live sessions: sending at the moment the page loaded a new version could drop the notice
+  that asks to send again, so the answer looked sent. What was entered was kept.
+
 ## [0.28.0] - 2026-12-27
 
 ### Added
