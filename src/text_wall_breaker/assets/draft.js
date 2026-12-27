@@ -1,6 +1,7 @@
 // Keeps what the user entered in this tab, so that reloading the page does not lose it.
-// `page` names the page: a reused tab loads another question under the same address, and
-// that one must not start with these answers.
+// `page` is the page's generation: a reused tab loads another question under the same address,
+// and that one must not start with these answers. The browser keeps each port apart by itself,
+// so the address, which holds the token, stays out of the storage.
 window.twbDraft = function (page) {
   var KEY = 'twb-draft';
   return {

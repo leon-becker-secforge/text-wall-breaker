@@ -51,8 +51,9 @@ gets HTTP 409, and the page offers the answer for copying instead.
 The page reports the answers entered so far back with a `progress` message that never
 counts as the answer, so an abandoned ask can be resumed with them prefilled.
 
-Reloading the page keeps what was entered: the tab holds it in its `sessionStorage` until it
-is sent.
+Reloading an `ask` or `review` page keeps the answers and comments: the tab holds them in its
+`sessionStorage` until they are sent. A message typed to the agent in a live session but not
+sent is not kept.
 
 The tab icon is a brick wall that shows where the page stands, so a tab is identifiable
 without switching to it: a brick flying off (waiting for an answer), a check mark (sent), a

@@ -100,8 +100,9 @@ extends the selection from the last click, and selecting text with the mouse tak
 rows it touches (Enter or Space on a focused row selects it too, shift extends). The rest
 of the diff dims and a box opens under the last selected row for the comment; Ctrl+Enter
 adds it and Esc clears the selection. A comment still open when the review is sent counts
-as well, and picking other lines takes its text along. A comment shows under its rows with Edit and Delete
-until the review is sent. A run may start on a deleted row and end on an added one.
+as well, and picking other lines takes its text along. Opening another file keeps it on its
+lines. In a live session such a comment goes out with the review, not to the agent at once.
+A comment shows under its rows with Edit and Delete until the review is sent. A run may start on a deleted row and end on an added one.
 Selecting text inside the rows also records it as the comment's `quote`.
 
 The agent can explain itself with `notes`, each `{path, side, line, text}` plus optional

@@ -20,14 +20,14 @@ from selenium.common.exceptions import WebDriverException
 from selenium.webdriver import ActionChains, Keys
 from selenium.webdriver.common.by import By
 from selenium.webdriver.remote.webelement import WebElement
-from support import DIFF, wait_until
+from support import DIFF, git, wait_until
 
 from text_wall_breaker import ask as ask_module
 from text_wall_breaker import review as review_module
 from text_wall_breaker import show as show_module
 from text_wall_breaker.ask import AskRequest, Option, Question, run_ask
 from text_wall_breaker.listener import SessionListener
-from text_wall_breaker.live import LiveSession
+from text_wall_breaker.live import LiveSession, RepoSource, load_repo
 from text_wall_breaker.live_ask import LiveAsk
 from text_wall_breaker.live_common import LiveCall
 from text_wall_breaker.review import Page, ReviewRequest, build_live_html
@@ -147,6 +147,13 @@ def _session(page: Tab) -> LiveTarget:
     session = live_for(page.result()["live"]["session"])
     assert session is not None
     return session
+
+
+def _listener(session: LiveTarget) -> SessionListener:
+    assert isinstance(session, LiveAsk | LiveSession)
+    listener = session._session
+    assert isinstance(listener, SessionListener)
+    return listener
 
 
 def _options(*labels: str) -> list[Option]:
@@ -287,15 +294,58 @@ def test_a_pick_stays_only_on_the_same_option_when_the_agent_replaces_them(tab, 
     page = tab(lambda: run_ask(request))
     session = _session(page)
     page.click('input[data-option-id="1"]')
-    assert isinstance(session, LiveAsk)
-    listener = session._session
-    assert isinstance(listener, SessionListener)
     # The page reports a pick after a short pause, and the refresh judges by that report.
-    wait_until(lambda: bool((listener.progress() or {}).get("selected")))
+    wait_until(lambda: bool((_listener(session).progress() or {}).get("selected")))
     refresh = LiveCall(session_id=session.id, options=_options(*replacement), wait=False)
     dropped = session.call(refresh)["refreshed"]["dropped_picks"]
     wait_until(lambda: "SQLite" not in page.find("main").text)
     assert (page.checked(), dropped) == (kept, [] if kept else ["1"])
+
+
+def test_a_reload_keeps_stop_and_its_reason(tab):
+    page = tab(
+        lambda: run_ask(
+            AskRequest(question="Q?", options=_options("Yes", "No"), allow_free_text=False)
+        )
+    )
+    page.click("#twb-stop")
+    page.type("#twb-free-text", "wrong plan")
+    page.reload()
+    page.click("#twb-stop-send")
+    result = page.result()
+    assert (result["stopped"], result["free_text"]) == (True, "wrong plan")
+
+
+def test_a_reload_keeps_an_item_taken_out_of_a_tier_of_the_resumed_ask(tab):
+    """Takes over a second: the answered page asks for the next question once a second."""
+    question = Question(question="Sort", options=_options("A", "B"), rank=["Now"])
+    first = tab(lambda: run_ask(AskRequest(questions=[question])))
+    first.click('.twb-tier-chip[data-option-id="1"] [data-move="-1"]')
+    first.click("#twb-stop")
+    first.click("#twb-stop-send")
+    resume = first.result()["resume"]
+    page = tab(lambda: run_ask(AskRequest(resume=resume)), reused=True)
+    page.click('[data-tier="Now"] [data-option-id="1"] [data-move="1"]:not([disabled])')
+    page.find('[data-tier=""] [data-option-id="1"]')
+    page.reload()
+    page.click("#twb-next")
+    [answer] = page.result()["answers"]
+    assert answer["tiers"] == {"Now": []}
+
+
+def test_sending_an_answer_the_agent_just_changed_loads_the_new_version_first(tab):
+    request = AskRequest(question="Store?", options=_options("Postgres", "SQLite"), live=True)
+    page = tab(lambda: run_ask(request))
+    session = _session(page)
+    page.click('input[data-option-id="1"]')
+    wait_until(lambda: bool((_listener(session).progress() or {}).get("selected")))
+    page.stop_noticing_updates()
+    replaced = _options("Postgres", "Files")
+    session.call(LiveCall(session_id=session.id, options=replaced, wait=False))
+    page.click("#twb-submit")
+    assert "send again" in page.find(".twb-live-notice").text
+    page.click("#twb-submit")
+    assert session.call(LiveCall(session_id=session.id))["selected"] == ["1"]
 
 
 # ---- review
@@ -390,6 +440,95 @@ def test_sending_a_review_the_agent_just_changed_loads_the_new_version_first(tab
     result = session.call(LiveCall(session_id=session.id))
     assert result["outcome"] == "submitted"
     assert [c["text"] for c in result["comments"]] == ["keep me"]
+
+
+def _live_review(tab, diff: str = DIFF) -> tuple[Tab, LiveTarget]:
+    request = _review(diff)
+    page = tab(
+        lambda: review_module.run_review(request, live=True, start_live=_start_live(request))
+    )
+    return page, _session(page)
+
+
+@pytest.mark.parametrize(
+    ("changed", "sent"),
+    [
+        (DIFF.replace("+TWO", "+2"), (["precious"], "")),
+        (DIFF.replace(" three", "-three\n+3"), ([], "a.txt:3: precious")),
+    ],
+    ids=["same line", "line changed"],
+)
+def test_a_reload_while_an_update_waits_keeps_the_typed_comment(tab, changed, sent):
+    """Takes over a second: the page asks for changes every 1.5 s."""
+    page, session = _live_review(tab)
+    _row(page, 3).click()
+    page.type("#twb-dock-text", "precious")
+    pages = [Page(path="a.txt", diff=changed)]
+    session.call(LiveCall(session_id=session.id, pages=pages, wait=False))
+    page.find(".twb-live-held")
+    page.reload()
+    wait_until(lambda: page.find("#twb-submit").text != "Approve")
+    page.click("#twb-submit")
+    result = session.call(LiveCall(session_id=session.id))
+    assert ([c["text"] for c in result["comments"]], result["overall_note"] or "") == sent
+
+
+def test_a_reload_during_an_edit_in_a_live_review_keeps_one_comment(tab):
+    """The tab and the server both bring it back. Takes over a second: it loads the page twice."""
+    page, session = _live_review(tab)
+    _row(page, 3).click()
+    page.click(".twb-live-switch")
+    page.type("#twb-dock-text", "old" + Keys.CONTROL + Keys.ENTER)
+    wait_until(lambda: bool(_listener(session).progress()))
+    page.click('[data-act="edit"]')
+    page.type("#twb-dock-text", " new")
+    page.reload()
+    assert page.value("#twb-dock-text") == "old new"
+    page.find(".twb-live-switch")
+    page.click("#twb-submit")
+    result = session.call(LiveCall(session_id=session.id))
+    assert [c["text"] for c in result["comments"]] == ["old new"]
+
+
+def test_after_a_reload_the_box_says_that_a_comment_goes_to_the_agent(tab):
+    page, _ = _live_review(tab)
+    _row(page, 3).click()
+    page.reload()
+    wait_until(lambda: page.find("#twb-dock-add").text == "Send to agent")
+
+
+def test_deleting_the_comment_being_edited_closes_the_box(tab, firefox):
+    page = tab(lambda: review_module.run_review(_review(DIFF)))
+    _row(page, 3).click()
+    page.type("#twb-dock-text", "gone" + Keys.CONTROL + Keys.ENTER)
+    page.click('[data-act="edit"]')
+    page.click('[data-act="delete"]')
+    assert not firefox.find_element(By.ID, "twb-dock-text").is_displayed()
+    page.click("#twb-submit")
+    assert page.result()["outcome"] == "approved"
+
+
+def test_a_comment_across_hidden_lines_is_kept_when_another_file_opens(tab, tmp_path):
+    old = [f"line {n}" for n in range(1, 41)]
+    new = ["first", *old[1:-1], "last"]
+    git(tmp_path, "init", "-q")
+    (tmp_path / "a.txt").write_text("\n".join(old) + "\n")
+    (tmp_path / "b.txt").write_text("one\n")
+    git(tmp_path, "add", ".")
+    git(tmp_path, "commit", "-qm", "x")
+    (tmp_path / "a.txt").write_text("\n".join(new) + "\n")
+    (tmp_path / "b.txt").write_text("two\n")
+    pages, files = load_repo(RepoSource(str(tmp_path), None, None, 3))
+    request = ReviewRequest(pages=pages, files=files, root=str(tmp_path))
+    page = tab(lambda: review_module.run_review(request))
+    _row(page, 2).click()
+    _row(page, 39).send_keys(Keys.SHIFT + Keys.ENTER)
+    page.type("#twb-dock-text", "long thought")
+    page.click('.twb-file[data-index="1"]')
+    assert page.find("#twb-submit").text == "Send 1 comment"
+    page.click("#twb-submit")
+    [comment] = page.result()["comments"]
+    assert (comment["line"], comment["end_line"], comment["text"]) == (2, 39, "long thought")
 
 
 # ---- show

@@ -85,7 +85,7 @@ __STEPS__
   // The furthest step shown so far, for the progress report a `resume` draft is built from.
   var furthest = __REACHED__;
   var frozen = false;
-  var draft = window.twbDraft(SUBMIT_URL + '#' + GENERATION);
+  var draft = window.twbDraft(GENERATION);
   // answered.js's recap once the answer is sent or stopped; null before.
   var recap = null;
 
@@ -401,9 +401,7 @@ __STEPS__
     nextBtn.disabled = false;
     nextBtn.classList.toggle('twb-skip', skipping);
     reportProgress();
-    draft.save({
-      answers: collect().answers, current: current, furthest: furthest, visits: visits
-    });
+    keep();
   }
 
   // Reported so an ask can be resumed with these answers prefilled if it times out or
@@ -735,10 +733,25 @@ __STEPS__
     }
   });
 
+  function keep() {
+    if (frozen) return;
+    draft.save({
+      answers: collect().answers, current: current, furthest: furthest, visits: visits,
+      stopping: stopping ? { reason: stopping.box.value } : null
+    });
+  }
+  // The box Stop asks for the reason in may not be one of the page's own fields.
+  form.addEventListener('input', keep);
+  stopBtn.addEventListener('click', keep);
+  stopUndo.addEventListener('click', keep);
   function restore(kept) {
     kept.answers.forEach(function (answer, s) {
       stepInputs(s).forEach(function (i) {
         i.checked = answer.selected.indexOf(i.dataset.optionId) >= 0;
+        if (answer.changed_from.indexOf(i.dataset.optionId) >= 0) picked.push(i);
+      });
+      steps[s].querySelectorAll('.twb-option-drawer[data-option-id]').forEach(function (d) {
+        if (answer.expanded.indexOf(d.dataset.optionId) >= 0) d._wasExpanded = true;
       });
       var ft = stepFreeText(s);
       if (ft) ft.value = answer.free_text;
@@ -748,6 +761,9 @@ __STEPS__
         return widget.querySelector('[data-option-id="' + CSS.escape(id) + '"]');
       }
       if (answer.tiers) {
+        // The answer names no unsorted item, and the page may start with it in a tier.
+        var unsorted = widget.querySelector('.twb-tier[data-tier=""] .twb-tier-items');
+        widget.querySelectorAll('[data-option-id]').forEach(function (n) { unsorted.appendChild(n); });
         widget.querySelectorAll('.twb-tier').forEach(function (t) {
           (answer.tiers[t.dataset.tier] || []).forEach(function (id) {
             t.querySelector('.twb-tier-items').appendChild(item(id));
@@ -771,6 +787,11 @@ __STEPS__
   showStep(current);
   var firstField = steps[current].querySelector('input[data-option-id], textarea');
   if (firstField) firstField.focus();
+  if (kept && kept.stopping) {
+    stopBtn.click();
+    stopping.box.value = kept.stopping.reason;
+    keep();
+  }
   // Proves the token and the CORS response are readable from a real page load before
   // the operator has spent any time answering. Never consumes the one submission.
   send('probe', {});

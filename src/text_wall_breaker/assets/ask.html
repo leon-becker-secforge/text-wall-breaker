@@ -81,7 +81,7 @@ __FREE_TEXT__
     });
   });
   var frozen = false;
-  var draft = window.twbDraft(SUBMIT_URL + '#' + GENERATION);
+  var draft = window.twbDraft(GENERATION);
 
   // A reload on a reused tab (see STATUS_URL/startReusePolling below) always means a
   // genuinely new question, never the one just answered, but the browser doesn't know
@@ -143,7 +143,13 @@ __FREE_TEXT__
     submitBtn.disabled = d.selected.length === 0 && d.free_text === '';
     status.hidden = !submitBtn.disabled;
     reportProgress();
-    if (!frozen) draft.save(d);
+    keep();
+  }
+  function keep() {
+    if (frozen) return;
+    var data = collect();
+    data.stopping = stopping ? { reason: stopping.box.value } : null;
+    draft.save(data);
   }
 
   // The answer so far, kept by the server so an ask that times out or is closed can be
@@ -455,13 +461,26 @@ __FREE_TEXT__
     }
   });
 
+  // The box Stop asks for the reason in may not be one of the page's own fields.
+  form.addEventListener('input', keep);
+  stopBtn.addEventListener('click', keep);
+  stopUndo.addEventListener('click', keep);
   var kept = draft.load();
   if (kept) {
     inputs.forEach(function (i) { i.checked = kept.selected.indexOf(i.dataset.optionId) >= 0; });
     if (freeText) freeText.value = kept.free_text;
+    picked = inputs.filter(function (i) { return kept.changed_from.indexOf(i.dataset.optionId) >= 0; });
+    drawers.forEach(function (d) {
+      if (kept.expanded.indexOf(d.dataset.optionId) >= 0) d._wasExpanded = true;
+    });
+    if (kept.stopping) {
+      stopBtn.click();
+      stopping.box.value = kept.stopping.reason;
+    }
   }
   refresh();
-  if (freeText) freeText.focus();
+  if (stopping) stopping.box.focus();
+  else if (freeText) freeText.focus();
   else if (inputs.length) inputs[0].focus();
   // Proves the token and the CORS response are readable from a real page load before
   // the operator has spent any time answering. Never consumes the one submission.

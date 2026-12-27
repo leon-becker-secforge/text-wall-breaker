@@ -553,7 +553,7 @@ class _SessionHandler(BaseHandler):
 
         if parts.path in ("", "/"):
             page = session.serve_page()
-            # Not kept on disk: a page holds the token in its URLs, and the answers typed.
+            # Not kept on disk: a page holds the token in its URLs.
             self._respond(
                 200,
                 page,

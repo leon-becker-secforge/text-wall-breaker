@@ -44,5 +44,7 @@ A report is out of scope when it concerns one of these:
   page's address, token included, is an argument of the browser that opens it. On a
   machine shared with people you do not trust, hide other users' processes (mount `/proc`
   with `hidepid=2`) or do not use this tool,
+- what you typed but did not send being on disk: the tab's `sessionStorage` holds it so that a
+  reload keeps it, and a browser that restores its session may write that to your profile,
 - the mermaid renderer that pages load from jsDelivr. The `--no-mermaid` option
   turns that loading off.

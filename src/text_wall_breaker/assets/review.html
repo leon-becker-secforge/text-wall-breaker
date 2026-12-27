@@ -132,6 +132,14 @@ __CONTENT__
     }
     return false;
   }
+  // So that a typed comment can be kept when its box closes by itself.
+  function revealSpan(o) {
+    var gaps = [];
+    for (var el = o.first; el && el !== o.last; el = el.nextElementSibling) {
+      if (el.classList.contains('twb-review-gap')) gaps.push(el._gap);
+    }
+    if (dockText.value.trim()) gaps.forEach(function (g) { revealGap(g, g.size, 'up'); });
+  }
   function updateDockState() {
     if (!sel) return;
     var hidden = spansHiddenLines(sel);
@@ -332,6 +340,7 @@ __CONTENT__
   function setSel(next) {
     var typed = sel ? dockText.value : '';
     if (typed.trim() && (sel.editing || next.editing)) {
+      revealSpan(sel);
       if (!storeComment(false)) return;
       commentsChanged();
       typed = '';
@@ -415,6 +424,7 @@ __CONTENT__
   window.addEventListener('resize', function () { if (sel) placeDock(); });
   document.addEventListener('twb-file-change', function () {
     if (!sel) return;
+    revealSpan(sel);
     if (storeComment(false)) commentsChanged();
     clearSel();
   });
@@ -457,7 +467,7 @@ __CONTENT__
   }
   // Whether the box holds a comment that is not among `comments` yet.
   function unsaved() {
-    return !!sel && !sel.editing && dockText.value.trim() !== '' && !spansHiddenLines(sel);
+    return !!sel && !sel.editing && dockText.value.trim() !== '';
   }
   // Turns the box into a comment, or updates the edited one; false if there is none to keep.
   // `ask`: with a live session's switch on, it goes to the agent at once.
@@ -519,6 +529,7 @@ __CONTENT__
     if (button.dataset.act === 'delete') {
       c.el.remove();
       comments.splice(comments.indexOf(c), 1);
+      if (sel && sel.editing === c) clearSel();
       commentsChanged();
     } else {
       setSel({ diff: c.diff, first: c.first, last: c.last, quote: c.quote, editing: c });
@@ -701,6 +712,7 @@ __CONTENT__
         k.end_line === s.end_line && k.end_side === s.end_side;
     })[0];
     if (known) { if (s.thread) known.thread = s.thread; return; }
+    if (restored) return;
     var c = rowsOf(s);
     if (!c) return;
     c.text = s.text;
@@ -777,22 +789,48 @@ __CONTENT__
   overallNote.addEventListener('input', reportSoon);
   pageNotes.forEach(function (t) { t.addEventListener('input', reportSoon); });
 
-  var draft = window.twbDraft(SUBMIT_URL + '#' + GENERATION);
+  var draft = window.twbDraft(GENERATION);
   var restoring = true;
+  // What is in the comment box, on which rows, and of which comment if it edits one.
+  function openBox() {
+    if (!sel) return null;
+    var ws = wrapsOf(sel.diff);
+    return {
+      spec: spec(sel.editing || {
+        diff: sel.diff, first: sel.first, last: sel.last, quote: sel.quote, text: ''
+      }),
+      rows: rowsText(ws, ws.indexOf(sel.first), ws.indexOf(sel.last)),
+      edits: !!sel.editing, typed: dockText.value
+    };
+  }
+  // Opens the box again. If the agent changed its rows meanwhile, the text goes to the overall
+  // note instead of onto other lines.
+  function reopenBox(box) {
+    var rows = rowsOf(box.spec);
+    if (rows) {
+      var ws = wrapsOf(rows.diff);
+      if (rowsText(ws, ws.indexOf(rows.first), ws.indexOf(rows.last)) !== box.rows) rows = null;
+    }
+    if (rows) {
+      rows.editing = box.edits && comments.filter(function (c) {
+        return c.first === rows.first && c.last === rows.last && c.text === box.spec.text;
+      })[0] || null;
+      setSel(rows);
+      dockText.value = box.typed;
+    } else if (box.typed.trim()) {
+      overallNote.value = (overallNote.value + '\n\n' + box.spec.path + ':' + box.spec.line +
+        ': ' + box.typed.trim()).trim();
+      reportSoon();
+    }
+    boxChanged();
+  }
+  var restored = false;
   function keep() {
+    if (window.twbLive) window.twbLive.keepBox();
     if (frozen || restoring) return;
     var data = collect();
-    if (sel && sel.editing && dockText.value.trim()) {
-      var edited = spec(sel.editing);
-      data.comments.forEach(function (c) {
-        if (c.path === edited.path && c.side === edited.side && c.line === edited.line &&
-            c.text === edited.text) c.text = dockText.value.trim();
-      });
-    } else if (sel && !sel.editing) {
-      data.box = spec({
-        diff: sel.diff, first: sel.first, last: sel.last, quote: sel.quote, text: dockText.value
-      });
-    }
+    data.box = openBox();
+    data.stopping = !stopSend.hidden;
     data.file = slideEls.findIndex(function (e) { return e.classList.contains('is-active'); });
     draft.save(data);
   }
@@ -811,12 +849,9 @@ __CONTENT__
       overallNote.value = kept.overall_note;
       var file = document.querySelectorAll('.twb-file')[kept.file];
       if (file && kept.file > 0) file.click();
-      var box = kept.box && rowsOf(kept.box);
-      if (box) {
-        box.editing = null;
-        setSel(box);
-        dockText.value = kept.box.text;
-      }
+      if (kept.box) reopenBox(kept.box);
+      if (kept.stopping) stopMode(true);
+      restored = true;
     }
     restoring = false;
     if (kept) commentsChanged();
@@ -825,7 +860,8 @@ __CONTENT__
   // One primary action: Approve while nothing was written, Send review once something was.
   // The server re-checks (review.result_from_submission), this only picks label and kind.
   function hasRemarks() {
-    return comments.length > 0 || unsaved() || collectPageNotes().length > 0 || overallNote.value.trim() !== '';
+    return comments.length > 0 || unsaved() || collectPageNotes().length > 0 ||
+      overallNote.value.trim() !== '';
   }
   function syncPrimary() {
     var n = comments.length + (unsaved() ? 1 : 0);
@@ -921,8 +957,8 @@ __CONTENT__
     stopUndo.hidden = !on;
     if (on) overallNote.focus();
   }
-  stopBtn.addEventListener('click', function () { stopMode(true); });
-  stopUndo.addEventListener('click', function () { stopMode(false); });
+  stopBtn.addEventListener('click', function () { stopMode(true); keep(); });
+  stopUndo.addEventListener('click', function () { stopMode(false); keep(); });
   stopSend.addEventListener('click', async function () {
     if (!closeBox()) return;
     var data = collect();
@@ -946,7 +982,10 @@ __CONTENT__
   window.twbReview = {
     liveMode: __LIVE_MODE__, submitUrl: SUBMIT_URL, statusUrl: STATUS_URL,
     generation: GENERATION, comments: comments, send: send, collect: collect, spec: spec,
-    restore: restoreComment, commentsChanged: commentsChanged, reportSoon: reportSoon,
+    restore: restoreComment, openBox: openBox, reopenBox: reopenBox,
+    // This tab brought its own copy back, which is newer than the server's.
+    restored: function () { return restored; },
+    commentsChanged: commentsChanged, reportSoon: reportSoon,
     overallNote: overallNote, dockText: dockText, dockAdd: dockAdd,
     dockOpen: function () { return !!sel; },
     editing: function () { return !!(sel && sel.editing); }

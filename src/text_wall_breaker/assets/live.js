@@ -338,15 +338,18 @@
 
   function restore(r) {
     (r.comments || []).forEach(R.restore);
+    if (!R.restored()) restoreNotes(r);
+    R.commentsChanged();
+    showOutdated(r.outdated || []);
+    showInterdiffs(r.interdiffs);
+  }
+  function restoreNotes(r) {
     var notes = {};
     (Array.isArray(r.page_notes) ? r.page_notes : []).forEach(function (n) { notes[n.path] = n.text; });
     document.querySelectorAll('.twb-page-note').forEach(function (t) {
       if (notes[t.dataset.path]) t.value = notes[t.dataset.path];
     });
     if (typeof r.overall_note === 'string') R.overallNote.value = r.overall_note;
-    R.commentsChanged();
-    showOutdated(r.outdated || []);
-    showInterdiffs(r.interdiffs);
   }
 
   // ---- polling ----
@@ -383,6 +386,23 @@
     if (file && !file.classList.contains('is-current')) file.click();
     window.scrollTo(0, view.y || 0);
   }
+  // While a new version waits for the comment box, a reload by the user loads that version,
+  // which starts without this page's draft. The box is handed to it here.
+  var HELD_KEY = 'twb-live:held';
+  function keepBox() {
+    if (!held || frozen) return;
+    try {
+      sessionStorage.setItem(HELD_KEY, JSON.stringify({ session: state.session, box: R.openBox() }));
+    } catch (e) { /* storage refused: a reload loses the box */ }
+  }
+  function restoreHeld(session) {
+    var kept = null;
+    try {
+      kept = JSON.parse(sessionStorage.getItem(HELD_KEY));
+      sessionStorage.removeItem(HELD_KEY);
+    } catch (e) { return; }
+    if (kept && kept.session === session && kept.box) R.reopenBox(kept.box);
+  }
   function showNotice() {
     var p = el('p', 'twb-live-notice',
       'The agent changed this review while you were sending. Check it and send again.');
@@ -399,14 +419,14 @@
       body = await res.json();
     } catch (e) { return; }
     if (!body.session) return;
-    active = true;
+    if (!active) { active = true; relabel(); }
     var attaching = !state;
     state = body;
     if (first && body.restore) restore(body.restore);
-    if (first) restoreView();
+    if (first) { restoreView(); restoreHeld(body.session); }
     if (attaching) markSeen();
     if (body.generation !== R.generation) {
-      if (R.dockOpen()) { held = true; heldNote.hidden = false; }
+      if (R.dockOpen()) { held = true; heldNote.hidden = false; keepBox(); }
       else { stopPolling(); reloadNow(); return; }
     }
     if (body.version !== version) {
@@ -432,8 +452,14 @@
     },
     decorate: function (c) { if (state) decorate(c); },
     dockOpened: relabel,
+    keepBox: keepBox,
     dockClosed: function () {
-      if (held) { held = false; stopPolling(); reloadNow(); }
+      if (held) {
+        held = false;
+        sessionStorage.removeItem(HELD_KEY);
+        stopPolling();
+        reloadNow();
+      }
     },
     // A new version waits for the comment box: sending would only be refused.
     held: function () { return held; },
