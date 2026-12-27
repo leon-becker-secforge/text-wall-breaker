@@ -77,40 +77,18 @@ blockquote > p:last-child { margin-block-end: 0; }
 /* Picked over a bordered grid and a zebra-striped card in a three-way visual A/B/C -
    see the "table style" pick in project history. No vertical rules, a single accent
    rule under the header instead of a shaded background. */
-.table-wrap { overflow-x: auto; margin: 0.6em 0; }
 table { border-collapse: collapse; width: 100%; margin: 0.6em 0; font-size: 0.9em; }
-.table-wrap > table { margin: 0; }
 /* Prose breaks inside an unbreakable word (a URL, an identifier) rather than running under
    the neighbouring button or past the card. Not on a table cell: that would squeeze the
    columns instead of letting the wrapper scroll. */
 :is(.twb-question, .twb-option-body, .twb-option-caveat) :is(p, li, blockquote, h1, h2, h3, h4, h5, h6),
-.twb-option-caveat, code { overflow-wrap: anywhere; }
+.twb-option-caveat { overflow-wrap: anywhere; }
 .twb-option { min-width: 0; }
 th, td { padding: 6px 10px; text-align: left; border: none;
   border-bottom: 1px solid var(--ntw-border); }
 thead th { border-bottom: 2px solid var(--ntw-accent); color: var(--ntw-accent);
   font-weight: 600; text-transform: uppercase; font-size: 0.78em; letter-spacing: 0.03em; }
 tbody tr:last-child td { border-bottom: none; }
-
-/* Picked in the same round as the table style: minimal over a GitHub-style full-line
-   background and a gutter-badge style, colour without a solid block, so it reads as
-   text with an accent rather than a wall of tinted rows. */
-.twb-diff { font-family: var(--twb-font-mono); font-size: 0.85em; margin: 0.6em 0;
-  overflow-x: auto; }
-.twb-diff .line { padding: 1px 10px 1px 12px; white-space: pre; border-left: 3px solid transparent; }
-.twb-diff .add { border-left-color: #1f7a4c; }
-.twb-diff .add::before { content: "+ "; color: #1f7a4c; }
-.twb-diff .del { border-left-color: #b3261e; color: var(--ntw-fg-muted);
-  text-decoration: line-through; }
-.twb-diff .del::before { content: "- "; color: #b3261e; text-decoration: none; }
-.twb-diff .ctx::before { content: "\00a0\00a0"; }
-.twb-diff .hunk, .twb-diff .file { color: var(--ntw-fg-muted); }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .twb-diff .add { border-left-color: #3ddc84; }
-  :root:not([data-theme="light"]) .twb-diff .add::before { color: #3ddc84; }
-}
-:root[data-theme="dark"] .twb-diff .add { border-left-color: #3ddc84; }
-:root[data-theme="dark"] .twb-diff .add::before { color: #3ddc84; }
 
 /* A rendered mermaid diagram is centered rather than left-aligned like the rest of the
    prose around it, it reads as a figure, not a paragraph. mermaid.run() replaces this

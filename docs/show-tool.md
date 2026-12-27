@@ -25,6 +25,10 @@ doesn't wait for anything by default, it opens the page and returns as soon as t
 browser has it, so it's the tool to reach for when a result only needs to be read, not
 answered: a report, a comparison, a diff, a table too long for a terminal reply.
 
+Instead of `content`, `slides` takes a list of Markdown documents, shown one at a time with
+Prev, Next and the arrow keys. `header` and `footer` are Markdown above and below every
+slide; both need `slides`.
+
 The page carries two buttons, on by default, either can be turned off:
 
 - **Save report**, downloads the content, as the original Markdown or as a static
@@ -48,9 +52,9 @@ check `show_status` first.
 Takes no arguments; returns at once with `{"state": "unacknowledged" | "acknowledged" |
 "none", "title": "..."}`. `none` means no report was shown in the shared tab, or
 something else replaced it. A report that fell back to its own one-off tab (the shared
-one was busy, or held an unread report) has no listener, so it is not tracked: the
-result keeps describing the shared tab's report, or reads `none`. `title` tells them
-apart.
+one was busy, or held an unread report) cannot be tracked: its title comes back as
+`own_tab`, and whether it was acknowledged is unknown. `state` and `title` still describe
+the shared tab's report.
 
 ## Result
 

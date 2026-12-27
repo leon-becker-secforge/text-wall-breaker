@@ -31,7 +31,7 @@ __FREE_TEXT__
   <div id="twb-fallback" hidden>
     <strong id="twb-fallback-title">Couldn't reach Claude Code</strong>
     <p data-role="body" id="twb-fallback-reason"></p>
-    <textarea readonly rows="6"></textarea>
+    <textarea readonly rows="6" aria-labelledby="twb-fallback-title"></textarea>
   </div>
 </main>
 
@@ -53,27 +53,6 @@ __FREE_TEXT__
 
   // Any image (a gallery thumbnail or one in an option/question body) expands full-size
   // on click, a thumbnail is otherwise too small to actually compare against another.
-  var lightbox = document.getElementById('twb-lightbox');
-  var lightboxImg = document.getElementById('twb-lightbox-img');
-  document.querySelectorAll('main img').forEach(function (img) {
-    img.addEventListener('click', function (e) {
-      e.stopPropagation();
-      lightboxImg.src = img.src;
-      lightboxImg.alt = img.alt;
-      lightbox.hidden = false;
-    });
-  });
-  lightbox.addEventListener('click', function () {
-    lightbox.hidden = true;
-    lightboxImg.src = '';
-  });
-  document.addEventListener('keydown', function (event) {
-    if (event.key === 'Escape' && !lightbox.hidden) {
-      lightbox.hidden = true;
-      lightboxImg.src = '';
-    }
-  });
-
   var form = document.getElementById('twb-form');
   var submitBtn = document.getElementById('twb-submit');
   var status = document.getElementById('twb-status');
@@ -479,6 +458,7 @@ __FREE_TEXT__
   };
 }());
 </script>
+__LIGHTBOX_SCRIPT__
 __LIVE_SCRIPT__
 __ANSWERED_SCRIPT__
 __EXPORT_SCRIPT__

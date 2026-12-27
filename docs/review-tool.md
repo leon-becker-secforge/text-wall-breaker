@@ -131,16 +131,22 @@ the argument.
 ## Result
 
 ```json
-{"comments": [{"path": "src/foo.py", "side": "new", "line": 2, "text": "why 2?", "context": "    return 2"}],
+{"outcome": "submitted",
+ "comments": [{"path": "src/foo.py", "side": "new", "line": 2, "text": "why 2?", "context": "    return 2"}],
  "page_notes": [{"path": "src/foo.py", "text": "Split this file."}],
  "overall_note": "Looks fine overall."}
-{"stopped": true, "comments": [...], "page_notes": [...], "overall_note": null}
-{"abandoned": true, "comments": [...], "page_notes": [...], "overall_note": null}
+{"outcome": "approved", "comments": [], "page_notes": [], "overall_note": null}
+{"outcome": "stopped", "stopped": true, "comments": [...], "page_notes": [...], "overall_note": null}
+{"outcome": "abandoned", "abandoned": true, "comments": [...], "page_notes": [...], "overall_note": null}
 {"not_delivered": true}
 ```
 
-Submit always succeeds, an empty review (no comments, no notes) is itself a valid
-answer, since there's nothing to validate. `page_notes` lists only the files the user
+`outcome` says how the review ended. The page has one button for sending: it reads
+**Approve** while nothing is written, which returns `approved`, and **Send review** or
+"Send 2 comments" once something is, which returns `submitted`. `approved` always comes
+without remarks, so the agent may go on without reading further.
+
+`page_notes` lists only the files the user
 wrote a note for, each as `{"path", "text"}`, and is `[]` otherwise. Each comment is
 resolved server-side from the diff you gave, not trusted from the page: `side` is `"old"`
 or `"new"`, `line` is that side's 1-based line number in the file at `path` (not its

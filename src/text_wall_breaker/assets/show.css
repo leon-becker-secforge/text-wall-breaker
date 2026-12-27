@@ -115,3 +115,7 @@ main img { cursor: zoom-in; max-width: 100%; height: auto; border-radius: 6px; }
   :root:not([data-theme="light"]) #twb-fallback { background: #3f1d1d; }
 }
 :root[data-theme="dark"] #twb-fallback { background: #3f1d1d; }
+
+/* An unbreakable word (a URL, an identifier) breaks rather than widening the page. Not on a
+   table cell: that would squeeze the columns instead of letting the wrapper scroll. */
+.twb-content :is(p, li, blockquote, h1, h2, h3, h4, h5, h6) { overflow-wrap: anywhere; }

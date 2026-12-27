@@ -41,27 +41,6 @@ __ACK_BUTTON__
   var FILENAME_BASE = __FILENAME_BASE__;
   var THEME_KEY = 'no-text-wall:theme';
 
-  var lightbox = document.getElementById('twb-lightbox');
-  var lightboxImg = document.getElementById('twb-lightbox-img');
-  document.querySelectorAll('main img').forEach(function (img) {
-    img.addEventListener('click', function (e) {
-      e.stopPropagation();
-      lightboxImg.src = img.src;
-      lightboxImg.alt = img.alt;
-      lightbox.hidden = false;
-    });
-  });
-  lightbox.addEventListener('click', function () {
-    lightbox.hidden = true;
-    lightboxImg.src = '';
-  });
-  document.addEventListener('keydown', function (event) {
-    if (event.key === 'Escape' && !lightbox.hidden) {
-      lightbox.hidden = true;
-      lightboxImg.src = '';
-    }
-  });
-
   if (!document.documentElement.dataset.theme) {
     try {
       var stored = localStorage.getItem(THEME_KEY);
@@ -75,6 +54,8 @@ __ACK_BUTTON__
       : (dark ? 'light' : 'dark');
     document.documentElement.dataset.theme = next;
     try { localStorage.setItem(THEME_KEY, next); } catch (e) { /* not persisted, still applied */ }
+    // Fire-and-forget, for the next page, see ask.html.
+    if (SUBMIT_URL) send('theme', { theme: next });
   });
 
   // Client-side only, a save never touches SUBMIT_URL, so it works exactly the same
@@ -201,14 +182,14 @@ __ACK_BUTTON__
         body: JSON.stringify(payload)
       });
       if (!res.ok) {
-        if (kind !== 'probe') {
+        if (kind === 'acknowledge') {
           fallback(payload, 'Claude Code rejected it (HTTP ' + res.status + ')');
         }
         return false;
       }
       return true;
     } catch (err) {
-      if (kind !== 'probe') {
+      if (kind === 'acknowledge') {
         fallback(payload, 'Claude Code is no longer listening (' + err.message + ')');
       }
       return false;
@@ -254,6 +235,7 @@ __ACK_BUTTON__
   startReusePolling();
 }());
 </script>
+__LIGHTBOX_SCRIPT__
 __DECK_SCRIPT__
 __MERMAID__
 </body>

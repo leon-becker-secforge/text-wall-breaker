@@ -31,8 +31,14 @@ jobs:
       - name: Build
         run: uv build --out-dir dist
 
+  # A tag can point at a commit whose checks failed or never ran.
+  check:
+    if: startsWith(github.ref, 'refs/tags/')
+    uses: ./.github/workflows/ci.yml
+
   release:
     name: build and release
+    needs: check
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     permissions:

@@ -1,0 +1,31 @@
+/* What `markdown.render_markdown` writes and every page type can hold: a diff fence, whose
+   +/- signs exist only here, and a table that scrolls instead of widening the page. */
+/* Picked in the same round as the table style: minimal over a GitHub-style full-line
+   background and a gutter-badge style, colour without a solid block, so it reads as
+   text with an accent rather than a wall of tinted rows. */
+.twb-diff { font-family: var(--twb-font-mono); font-size: 0.85em; margin: 0.6em 0;
+  overflow-x: auto; }
+.twb-diff .line { padding: 1px 10px 1px 12px; white-space: pre; border-left: 3px solid transparent; }
+.twb-diff .add { border-left-color: #1f7a4c; }
+.twb-diff .add::before { content: "+ "; color: #1f7a4c; }
+.twb-diff .del { border-left-color: #b3261e; color: var(--ntw-fg-muted);
+  text-decoration: line-through; }
+.twb-diff .del::before { content: "- "; color: #b3261e; text-decoration: none; }
+.twb-diff .ctx::before { content: "\00a0\00a0"; }
+.twb-diff .hunk, .twb-diff .file { color: var(--ntw-fg-muted); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .twb-diff .add { border-left-color: #3ddc84; }
+  :root:not([data-theme="light"]) .twb-diff .add::before { color: #3ddc84; }
+  :root:not([data-theme="light"]) .twb-diff .del { border-left-color: #ff8a80; }
+  :root:not([data-theme="light"]) .twb-diff .del::before { color: #ff8a80; }
+}
+:root[data-theme="dark"] .twb-diff .add { border-left-color: #3ddc84; }
+:root[data-theme="dark"] .twb-diff .add::before { color: #3ddc84; }
+:root[data-theme="dark"] .twb-diff .del { border-left-color: #ff8a80; }
+:root[data-theme="dark"] .twb-diff .del::before { color: #ff8a80; }
+
+.table-wrap { overflow-x: auto; margin: 0.6em 0; }
+.table-wrap > table { margin: 0; }
+code { overflow-wrap: anywhere; }
+/* The browser's own link blue is unreadable on the dark theme. */
+:where(main) a { color: var(--ntw-accent); }

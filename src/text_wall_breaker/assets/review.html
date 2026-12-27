@@ -34,7 +34,7 @@ __CONTENT__
   <div id="twb-fallback" hidden>
     <strong id="twb-fallback-title">Couldn't reach Claude Code</strong>
     <p data-role="body" id="twb-fallback-reason"></p>
-    <textarea readonly rows="6"></textarea>
+    <textarea readonly rows="6" aria-labelledby="twb-fallback-title"></textarea>
   </div>
 </main>
 
@@ -329,9 +329,13 @@ __CONTENT__
   }
   function setSel(next) { sel = next; renderSel(); }
   function clearSel() {
+    // The box is about to close: focus goes back to the row it was opened from.
+    var row = sel && dock.contains(document.activeElement)
+      ? sel.last.querySelector('.twb-review-row') : null;
     sel = null;
     window.getSelection().removeAllRanges();
     renderSel();
+    if (row) row.focus({ preventScroll: true });
     if (window.twbLive) window.twbLive.dockClosed();
   }
 

@@ -252,6 +252,7 @@ def build_show_page(
         _load_asset("base.css")
         + _load_asset("actions.css")
         + _load_asset("origin.css")
+        + _load_asset("markdown.css")
         + _load_asset("show.css")
         + _load_asset("tokens.css")
     )
@@ -828,6 +829,7 @@ def build_review_page(
         _load_asset("base.css")
         + _load_asset("actions.css")
         + _load_asset("origin.css")
+        + _load_asset("markdown.css")
         + _load_asset("review.css")
         + _load_asset("tokens.css")
         + _load_asset("export.css")
@@ -919,6 +921,7 @@ def _document(template: str, values: dict[str, str]) -> str:
         f'<head>\n<meta http-equiv="Content-Security-Policy" content="{policy}">\n'
         '<meta name="referrer" content="no-referrer">\n' + _tab_icon()
     )
+    values = {**values, "__LIGHTBOX_SCRIPT__": _script(_load_asset("lightbox.js"))}
     return _fill(template, {**values, "__NONCE__": nonce}).replace("<head>", head, 1)
 
 
@@ -946,6 +949,7 @@ def _glossary_assets(glossary: list[dict[str, str]] | None) -> tuple[str, str]:
 #   `.theme-toggle`. multi.css is layered onto it (not merged) for the wizard page only:
 #   a progress bar in place of the single question.
 # - origin.css: the origin line above every page type (origin.py).
+# - markdown.css: what rendered Markdown needs on every page type.
 # - export.css: the export button and popover of ask, the wizard and review (export.js).
 # - answered.css: ask's and the wizard's answered state, a recap head and the wizard's
 #   recap list (answered.js).
@@ -1144,7 +1148,6 @@ def _render_options(
     for option in options:
         option_id = html.escape(str(option["id"]), quote=True)
         raw_label = str(option["label"])
-        label = html.escape(raw_label, quote=True)
         # Inline rendering only: block syntax (a leading `>`, a heading) has nowhere to go
         # in a one-line title, so it stays literal text instead of breaking the row.
         label_html = render_inline(raw_label, asset_base_url=asset_base_url)
@@ -1152,8 +1155,19 @@ def _render_options(
         # aria-label, not reliance on the wrapping element, because the long-body case
         # below wraps this input in <summary> rather than <label>, <summary> confers no
         # implicit accessible name the way <label> does, so the input would otherwise
-        # announce with none at all. Plain-escaped, not label_html: an aria-label is read
-        # as text, not markup, so it must stay free of HTML tags.
+        # announce with none at all. The rendered label without its tags: an aria-label is
+        # read as text. It replaces the row's content as the name, so the tag and the caveat
+        # are named as its description.
+        spoken = html.unescape(re.sub(r"<[^>]+>", "", label_html)).strip() or raw_label
+        label = html.escape(spoken, quote=True)
+        caveat = option.get("caveat")
+        described = f"{name}-{len(rows)}"
+        described_by = " ".join(
+            f"{described}-{part}"
+            for part, present in (("tag", option.get("recommended")), ("caveat", caveat))
+            if present
+        )
+        describe_attr = f' aria-describedby="{described_by}"' if described_by else ""
         checked_attr = " checked" if option.get("selected") else ""
         body_html = render_markdown(str(body), asset_base_url=asset_base_url) if body else ""
         # A gallery never drawers its images behind a click, the whole point is seeing
@@ -1164,7 +1178,7 @@ def _render_options(
         # The row is the drawer's <summary>, but only the Details pill opens it; the
         # page's script turns any other click on the row into selecting the option.
         tags = (
-            '<span class="twb-option-recommended">Recommended</span>'
+            f'<span class="twb-option-recommended" id="{described}-tag">Recommended</span>'
             if option.get("recommended")
             else ""
         ) + (_details_pill(hidden=True) if drawer and not sample else "")
@@ -1173,7 +1187,7 @@ def _render_options(
         tags_html = f'<span class="twb-option-tags">{tags}</span>' if tags else ""
         select_html = (
             f'<input type="{kind}" name="{name}" data-option-id="{option_id}"{step_attr}'
-            f'{checked_attr} aria-label="{label}">'
+            f'{checked_attr} aria-label="{label}"{describe_attr}>'
             f'<span class="twb-option-label">{tags_html}{label_html}</span>'
         )
 
@@ -1181,9 +1195,12 @@ def _render_options(
         # sibling of the body: a closed <details> shows only its <summary>, and the
         # caveat has to stay visible without opening anything. Inline rendering only, so
         # block syntax in a caveat stays literal text instead of breaking the row.
-        caveat = option.get("caveat")
         caveat_inline = render_inline(str(caveat), asset_base_url=asset_base_url) if caveat else ""
-        caveat_html = f'<div class="twb-option-caveat">{caveat_inline}</div>' if caveat else ""
+        caveat_html = (
+            f'<div class="twb-option-caveat" id="{described}-caveat">{caveat_inline}</div>'
+            if caveat
+            else ""
+        )
 
         # Beside samples it starts closed: an open body would stretch every card in its row.
         open_attr = " open" if option.get("recommended") and not samples else ""
@@ -1375,6 +1392,7 @@ def build_page(
         _load_asset("base.css")
         + _load_asset("actions.css")
         + _load_asset("origin.css")
+        + _load_asset("markdown.css")
         + _load_asset("ask.css")
         + _load_asset("tokens.css")
         + _load_asset("export.css")
@@ -1661,8 +1679,12 @@ def build_multi_page(
     live: str = "off",
     glossary: list[dict[str, str]] | None = None,
     origin: str = "",
+    reached: int = 0,
 ) -> str:
     """Return the complete HTML document for an `ask` call carrying several questions.
+
+    `reached` is the last question a resumed ask had got to: the page reports the answers up
+    to there from the start, or closing it early would drop the later ones.
 
     A sibling of `build_page` rather than a generalisation of it, so the
     well-exercised single-question page and its wire format (`{selected, free_text,
@@ -1688,6 +1710,7 @@ def build_multi_page(
         _load_asset("base.css")
         + _load_asset("actions.css")
         + _load_asset("origin.css")
+        + _load_asset("markdown.css")
         + _load_asset("ask.css")
         + _load_asset("tokens.css")
         + _load_asset("multi.css")
@@ -1736,8 +1759,7 @@ def build_multi_page(
             "__STEP_COUNT__": str(total),
             "__STATUS_URL__": _js_string(status_url),
             "__GENERATION__": _js_string(generation),
-            "__MERMAID_SRC__": _js_string(_MERMAID_SRC if mermaid_enabled() else None),
-            "__MERMAID_INTEGRITY__": _js_string(_MERMAID_INTEGRITY if mermaid_enabled() else None),
+            "__REACHED__": _js_string(reached),
             "__LIVE_MODE__": _js_string(live),
             "__LIVE_SCRIPT__": live_script,
             "__EXPORT_SCRIPT__": _export_script(),

@@ -51,6 +51,16 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
 - An unread `show` report keeps its tab when the browser slows the timers of a hidden tab.
 - A `live` call whose refresh fails posts none of its replies, so repeating it posts no
   reply twice.
+- `show` and the Markdown on `review` pages: a diff fence looked the same for added and
+  deleted lines, and on `show` a wide table or a long word widened the whole page.
+- A double click on Next no longer skips the following question, or sends the form.
+- Closing a resumed page with several questions early kept only the first answer.
+- Links are readable in the dark theme.
+- The theme chosen on a `show` page is remembered.
+- Keyboard and screen reader: options are read with their Recommended tag and caveat, a new
+  question is announced, focus returns to the row after a comment, images can be enlarged
+  from the keyboard, and the closed file list is out of the tab order.
+- The command returns at once after the answer instead of up to half a second later.
 - Links on `ask` and `show` pages open in a new tab instead of replacing the page.
 - Images with `#`, `?`, spaces or non-ASCII letters in their name, and images in live replies.
 
@@ -83,7 +93,7 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
 - Every `ask`, `show` and `review` page opens with one muted line saying who is asking:
   the project and git branch (the main project for a worktree under `.claude/worktrees`),
   both derived by the server, and the optional `agent` argument, one line of at most 80
-  characters such as `Reviewer subagent, GT-507 reload fix`. A longer or multi-line label
+  characters such as `Reviewer subagent, login fix`. A longer or multi-line label
   is rejected; a resumed `ask` and a live session keep theirs.
 
 ### Changed

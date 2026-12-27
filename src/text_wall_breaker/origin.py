@@ -20,7 +20,7 @@ AGENT_MAX_CHARS = 80
 AGENT_DESCRIPTION = (
     "Who is asking, as one line of at most "
     f"{AGENT_MAX_CHARS} characters, shown above the page so the operator can tell "
-    "callers apart, e.g. `Reviewer subagent, GT-507 reload fix`. The project and branch "
+    "callers apart, e.g. `Reviewer subagent, login fix`. The project and branch "
     "show without it."
 )
 

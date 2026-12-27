@@ -363,6 +363,8 @@ class AskRequest(BaseModel):
     free_text: str | None = None  # prefill of the single-question shorthand; set by resume only
     # The question history entry this ask is recorded under; a resumed ask keeps its own.
     _record: str | None = PrivateAttr(default=None)
+    # The last question the page had shown when a resumed ask ended.
+    _reached: int = PrivateAttr(default=0)
 
     @model_validator(mode="after")
     def _fold_header_into_single_question(self) -> AskRequest:
@@ -584,6 +586,7 @@ def _build_html(
         live=live,
         glossary=glossary,
         origin=origin,
+        reached=request._reached,
     )
 
 
@@ -698,6 +701,7 @@ def _resumed_request(draft: _Draft) -> AskRequest:
         resumed = AskRequest(
             questions=steps, header=draft.header, project=draft.project, agent=draft.agent
         )
+        resumed._reached = max(0, min(len(draft.answers), len(steps)) - 1)
         resumed._record = draft.record
         return resumed
     only = steps[0]

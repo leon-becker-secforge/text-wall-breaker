@@ -22,6 +22,7 @@ __HEADER__
     <span class="twb-segments" id="twb-segments">__SEGMENTS__</span>
   </div>
 
+  <p class="twb-sr" id="twb-step-said" role="status"></p>
   <form id="twb-form" novalidate>
 __STEPS__
     <div class="twb-actions">
@@ -39,7 +40,7 @@ __STEPS__
   <div id="twb-fallback" hidden>
     <strong id="twb-fallback-title">Couldn't reach Claude Code</strong>
     <p data-role="body" id="twb-fallback-reason"></p>
-    <textarea readonly rows="6"></textarea>
+    <textarea readonly rows="6" aria-labelledby="twb-fallback-title"></textarea>
   </div>
 </main>
 
@@ -59,33 +60,9 @@ __STEPS__
   // below is then a no-op.
   var STATUS_URL = __STATUS_URL__;
   var GENERATION = __GENERATION__;
-  var MERMAID_SRC = __MERMAID_SRC__;
-  var MERMAID_INTEGRITY = __MERMAID_INTEGRITY__;
 
   // Any image (a gallery thumbnail or one in an option/question body) expands full-size
   // on click, a thumbnail is otherwise too small to actually compare against another.
-  var lightbox = document.getElementById('twb-lightbox');
-  var lightboxImg = document.getElementById('twb-lightbox-img');
-  function wireLightbox(img) {
-    img.addEventListener('click', function (e) {
-      e.stopPropagation();
-      lightboxImg.src = img.src;
-      lightboxImg.alt = img.alt;
-      lightbox.hidden = false;
-    });
-  }
-  document.querySelectorAll('main img').forEach(wireLightbox);
-  lightbox.addEventListener('click', function () {
-    lightbox.hidden = true;
-    lightboxImg.src = '';
-  });
-  document.addEventListener('keydown', function (event) {
-    if (event.key === 'Escape' && !lightbox.hidden) {
-      lightbox.hidden = true;
-      lightboxImg.src = '';
-    }
-  });
-
   var form = document.getElementById('twb-form');
   var actions = form.querySelector('.twb-actions');
   var backBtn = document.getElementById('twb-back');
@@ -106,7 +83,7 @@ __STEPS__
   var visits = [];
   var current = 0;
   // The furthest step shown so far, for the progress report a `resume` draft is built from.
-  var furthest = 0;
+  var furthest = __REACHED__;
   var frozen = false;
   // answered.js's recap once the answer is sent or stopped; null before.
   var recap = null;
@@ -379,8 +356,7 @@ __STEPS__
     seg.addEventListener('click', function () {
       if (recap) { browse(i); return; }
       if (frozen || segmentsLocked || i >= current) return;
-      current = i;
-      showStep(current);
+      goTo(i);
     });
   });
 
@@ -391,6 +367,20 @@ __STEPS__
     backBtn.disabled = index === 0;
     refresh();
     if (window.twbAsk && window.twbAsk.onStep) window.twbAsk.onStep();
+  }
+  // A step change by the user: said aloud, and focus kept on the page when the pressed
+  // button got disabled by it.
+  var stepSaid = document.getElementById('twb-step-said');
+  function goTo(index) {
+    current = index;
+    showStep(index);
+    var heading = steps[index].querySelector('.twb-question');
+    stepSaid.textContent = progressLabel.textContent + ': ' + heading.textContent.trim();
+    var focused = document.activeElement;
+    if (!focused || focused === document.body || focused.disabled) {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    }
   }
 
   // Only the current step's answer gates Next, earlier steps were already checked on
@@ -420,29 +410,6 @@ __STEPS__
     progressTimer = setTimeout(function () {
       send('progress', { answers: collect().answers.slice(0, furthest + 1) });
     }, 400);
-  }
-
-  // Loaded on first use: a step with a diagram can arrive after the page, which only
-  // loads mermaid itself when it had one from the start (see _mermaid_script).
-  function renderMermaid(nodes) {
-    // MERMAID_SRC is null when the server runs with --no-mermaid.
-    if (!nodes.length || !MERMAID_SRC) return;
-    function run() { nodes.forEach(function (el) { mermaid.run({ nodes: [el] }); }); }
-    if (window.mermaid) { run(); return; }
-    var script = document.createElement('script');
-    script.src = MERMAID_SRC;
-    script.integrity = MERMAID_INTEGRITY;
-    script.crossOrigin = 'anonymous';
-    script.onload = function () {
-      var dark = document.documentElement.dataset.theme
-        ? document.documentElement.dataset.theme === 'dark'
-        : matchMedia('(prefers-color-scheme: dark)').matches;
-      mermaid.initialize({
-        startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'strict'
-      });
-      run();
-    };
-    document.head.appendChild(script);
   }
 
   // The page's side of the shared Stop script below.
@@ -649,7 +616,7 @@ __STEPS__
   }
 
   backBtn.addEventListener('click', function () {
-    if (current > 0) { current -= 1; showStep(current); }
+    if (current > 0) goTo(current - 1);
   });
 
   // "You can close this tab" is only true on the ordinary one-shot page, a reused tab
@@ -739,13 +706,10 @@ __STEPS__
     browse(current);
   }
 
-  nextBtn.addEventListener('click', async function () {
-    if (nextBtn.disabled) return;
-    if (current < STEP_COUNT - 1) {
-      current += 1;
-      showStep(current);
-      return;
-    }
+  nextBtn.addEventListener('click', async function (event) {
+    // The second click of a double click would skip the next question unseen, or send.
+    if (nextBtn.disabled || event.detail > 1) return;
+    if (current < STEP_COUNT - 1) { goTo(current + 1); return; }
     var data = collect();
     freeze('Sending\u2026');
     if (await send('submit', data)) {
@@ -781,6 +745,7 @@ __STEPS__
   };
 }());
 </script>
+__LIGHTBOX_SCRIPT__
 __LIVE_SCRIPT__
 __ANSWERED_SCRIPT__
 __EXPORT_SCRIPT__

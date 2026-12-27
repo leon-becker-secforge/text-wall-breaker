@@ -1,5 +1,7 @@
 /* Live review (ADR 0004): the session card, threads, outdated comments, interdiff. */
-:root { --twb-live-amber: #b7791f; }
+:root { --twb-live-amber: #8a5a00; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --twb-live-amber: #e0a030; } }
+:root[data-theme="dark"] { --twb-live-amber: #e0a030; }
 
 .twb-live-card { position: sticky; top: -16px; z-index: 2; margin: 0 0 14px; padding: 12px;
   border: 1px solid var(--ntw-border); border-left: 3px solid var(--ntw-accent);

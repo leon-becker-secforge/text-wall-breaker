@@ -84,7 +84,7 @@ Every `ask`, `show` and `review` page opens with one muted line saying who is as
 the user can tell several callers apart:
 
 ```
-medicus › GT-507_reload_archive_on_evicted_assets · Reviewer subagent, GT-507 reload fix
+webshop › fix_login · Reviewer subagent, login fix
 ```
 
 - **Project and branch** come from the server, not the agent: the folder of the git
@@ -94,7 +94,7 @@ medicus › GT-507_reload_archive_on_evicted_assets · Reviewer subagent, GT-507
   line says `(worktree)`. Outside git only the folder name shows; a detached HEAD shows no
   branch.
 - **The label** is the optional `agent` argument: one line of at most 80 characters, such
-  as `Reviewer subagent, GT-507 reload fix`. A longer or multi-line value is rejected with a
+  as `Reviewer subagent, login fix`. A longer or multi-line value is rejected with a
   message saying so; an empty one counts as omitted. A resumed `ask` keeps its label.
 - A line too long for the page ends in an ellipsis and stays clear of the buttons in the
   top-right corner; hovering it shows all of it.

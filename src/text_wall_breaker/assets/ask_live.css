@@ -1,5 +1,7 @@
 /* Live ask (ADR 0005): the discussion panel and the per-option bubble. */
-:root { --twb-live-amber: #b7791f; }
+:root { --twb-live-amber: #8a5a00; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --twb-live-amber: #e0a030; } }
+:root[data-theme="dark"] { --twb-live-amber: #e0a030; }
 
 .twb-live-ask { position: absolute; right: 8px; top: 6px; width: 26px; height: 26px; padding: 0;
   border: 0; border-radius: 6px; background: transparent; color: var(--ntw-accent);

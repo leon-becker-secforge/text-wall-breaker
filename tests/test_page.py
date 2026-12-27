@@ -351,7 +351,7 @@ def test_recommended_short_body_has_no_drawer_to_open():
     assert _DRAWER_OPEN_TAG not in body
 
 
-_RECOMMENDED_TAG = '<span class="twb-option-recommended">Recommended</span>'
+_RECOMMENDED_TAG = '<span class="twb-option-recommended" id="twb-option-0-tag">Recommended</span>'
 
 
 @pytest.mark.parametrize("body", [None, "short", "x " * 250], ids=["no-body", "short", "long"])
@@ -383,7 +383,7 @@ def test_a_drawer_input_has_an_accessible_name():
     assert 'aria-label="Postgres"' in body
 
 
-_CAVEAT_DIV = '<div class="twb-option-caveat">'
+_CAVEAT_DIV = '<div class="twb-option-caveat" id="twb-option-0-caveat">'
 
 
 def test_no_caveat_renders_no_caveat_element():
@@ -415,7 +415,7 @@ def test_option_label_aria_name_stays_plain_text():
     # The accessible name is read as text, not markup, so it must not carry the <strong>
     # tag the visible label now gets.
     body = _body(_page(options=[_option(label="plain **bold** title")]))
-    assert 'aria-label="plain **bold** title"' in body
+    assert 'aria-label="plain bold title"' in body
 
 
 def test_option_label_leading_quote_marker_stays_literal():
@@ -885,17 +885,11 @@ def test_ask_pages_carry_the_answered_recap():
 
 
 def test_progress_fill_is_a_block_so_it_has_a_size():
-    from text_wall_breaker.page import build_review_page, build_show_page
+    from text_wall_breaker.page import build_show_page
 
-    u = "http://127.0.0.1:1/submit"
-    diff = "--- a/a.py\n+++ b/a.py\n@@ -1 +1 @@\n-x\n+y\n"
-    pages = (
-        build_show_page(slides=["# 1", "# 2"], submit_url=u),
-        build_review_page(pages=[{"path": "a.py", "diff": diff}], submit_url=u),
-    )
-    for html in pages:
-        # An inline span ignores width and height, so the fill never showed.
-        assert ".twb-progress-fill { display: block;" in html
+    html = build_show_page(slides=["# 1", "# 2"], submit_url="http://127.0.0.1:1/submit")
+    # An inline span ignores width and height, so the fill never showed.
+    assert ".twb-progress-fill { display: block;" in html
 
 
 def test_agent_notes_render_open_under_their_last_row_with_a_chip_on_the_first():
@@ -1209,7 +1203,10 @@ def test_without_mermaid_no_page_names_the_renderer_host_or_draws_a_diagram(name
         assert 'data-language="mermaid"' in html
 
 
-def test_the_wizard_loads_mermaid_with_subresource_integrity_too():
-    html = _every_page()["multi"]
-    assert "script.integrity = " in html
-    assert '"sha384-' in html
+def test_an_option_is_named_by_its_text_and_described_by_its_tag_and_caveat():
+    """A screen reader reads the input's name in place of the row's content."""
+    option = {"id": "a", "label": "Use `uv`", "recommended": True, "caveat": "Needs Q3."}
+    html = _page(options=[option])
+    row = re.search(r'aria-label="([^"]*)" aria-describedby="([^"]*)"', html)
+    assert row and row[1] == "Use uv"
+    assert [f'id="{ref}"' in html for ref in row[2].split()] == [True, True]

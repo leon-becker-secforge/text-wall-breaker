@@ -19,8 +19,8 @@ details.twb-header[open] > summary::before { transform: rotate(90deg); }
    current and later ones are disabled (forward stays Next's job, so it keeps checking
    each answer). Each button is 18px tall for a usable click target; its ::before is the
    visible 6px bar. */
-.twb-segments { flex: 1; display: flex; gap: 6px; }
-.twb-seg { flex: 1; position: relative; height: 18px; padding: 0; border: 0; background: none; }
+.twb-segments { flex: 1; display: flex; flex-wrap: wrap; gap: 0 6px; }
+.twb-seg { flex: 1; min-width: 10px; position: relative; height: 18px; padding: 0; border: 0; background: none; }
 .twb-seg::before { content: ""; position: absolute; inset-block: 6px; inset-inline: 0;
   border-radius: 3px; background: var(--ntw-border);
   transition: background-color .2s ease, opacity .2s ease; }
@@ -33,6 +33,7 @@ details.twb-header[open] > summary::before { transform: rotate(90deg); }
 .twb-seg:focus-visible { outline: 2px solid var(--ntw-accent); outline-offset: 1px;
   border-radius: 4px; }
 @media (prefers-reduced-motion: reduce) { .twb-seg::before { transition: none; } }
+.twb-question:focus { outline: none; }
 .twb-step { display: none; }
 .twb-step.twb-step-active { display: block; }
 .twb-step .twb-question { margin: 0 0 10px; }

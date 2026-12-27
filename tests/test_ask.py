@@ -796,6 +796,17 @@ def test_a_multi_question_draft_prefills_each_step_and_keeps_the_header(browser)
     assert "hm</textarea>" in fake.page
 
 
+def test_a_resumed_page_reports_as_far_as_the_first_one_got(browser):
+    """Closed right away it would otherwise report question one only, losing the rest."""
+    questions = [Question(question=f"{n}?", options=_a_b()) for n in range(4)]
+    entered = [{"selected": ["a"]}, {}, {"selected": ["b"]}]
+    browser(lambda page: _stop_with({"answers": entered, "stopped": 2}))
+    resume = run_ask(AskRequest(questions=questions))["resume"]
+    fake = browser(lambda page: {"kind": "stop", "data": {}})
+    run_ask(AskRequest(resume=resume))
+    assert "var furthest = 2;" in fake.page
+
+
 def test_an_ask_with_nothing_entered_has_no_resume_id(browser):
     browser(lambda page: _stop_with({"selected": [], "free_text": ""}))
     assert run_ask(AskRequest(question="q", options=_a_b())) == _BARE_STOP

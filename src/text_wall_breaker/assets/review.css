@@ -57,13 +57,6 @@ main { max-width: min(1760px, 98vw); margin: 0 auto; position: relative; }
 .twb-content > :first-child { margin-block-start: 0; }
 .twb-content > :last-child { margin-block-end: 0; }
 
-.twb-progress { display: flex; align-items: center; gap: 10px; margin: 0 40px 16px 0; }
-.twb-progress-label { font-size: 0.8em; color: var(--ntw-fg-muted); white-space: nowrap; }
-.twb-progress-track { flex: 1; height: 4px; border-radius: 999px; background: var(--ntw-border);
-  overflow: hidden; }
-.twb-progress-fill { display: block; height: 100%; background: var(--ntw-accent);
-  border-radius: 999px; transition: width .15s; }
-
 /* The top of the page (picked over a card and a document layout in a prototype): a slim row,
    the header folded under Details, the path as a breadcrumb, the blurb one quiet line. */
 .twb-head { margin: 0 0 12px; padding: 0 74px 8px 0; border-bottom: 1px solid var(--ntw-border); }
@@ -340,7 +333,7 @@ body.twb-review-frozen .twb-comment-actions { display: none; }
   border-color 0.15s ease; }
 @media (prefers-reduced-motion: no-preference) {
   .twb-note.is-open, .twb-comment, #twb-dock.is-open, .twb-review-row-wrap.is-revealed,
-  .twb-views-diff, .twb-rendered { animation: twb-pop 0.16s ease; }
+  .twb-rendered { animation: twb-pop 0.16s ease; }
 }
 @media (prefers-reduced-motion: reduce) {
   .twb-review-row, .twb-rendered [data-first], .twb-note-mark, .twb-switch::before,
@@ -424,8 +417,8 @@ body.twb-has-files { padding-left: 296px; }
     white-space: nowrap; font-family: var(--twb-font-mono); }
   #twb-filebar-pos { color: var(--ntw-fg-muted); white-space: nowrap; }
   #twb-files { width: min(320px, 86vw); z-index: 60; transform: translateX(-100%);
-    transition: transform 0.18s; }
-  #twb-files.is-open { transform: none; box-shadow: 0 0 40px rgba(0, 0, 0, 0.4); }
+    visibility: hidden; transition: transform 0.18s, visibility 0.18s; }
+  #twb-files.is-open { transform: none; visibility: visible; box-shadow: 0 0 40px rgba(0, 0, 0, 0.4); }
   #twb-files-backdrop:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 50;
     background: rgba(0, 0, 0, 0.45); }
 }

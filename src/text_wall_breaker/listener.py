@@ -89,6 +89,9 @@ _BODY_SECONDS = 10.0
 # How long a single handle_request() blocks before the loop re-checks the deadline.
 _POLL_SECONDS = 0.5
 
+# How long the one-off listener gives a request's thread before it accepts the next one.
+_HANDLER_SECONDS = 0.05
+
 # A page that hasn't loaded this long after its tab was opened never will: the browser
 # didn't open it, or opened it somewhere the user can't see. Long enough for a cold
 # browser start. The caller reports that as undelivered instead of waiting out its whole
@@ -405,7 +408,10 @@ class _Handler(BaseHandler):
 
         listener.note_activity()
         listener.mark_seen()
-        _handle_submit_payload(raw, self._respond, listener.deliver, listener.set_progress)
+        try:
+            _handle_submit_payload(raw, self._respond, listener.deliver, listener.set_progress)
+        finally:
+            listener.request_handled()
 
 
 class LoopbackListener:
@@ -419,6 +425,7 @@ class LoopbackListener:
         self._token = token
         self._lock = threading.Lock()
         self._submission: Submission | None = None
+        self._answered = threading.Event()
         self._progress: dict[str, Any] | None = None
         self._last_activity = time.monotonic()
         self._seen = False
@@ -451,6 +458,15 @@ class LoopbackListener:
             self._submission = submission
             return True
 
+    def request_handled(self) -> None:
+        """End `wait` if the request brought the answer.
+
+        Called after the page got its reply: `wait` returning can end the process, and the
+        page would then say that the answer did not arrive.
+        """
+        if self._submission is not None:
+            self._answered.set()
+
     def set_progress(self, data: dict[str, Any], generation: object = None) -> None:  # noqa: ARG002 - same signature as the live listener
         self._progress = data
 
@@ -475,7 +491,7 @@ class LoopbackListener:
         """
         self.note_activity()
         started = time.monotonic()
-        while self._submission is None:
+        while not self._answered.is_set():
             now = time.monotonic()
             if now > self._last_activity + ABANDON_SECONDS or call_cancelled():
                 return None
@@ -487,6 +503,9 @@ class LoopbackListener:
                 )
                 return None
             self._httpd.handle_request()
+            # It returns once the handler's thread has started. Without this pause the loop
+            # would miss the answer and sit out another _POLL_SECONDS.
+            self._answered.wait(_HANDLER_SECONDS)
         return self._submission
 
     def close(self) -> None:

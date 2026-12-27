@@ -54,6 +54,7 @@
         span.className = "twb-term";
         span.dataset.term = key;
         span.tabIndex = 0;
+        span.setAttribute("aria-describedby", pop.id);
         span.textContent = m[0];
         span.addEventListener("mouseenter", function () { show(this); });
         span.addEventListener("focus", function () { show(this); });

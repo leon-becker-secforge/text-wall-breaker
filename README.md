@@ -148,7 +148,7 @@ In an `.mcp.json`, the options go in `args`:
     "text-wall-breaker": {
       "command": "uv",
       "args": [
-        "run", "--directory", "/path/to/text-wall-breaker", "text-wall-breaker-mcp",
+        "run", "--project", "/path/to/text-wall-breaker", "text-wall-breaker-mcp",
         "--opener", "firefox --new-tab",
         "--accent", "#2563eb"
       ]
