@@ -158,7 +158,7 @@ __STEPS__
       d._wasExpanded = d.open;
       d.addEventListener('toggle', function () { if (d.open) d._wasExpanded = true; });
     });
-    el.querySelectorAll('.twb-option-drawer > summary').forEach(wireSummary);
+    el.querySelectorAll('.twb-option-drawer > .twb-option-select').forEach(wireSummary);
     el.querySelectorAll('textarea[data-step]').forEach(function (t) {
       freeTexts.push(t);
       t.addEventListener('input', refresh);
@@ -804,6 +804,7 @@ __STEPS__
 __LIVE_SCRIPT__
 __ANSWERED_SCRIPT__
 __EXPORT_SCRIPT__
+__SAMPLES_SCRIPT__
 __MERMAID__
 </body>
 </html>

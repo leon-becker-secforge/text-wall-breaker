@@ -134,6 +134,20 @@ class Option(BaseModel):
             "AskUserQuestion's description.",
         ),
     ] = None
+    # The wording was tried on Sonnet and Haiku agents (branch prototype/sample-field):
+    # without the fence example, Haiku sent every code sample unfenced.
+    sample: Annotated[
+        str | None,
+        Field(
+            default=None,
+            description="Optional specimen of what this option would produce, for the "
+            "user to compare by looking. Markdown. Code, JSON, logs and command output "
+            'must be a fenced block, "```json\\n{...}\\n```"; unfenced, line breaks and '
+            "indentation are lost. Plain text only for wording. Always visible, side by "
+            "side with the other options' samples, so do not repeat it in body, which is "
+            "for reasons. Not on a rank question.",
+        ),
+    ] = None
     selected: Annotated[
         bool,
         Field(
@@ -146,9 +160,9 @@ class Option(BaseModel):
         bool,
         Field(
             description="The option you lean towards: it gets a Recommended badge and "
-            "its long body starts open, but stays unchecked for the user to pick. Two "
-            "in one question without multi_select is an error. Put the reason in caveat "
-            "or body.",
+            "its long body starts open (not beside samples), but stays unchecked for the "
+            "user to pick. Two in one question without multi_select is an error. Put the "
+            "reason in caveat or body.",
         ),
     ] = False
 
@@ -279,6 +293,11 @@ class Question(BaseModel):
             raise InvalidAsk(
                 f"{label}: multi_select, selected and recommended have no meaning on a "
                 "rank question; drop them"
+            )
+        if any(o.sample for o in self.options):
+            raise InvalidAsk(
+                f"{label}: sample is not shown on a rank question; an ordered list always "
+                "shows body, so put the sample there"
             )
         tiers = self.tiers
         if tiers is None:

@@ -136,6 +136,18 @@ def test_omitted_option_id_colliding_with_a_given_one_is_rejected():
             {"question": "q", "options": [Option(id="a", label="A", caveat="one\ntwo")]},
             r"option 'a'.*caveat.*one line",
         ),
+        (
+            {
+                "questions": [
+                    Question(
+                        question="q",
+                        rank=True,
+                        options=[Option(label="A", sample="x"), Option(label="B")],
+                    )
+                ]
+            },
+            "sample is not shown on a rank question",
+        ),
     ],
 )
 def test_rejected_requests(kwargs, match):

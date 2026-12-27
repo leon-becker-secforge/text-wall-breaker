@@ -52,6 +52,25 @@ conflict with an earlier answer. Users often pick an option without opening its 
 that sentence must not live there. Most options need no caveat; a longer or multi-line
 caveat is rejected before anything opens.
 
+An option's `sample` is Markdown showing what the option would produce: code, wording,
+JSON, command output or an image. It is always visible between the label and the body, and
+the page widens to put the samples side by side.
+
+```json
+{"label": "Early return", "sample": "```python\nif not user:\n    return None\n```"}
+```
+
+- **Columns**: the page shows as many as fit without cutting a line of any sample, three at
+  most and never more than there are samples. In a narrow window, or with long lines, the
+  options are stacked.
+- **Long samples**: a tall code block scrolls inside its card, and so does a line wider than
+  the whole page. Nothing is rejected for its length.
+- **Mixed options**: an option without a sample is shown in the same grid.
+- **`body`**: a long one collapses, below the sample. It starts closed even on the
+  recommended option, so the cards in a row stay short. This includes bodies with images, so a question with samples never becomes the image gallery. Put an
+  image to compare in `sample`.
+- **Ranking questions** reject `sample`.
+
 `header` (prototype, `questions` only) is Markdown shown above the progress bar, so on
 every step: typically what earlier rounds already settled, so each answer is given with
 it in view. A long header collapses behind a "Context" toggle, which also says how many
@@ -116,7 +135,7 @@ A ranking answer has no `selected` and no `changed_from`. An ordered list sent
 unchanged is a valid answer. A tiers question needs one option in a tier, or free text.
 The ordered list shows each option's `body` and `caveat`; a tier chip shows the label
 only. `rank` needs at least two options and must not be combined with `multi_select`,
-`selected` or `recommended`. The top-level single question does not take `rank`.
+`selected`, `recommended` or an option's `sample`. The top-level single question does not take `rank`.
 
 ## Glossary hints
 

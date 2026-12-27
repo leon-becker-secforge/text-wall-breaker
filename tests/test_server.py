@@ -146,7 +146,7 @@ def test_ask_schema_matches_the_agreed_shape():
     assert "allow_defer" not in properties
     assert "timeout_seconds" not in properties
     option = schema["$defs"]["Option"]["properties"]
-    assert set(option) == {"id", "label", "caveat", "body", "selected", "recommended"}
+    assert set(option) == {"id", "label", "caveat", "body", "sample", "selected", "recommended"}
     question = schema["$defs"]["Question"]["properties"]
     assert set(question) == {
         "free_text",

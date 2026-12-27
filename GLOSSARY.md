@@ -38,6 +38,11 @@ A short, always-visible line on an option naming the precondition or cost that c
 the choice. Never hidden behind the drawer.
 _Avoid_: note, tradeoff, warning, hint
 
+**Sample**:
+What an option would produce (code, wording, JSON, output), always visible beside the other
+options' samples so the operator decides by looking. The body explains, the sample shows.
+_Avoid_: example, preview, snippet, specimen
+
 **Recommended option**:
 The option the agent leans towards. Marked visibly and read first, never chosen on the
 operator's behalf. At most one per single-choice question.

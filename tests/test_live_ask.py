@@ -315,12 +315,16 @@ def test_the_agent_replaces_the_options_and_learns_which_picks_are_gone(tab):
         live,
         session_id,
         wait=False,
-        update=("Which one now?", [{"id": "b", "label": "B"}, {"id": "c", "label": "C"}]),
+        update=(
+            "Which one now?",
+            [{"id": "b", "label": "B"}, {"id": "c", "label": "C", "sample": "New sample"}],
+        ),
     )
     assert result == {"posted": True, "messages": [], "refreshed": {"dropped_picks": ["a"]}}
     page, generation = tab.current_page()
     html = page.decode()
     assert generation == 2 and 'liveMode: "on"' in html and "Which one now?" in html
+    assert '<div class="twb-option-sample"><p>New sample</p></div>' in html
     assert 'data-option-id="c"' in html and 'data-option-id="a"' not in html
     assert live.poll(restore=False)["generation"] == 2
 

@@ -1054,7 +1054,30 @@ def _is_gallery(options: list[dict[str, object]]) -> bool:
     to each other, and a single-image option is already well served by the existing
     inline-or-drawer body.
     """
+    if _has_samples(options):
+        return False
     return sum(1 for option in options if _has_image_body(option)) >= 2
+
+
+def _has_samples(options: list[dict[str, object]]) -> bool:
+    """Return whether any option carries a `sample`, which switches the list's layout.
+
+    It wins over the image gallery: a sample may hold an image itself, and a body beside
+    a sample is an explanation, so it collapses when long like any other.
+    """
+    return any(option.get("sample") for option in options)
+
+
+def _main_class(*, wide: bool, samples: bool) -> str:
+    """Return the ` class="..."` of an `ask` page's `<main>`, or "" for the narrow column."""
+    if samples:
+        return ' class="twb-wide twb-wide-samples"'
+    return ' class="twb-wide"' if wide else ""
+
+
+def _samples_script(needed: bool) -> str:
+    """Return the `<script>` that picks the column count of sample options, or ""."""
+    return _script(_load_asset("samples.js")) if needed else ""
 
 
 _CHEVRON_SVG = (
@@ -1077,6 +1100,8 @@ def _render_options(
         return ""
     kind = "checkbox" if multi_select else "radio"
     step_attr = f' data-step="{data_step}"' if data_step is not None else ""
+    samples = _has_samples(options)
+    details_pill = f"Details{_CHEVRON_SVG}</span>"
     rows: list[str] = []
     for option in options:
         option_id = html.escape(str(option["id"]), quote=True)
@@ -1096,6 +1121,7 @@ def _render_options(
         # A gallery never drawers its images behind a click, the whole point is seeing
         # them at once, so it always takes the inline branch, long body or not.
         drawer = bool(body) and not gallery and _is_long_body(body_html)
+        sample = option.get("sample")
 
         # The row is the drawer's <summary>, but only the Details pill opens it; the
         # page's script turns any other click on the row into selecting the option.
@@ -1104,8 +1130,8 @@ def _render_options(
             if option.get("recommended")
             else ""
         ) + (
-            f'<span class="twb-option-details" aria-hidden="true">Details{_CHEVRON_SVG}</span>'
-            if drawer
+            f'<span class="twb-option-details" aria-hidden="true">{details_pill}'
+            if drawer and not sample
             else ""
         )
         # The tag and the Details pill float inside the label, ahead of its text, so a
@@ -1125,6 +1151,26 @@ def _render_options(
         caveat_inline = render_inline(str(caveat), asset_base_url=asset_base_url) if caveat else ""
         caveat_html = f'<div class="twb-option-caveat">{caveat_inline}</div>' if caveat else ""
 
+        # Beside samples it starts closed: an open body would stretch every card in its row.
+        open_attr = " open" if option.get("recommended") and not samples else ""
+        if sample:
+            # Between the select row and the body, so it never sits in the drawer. The
+            # drawer is then its own row below, with no input in its <summary>.
+            sample_html = render_markdown(str(sample), asset_base_url=asset_base_url)
+            below = f'<div class="twb-option-body">{body_html}</div>' if body else ""
+            if drawer:
+                below = (
+                    f'<details class="twb-option-drawer" data-option-id="{option_id}"{open_attr}>'
+                    f'<summary><span class="twb-option-details">{details_pill}</summary>'
+                    f"{below}</details>"
+                )
+            rows.append(
+                f'    <li class="twb-option"><label class="twb-option-select">'
+                f"{select_html}{caveat_html}</label>"
+                f'<div class="twb-option-sample">{sample_html}</div>{below}</li>'
+            )
+            continue
+
         if not body:
             rows.append(
                 f'    <li class="twb-option"><label class="twb-option-select">'
@@ -1141,14 +1187,17 @@ def _render_options(
             )
             continue
 
-        open_attr = " open" if option.get("recommended") else ""
         rows.append(
             f'    <li class="twb-option"><details class="twb-option-drawer" '
             f'data-option-id="{option_id}"{open_attr}>'
             f'<summary class="twb-option-select">{select_html}{caveat_html}</summary>'
             f"{body_div}</details></li>"
         )
-    ul_class = "twb-options twb-options-gallery" if gallery else "twb-options"
+    ul_class = "twb-options"
+    if samples:
+        ul_class += " twb-options-samples"
+    elif gallery:
+        ul_class += " twb-options-gallery"
     return f'  <ul class="{ul_class}">\n' + "\n".join(rows) + "\n  </ul>"
 
 
@@ -1319,6 +1368,7 @@ def build_page(
         hint = "Write an answer."
 
     gallery = _is_gallery(options)
+    samples = _has_samples(options)
     asset_base_url = asset_base_url_for(status_url)
     question_html, question_class = _question_html(question, asset_base_url)
     options_html = _render_options(
@@ -1338,7 +1388,7 @@ def build_page(
         {
             "__CSS__": css,
             "__THEME_ATTR__": _theme_attr(theme),
-            "__MAIN_EXTRA__": ' class="twb-wide"' if wide else "",
+            "__MAIN_EXTRA__": _main_class(wide=wide, samples=samples),
             "__TITLE__": html.escape(title, quote=True),
             "__ORIGIN__": origin,
             "__QUESTION_BLOCK__": question_block,
@@ -1351,6 +1401,7 @@ def build_page(
             "__LIVE_MODE__": _js_string(live),
             "__LIVE_SCRIPT__": live_script,
             "__EXPORT_SCRIPT__": _export_script(),
+            "__SAMPLES_SCRIPT__": _samples_script(samples),
             "__ANSWERED_SCRIPT__": _script(_load_asset("answered.js")),
             "__MERMAID__": _mermaid_script(_needs_mermaid(question_html, options_html)),
         },
@@ -1625,10 +1676,9 @@ def build_multi_page(
     )
     initial_label = f"Question 1 of {total}"
     initial_next = "Next" if total > 1 else "Send answers"
-    any_gallery = any(
-        _is_gallery(options) if isinstance(options := spec.get("options"), list) else False
-        for spec in questions
-    )
+    option_lists = [o for spec in questions if isinstance(o := spec.get("options"), list)]
+    any_gallery = any(_is_gallery(options) for options in option_lists)
+    samples = any(_has_samples(options) for options in option_lists)
     wide = (
         any_gallery
         or any(len(str(spec.get("question", ""))) > WIDE_QUESTION_CHARS for spec in questions)
@@ -1640,7 +1690,7 @@ def build_multi_page(
         {
             "__CSS__": css,
             "__THEME_ATTR__": _theme_attr(theme),
-            "__MAIN_EXTRA__": ' class="twb-wide"' if wide else "",
+            "__MAIN_EXTRA__": _main_class(wide=wide, samples=samples),
             "__TITLE__": html.escape(title, quote=True),
             "__ORIGIN__": origin,
             "__HEADER__": header_html,
@@ -1657,6 +1707,7 @@ def build_multi_page(
             "__LIVE_MODE__": _js_string(live),
             "__LIVE_SCRIPT__": live_script,
             "__EXPORT_SCRIPT__": _export_script(),
+            "__SAMPLES_SCRIPT__": _samples_script(samples),
             "__ANSWERED_SCRIPT__": _script(_load_asset("answered.js")),
             "__MERMAID__": _mermaid_script(_needs_mermaid(header_html, steps_html)),
         },

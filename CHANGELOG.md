@@ -5,6 +5,13 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 
+### Added
+
+- `sample` on an `ask` option: Markdown showing what the option would produce (code,
+  wording, JSON, command output), always visible and side by side with the other options'
+  samples. The page uses as many columns as fit without cutting a line, three at most.
+  Not available on a ranking question.
+
 ## [0.27.0] - 2026-12-15
 
 ### Added

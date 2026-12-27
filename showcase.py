@@ -223,6 +223,29 @@ async def showcase_ask(client: Client, images: dict[str, str]) -> None:
         },
     )
 
+    # Samples: always visible, in as many columns as fit; the long body still collapses.
+    await _call(
+        client,
+        "samples side by side",
+        "ask",
+        {
+            "question": "How should `greet` treat a missing user?",
+            "options": [
+                {
+                    "label": "Early return",
+                    "sample": "```python\nif not user:\n    return None\n```",
+                    "body": "Long body. " * 50,
+                },
+                {
+                    "label": "Raise",
+                    "caveat": "The CLI has to catch it.",
+                    "sample": "```python\nif not user:\n    raise UnknownUser\n```",
+                },
+                {"label": "Undecided"},
+            ],
+        },
+    )
+
     # Free text only.
     await _call(
         client,

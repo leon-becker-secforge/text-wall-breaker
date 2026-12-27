@@ -694,6 +694,51 @@ def test_multi_page_widens_when_any_step_is_a_gallery():
     assert '<main class="twb-wide">' in html
 
 
+_CODE = "```python\nreturn None\n```"
+
+
+def test_sample_with_code_is_visible_outside_the_drawer_of_a_long_body():
+    markup = _body(_page(options=[_option(id="a", sample=_CODE, body="x " * 250)]))
+    markup = markup.split("<script", 1)[0]
+    before_drawer, drawer = markup.split('<details class="twb-option-drawer"', 1)
+    assert '<div class="twb-option-sample"><pre class="code-block"' in before_drawer
+    # `expanded` is read from the drawer's option id, so it has to stay on it.
+    assert drawer.startswith(' data-option-id="a">')
+    assert "x x x" in drawer
+
+
+def test_recommended_body_starts_closed_beside_samples():
+    options = [_option(id="a", recommended=True, body="x " * 250), _option(id="b", sample=_CODE)]
+    markup = _body(_page(options=options)).split("<script", 1)[0]
+    assert '<details class="twb-option-drawer" data-option-id="a">' in markup
+
+
+def test_sample_alone_needs_no_drawer():
+    markup = _body(_page(options=[_option(sample=_CODE)])).split("<script", 1)[0]
+    assert "twb-option-sample" in markup
+    assert "twb-option-drawer" not in markup
+
+
+def test_samples_win_over_the_image_gallery():
+    image = "![x](file:///tmp/a.png)"
+    options = [_option(id="a", body=image, sample="A"), _option(id="b", body=image)]
+    body = _body(_page(options=options))
+    assert 'class="twb-options twb-options-samples"' in body
+    assert "twb-options-gallery" not in body
+
+
+@pytest.mark.parametrize("sample", [None, _CODE])
+def test_only_a_page_with_samples_widens_for_them_and_loads_their_script(sample):
+    options = [_option(sample=sample)]
+    pages = (
+        _page(options=options),
+        _multi_page(questions=[{"question": "a"}, {"question": "b", "options": options}]),
+    )
+    for html in pages:
+        assert ('<main class="twb-wide twb-wide-samples">' in html) is bool(sample)
+        assert ("--twb-sample-columns'" in html) is bool(sample)
+
+
 def test_long_question_widens_the_page():
     from text_wall_breaker.markdown import WIDE_QUESTION_CHARS
 
