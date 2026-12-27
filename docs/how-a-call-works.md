@@ -28,7 +28,7 @@ The [command line](command-line.md) always takes the one-off path.
    `secrets.token_hex(16)` token is generated, both **before** the page is written, so
    they can be baked into its submit URL.
 2. The page is written to a per-call temp directory and handed to the platform's opener
-   (see *Installing* in the [README](../README.md#installing)).
+   (see [Platforms](reference.md#platforms)).
 3. The call blocks on that socket until the token-matched POST arrives, or the page goes
    silent (abandoned). The temp directory is removed on every exit path.
 

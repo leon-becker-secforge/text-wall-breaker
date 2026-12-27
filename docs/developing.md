@@ -24,3 +24,11 @@ is wrong. `python3 scripts/check-facts.py --require-facts` runs only that group.
 Test approach and seams: [testing.md](testing.md). The coding standard and commit scopes
 agents and contributors follow: [agents/coding-standard.md](agents/coding-standard.md),
 [agents/scopes.md](agents/scopes.md).
+
+## Reporting a bug
+
+Bug reports and ideas are welcome as
+[issues](https://github.com/leon-becker-secforge/text-wall-breaker/issues). A report should name
+the text-wall-breaker version, the operating system and the browser. The repository has pull
+requests turned off. Report a security issue privately, as described in
+[SECURITY.md](../SECURITY.md).

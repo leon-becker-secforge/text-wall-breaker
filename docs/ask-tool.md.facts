@@ -279,9 +279,9 @@ source = 'src/text_wall_breaker/config.py'
 pattern = '"--no-glossary"'
 
 [[fact]]
-doc = '[Options](../README.md#options)'
+doc = '[Options](reference.md#options)'
 kind = 'link'
-source = 'README.md'
+source = 'docs/reference.md'
 fragment = 'options'
 
 [[fact]]

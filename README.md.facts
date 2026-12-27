@@ -31,20 +31,6 @@ source = 'src/text_wall_breaker/server.py'
 pattern = '@server\.tool\(name="show_status"'
 
 [[fact]]
-doc = '`text-wall-breaker`'
-kind = 'value'
-source = 'pyproject.toml'
-key = 'project.scripts.text-wall-breaker'
-expect = 'text_wall_breaker.cli:main'
-
-[[fact]]
-doc = '`text-wall-breaker-mcp`'
-kind = 'value'
-source = 'pyproject.toml'
-key = 'project.scripts.text-wall-breaker-mcp'
-expect = 'text_wall_breaker.server:main'
-
-[[fact]]
 doc = '3.13.6 or newer'
 kind = 'value'
 source = 'pyproject.toml'
@@ -69,80 +55,11 @@ source = 'src/text_wall_breaker/adoc_lines.rb'
 pattern = "require 'asciidoctor'"
 
 [[fact]]
-doc = 'claude mcp add text-wall-breaker -- uv run --project /path/to/text-wall-breaker text-wall-breaker-mcp'
-kind = 'value'
-source = 'pyproject.toml'
-key = 'project.scripts.text-wall-breaker-mcp'
-expect = 'text_wall_breaker.server:main'
-
-[[fact]]
 doc = 'text-wall-breaker.git@v0.27.0 text-wall-breaker-mcp'
 kind = 'value'
 source = 'pyproject.toml'
 key = 'project.version'
 expect = '0.27.0'
-
-[[fact]]
-doc = 'releases/tag/v0.27.0'
-kind = 'value'
-source = 'pyproject.toml'
-key = 'project.version'
-expect = '0.27.0'
-
-[[fact]]
-doc = 'releases/download/v0.27.0/text_wall_breaker-0.27.0-py3-none-any.whl text-wall-breaker-mcp'
-kind = 'value'
-source = 'pyproject.toml'
-key = 'project.version'
-expect = '0.27.0'
-
-[[fact]]
-doc = '| Linux desktop | `webbrowser`, then `xdg-open` | `xdg-open` is missing, or neither `DISPLAY` nor `WAYLAND_DISPLAY` is set |'
-kind = 'contains'
-source = 'src/text_wall_breaker/opener.py'
-pattern = 'xdg_open = _on_path\("xdg-open"\)[\s\S]*get\("DISPLAY"\) and not os\.environ\.get\("WAYLAND_DISPLAY"\)[\s\S]*try_webbrowser=True'
-
-[[fact]]
-doc = '| WSL | `wslview` if installed, else `explorer.exe` | `wslview` is missing, and `explorer.exe` is neither on `PATH` nor at `/mnt/c/Windows/explorer.exe` (Windows interop off) |'
-kind = 'contains'
-source = 'src/text_wall_breaker/opener.py'
-pattern = 'WINDOWS_EXPLORER = "/mnt/c/Windows/explorer\.exe"[\s\S]*_on_path\("wslview"\)[\s\S]*which\("explorer\.exe"\)[\s\S]*is_file\(\)'
-
-[[fact]]
-doc = '| macOS | `open` | `open` is missing |'
-kind = 'contains'
-source = 'src/text_wall_breaker/opener.py'
-pattern = '_on_path\("open"\) or "`open` is not on PATH"'
-
-[[fact]]
-doc = '| Windows | `os.startfile` | never |'
-kind = 'contains'
-source = 'src/text_wall_breaker/opener.py'
-pattern = 'return Opener\(name="os\.startfile"\)'
-
-[[fact]]
-doc = '`explorer.exe`'
-kind = 'contains'
-source = 'src/text_wall_breaker/opener.py'
-pattern = 'Opener\(name="explorer\.exe"[^\n]*check_exit=False'
-
-[[fact]]
-doc = '`/mnt/c/Windows/explorer.exe`'
-kind = 'contains'
-source = 'src/text_wall_breaker/opener.py'
-pattern = 'WINDOWS_EXPLORER = "/mnt/c/Windows/explorer\.exe"'
-
-[[fact]]
-doc = '`wslpath -w`'
-kind = 'contains'
-source = 'src/text_wall_breaker/opener.py'
-pattern = '\["wslpath", "-w", '
-
-[[fact]]
-doc = '`not_delivered`'
-kind = 'contains'
-source = 'src/text_wall_breaker/ask.py'
-pattern = '"not_delivered": True'
 
 [[fact]]
 doc = 'uv tool install /path/to/text-wall-breaker'
@@ -175,224 +92,10 @@ kind = 'run'
 command = 'uv run text-wall-breaker --help'
 pattern = '^\s+history\s'
 
-[[fact]]
-doc = '`text-wall-breaker-mcp --help`'
-kind = 'run'
-command = 'uv run text-wall-breaker-mcp --help'
-pattern = 'usage: text-wall-breaker-mcp'
-
-[[fact]]
-doc = '| `--opener COMMAND` | Open pages with `COMMAND`'
-kind = 'run'
-command = 'uv run text-wall-breaker-mcp --help'
-pattern = '--opener COMMAND\s+command\s+line\s+to\s+open\s+pages'
-
-[[fact]]
-doc = "| `--accent #RRGGBB` | The pages' accent colour. See [Accent colour](#accent-colour). | green |"
-kind = 'run'
-command = 'uv run text-wall-breaker-mcp --help'
-pattern = '--accent #RRGGBB\s+accent[\s\S]*?\(default:\s+green\)'
-
-[[fact]]
-doc = '| `--log-level LEVEL` | `debug`, `info`, `warning`, `error`, `critical`, or `off` for no log file. See [Log file](#log-file). | `info` |'
-kind = 'run'
-command = 'uv run text-wall-breaker-mcp --help'
-pattern = '--log-level \{off,debug,info,warning,error,critical\}\s+level[\s\S]*?\(default:\s+info\)'
-
-[[fact]]
-doc = '`--no-glossary`'
-kind = 'contains'
-source = 'src/text_wall_breaker/config.py'
-pattern = '"--no-glossary"'
-
-[[fact]]
-doc = '`--no-history`'
-kind = 'contains'
-source = 'src/text_wall_breaker/config.py'
-pattern = '"--no-history"'
-
-[[fact]]
-doc = '`--no-mermaid`'
-kind = 'contains'
-source = 'src/text_wall_breaker/config.py'
-pattern = '"--no-mermaid"'
-
-[[fact]]
-doc = '[Glossary hints](docs/ask-tool.md#glossary-hints)'
-kind = 'link'
-source = 'docs/ask-tool.md'
-fragment = 'glossary-hints'
-
-[[fact]]
-doc = '[the command line](docs/command-line.md#history)'
-kind = 'link'
-source = 'docs/command-line.md'
-fragment = 'history'
-
-[[fact]]
-doc = "--accent '#2563eb' --no-glossary"
-kind = 'contains'
-source = 'src/text_wall_breaker/config.py'
-pattern = '"--accent"[\s\S]*"--no-glossary"'
-
-[[fact]]
-doc = '''{
-  "mcpServers": {
-    "text-wall-breaker": {
-      "command": "uv",
-      "args": [
-        "run", "--project", "/path/to/text-wall-breaker", "text-wall-breaker-mcp",
-        "--opener", "firefox --new-tab",
-        "--accent", "#2563eb"
-      ]
-    }
-  }
-}'''
-kind = 'contains'
-source = 'src/text_wall_breaker/config.py'
-pattern = '"--opener"[\s\S]*"--accent"'
-
-[[fact]]
-doc = '`--opener`'
-kind = 'contains'
-source = 'src/text_wall_breaker/config.py'
-pattern = '"--opener"'
-
-[[fact]]
-doc = '''An override also skips the
-display check'''
-kind = 'run'
-command = 'uv run text-wall-breaker-mcp --help'
-pattern = 'Skips\s+the\s+display\s+check'
-
-[[fact]]
-doc = '--opener "firefox --new-tab"'
-kind = 'contains'
-source = 'src/text_wall_breaker/config.py'
-pattern = '"--opener"'
-
-[[fact]]
-doc = '''`--accent` takes a
-`#rrggbb` hex colour'''
-kind = 'contains'
-source = 'src/text_wall_breaker/page.py'
-pattern = 'if len\(stripped\) != 6 or not all'
-
-[[fact]]
-doc = "--accent '#2563eb'"
-kind = 'contains'
-source = 'src/text_wall_breaker/config.py'
-pattern = '"--accent"'
-
-[[fact]]
-doc = '''`text-wall-breaker.log` under `$XDG_STATE_HOME/text-wall-breaker/`
-(default `~/.local/state/text-wall-breaker/`)'''
-kind = 'contains'
-source = 'src/text_wall_breaker/log.py'
-pattern = 'environ\.get\("XDG_STATE_HOME"\)\n.*Path\.home\(\) / "\.local" / "state"\n\s*return base / "text-wall-breaker" / "text-wall-breaker\.log"'
-
-[[fact]]
-doc = 'once past 1 MB, keeping two backups'
-kind = 'contains'
-source = 'src/text_wall_breaker/log.py'
-pattern = '_MAX_BYTES = 1_000_000\n_BACKUPS = 2'
-
-[[fact]]
-doc = '`--log-level`'
-kind = 'contains'
-source = 'src/text_wall_breaker/config.py'
-pattern = '"--log-level"'
-
-[[fact]]
-doc = '`--log-level off`'
-kind = 'contains'
-source = 'src/text_wall_breaker/config.py'
-pattern = '^LOG_LEVELS = \("off",'
-
-[[fact]]
-doc = '`history.db`'
-kind = 'contains'
-source = 'src/text_wall_breaker/history.py'
-pattern = '"history\.db"'
-
-[[fact]]
-doc = '`text-wall-breaker history`'
-kind = 'run'
-command = 'uv run text-wall-breaker history --help'
-pattern = 'usage: text-wall-breaker history'
-
-[[fact]]
-doc = '`not_delivered` result names it'
-kind = 'contains'
-source = 'src/text_wall_breaker/ask.py'
-pattern = 'details = f"Details: \{path\}" if path else "No log is kept'
-
-[[fact]]
-doc = '`uv sync`'
-kind = 'exists'
-source = 'uv.lock'
-
-[[fact]]
-doc = '`git config core.hooksPath .githooks`'
-kind = 'exists'
-source = '.githooks/pre-push'
-
-[[fact]]
-doc = '`./check`'
-kind = 'exists'
-source = 'check'
-
-[[exempt]]
-doc = 'Use `--project`, not `--directory`: `--directory` moves the server into the checkout'
-reason = 'third-party tool: uv'
-
 [[exempt]]
 doc = '''claude mcp add text-wall-breaker \
   -- uvx --from git+https://github.com/leon-becker-secforge/'''
 reason = "third-party tool: Claude Code and uvx, with this repository's address"
-
-[[exempt]]
-doc = '''claude mcp add text-wall-breaker \
-  -- uvx --from https://github.com/leon-becker-secforge/text-wall-breaker/'''
-reason = "third-party tool: Claude Code and uvx, with this repository's address"
-
-[[exempt]]
-doc = '''`git+ssh://git@github.com/leon-becker-secforge/text-wall-breaker.git` works in
-place of the `git+https` address'''
-reason = 'third-party tool: uv'
-
-[[exempt]]
-doc = '`\\wsl.localhost\...`'
-reason = 'third-party tool: the path form wslpath prints'
-
-[[exempt]]
-doc = '''With
-`appendWindowsPath = false` in `/etc/wsl.conf` the Windows directories are not on `PATH`'''
-reason = 'third-party tool: WSL'
-
-[[exempt]]
-doc = '`file://`'
-reason = 'a URL scheme'
-
-[[exempt]]
-doc = '`claude mcp add`, everything after `--`'
-reason = 'third-party tool: Claude Code'
-
-[[exempt]]
-doc = '`.mcp.json`'
-reason = 'third-party tool: Claude Code'
-
-[[exempt]]
-doc = '`args`'
-reason = 'third-party tool: a key of .mcp.json'
-
-[[exempt]]
-doc = '`PATH`'
-reason = 'an environment variable of the operating system'
-
-[[exempt]]
-doc = 'an unquoted `#` can start a comment'
-reason = 'shell syntax'
 
 [[surface]]
 name = 'human docs'
@@ -400,11 +103,25 @@ command = 'ls docs'
 extract = '[a-z][a-z-]*\.md'
 
 [[surface]]
-name = 'server options'
-command = 'uv run text-wall-breaker-mcp --help'
-extract = '--[a-z][a-z-]+'
-
-[[surface]]
 name = 'tools'
 command = 'uv run python scripts/tool_surface.py names'
 extract = '`\w+`'
+
+[[fact]]
+doc = '''uv sync
+git config core.hooksPath .githooks   # the pre-push hook runs ./check'''
+kind = 'contains'
+source = '.githooks/pre-push'
+pattern = '^exec \./check$'
+
+[[fact]]
+doc = './check                               # all checks and tests'
+kind = 'contains'
+source = 'check'
+pattern = 'format[\s\S]*lint[\s\S]*types[\s\S]*tests[\s\S]*run_common_checks'
+
+[[fact]]
+doc = '[reference](docs/reference.md#platforms)'
+kind = 'link'
+source = 'docs/reference.md'
+fragment = 'platforms'

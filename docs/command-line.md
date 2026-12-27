@@ -25,7 +25,7 @@ uv run --project /path/to/text-wall-breaker text-wall-breaker ask --question "De
 ```
 
 What a host needs to open a page is the same as for the server, see
-[Installing](../README.md#installing).
+[Platforms](reference.md#platforms).
 
 ## `ask`
 
@@ -110,7 +110,7 @@ keeps what you had entered, as does one the agent gave up; that one reads "no an
 ask whose page never loaded is not recorded, and neither is the chat of a live session. Images show as their description. `show` and `review`
 are not recorded.
 
-**Where.** In `history.db` beside the [log file](../README.md#log-file), a SQLite file only
+**Where.** In `history.db` beside the [log file](reference.md#log-file), a SQLite file only
 your user account can read. It is not encrypted, so any program you run, an agent with a
 shell included, can read it. Entries stay until you delete them. After a deletion only
 an id, the time of the ask and a hash of its questions remain, so that an import does not
@@ -128,8 +128,8 @@ page or were not understood. Deleting an entry does not change the transcripts.
 
 Except on `history`, `--agent NAME` says who is asking, in the [origin line](how-a-call-works.md#the-origin-line).
 `show` and `review` take `--title TEXT` for the browser tab (default: `text-wall-breaker`). The server's
-[options](../README.md#options) (`--opener`, `--accent`, `--log-level`, `--no-glossary`,
-`--no-mermaid`, `--no-history`) go after the command's name. The command writes to the same [log file](../README.md#log-file)
+[options](reference.md#options) (`--opener`, `--accent`, `--log-level`, `--no-glossary`,
+`--no-mermaid`, `--no-history`) go after the command's name. The command writes to the same [log file](reference.md#log-file)
 as the server.
 
 ## Waiting

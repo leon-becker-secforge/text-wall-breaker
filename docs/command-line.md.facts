@@ -40,10 +40,10 @@ command = 'uv run text-wall-breaker ask --help'
 pattern = '--question TEXT'
 
 [[fact]]
-doc = '[Installing](../README.md#installing)'
+doc = '[Platforms](reference.md#platforms)'
 kind = 'link'
-source = 'README.md'
-fragment = 'installing'
+source = 'docs/reference.md'
+fragment = 'platforms'
 
 [[fact]]
 doc = '`--multi-select`'
@@ -189,9 +189,9 @@ source = 'src/text_wall_breaker/history.py'
 pattern = '"history\.db"'
 
 [[fact]]
-doc = '[log file](../README.md#log-file)'
+doc = '[log file](reference.md#log-file)'
 kind = 'link'
-source = 'README.md'
+source = 'docs/reference.md'
 fragment = 'log-file'
 
 [[fact]]
@@ -267,9 +267,9 @@ source = 'src/text_wall_breaker/cli.py'
 pattern = '"--title", default="text-wall-breaker"'
 
 [[fact]]
-doc = '[options](../README.md#options)'
+doc = '[options](reference.md#options)'
 kind = 'link'
-source = 'README.md'
+source = 'docs/reference.md'
 fragment = 'options'
 
 [[fact]]

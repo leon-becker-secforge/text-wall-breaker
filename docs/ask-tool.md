@@ -5,7 +5,7 @@ and waits for the answer. This document specifies its arguments, how the page be
 and the result it returns.
 
 It does not cover installing the server or the page's accent colour and opener
-settings. Those are given in the [README](../README.md). The live discussion that can
+settings. Those are given in the [server reference](reference.md). The live discussion that can
 run beside an `ask` is described in [The `live` tool](live-tool.md).
 
 ```json
@@ -147,7 +147,7 @@ whole words, case-insensitive, outside code and an option's `sample`. The file f
 
 `ask` takes `project`, a folder to look in instead of the working directory, for a git
 worktree or a session started elsewhere. Start the server with `--no-glossary` to turn the
-hints off (see [Options](../README.md#options)).
+hints off (see [Options](reference.md#options)).
 
 ## Result
 
