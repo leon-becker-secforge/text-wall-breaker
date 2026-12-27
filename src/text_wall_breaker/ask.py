@@ -38,13 +38,14 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 
 from pydantic import BaseModel, Field, PrivateAttr, model_validator
 
 from . import config, history
 from .glossary import load as load_glossary
-from .listener import LoopbackListener, SessionListener, Submission
+from .history import RecordedAnswer, RecordedOption, RecordedQuestion
+from .listener import LoopbackListener, SessionListener, Submission, call_cancelled
 from .live_ask import ASK_ATTACH_INSTRUCTION, LiveAsk
 from .live_common import LiveError
 from .log import active_log
@@ -769,13 +770,13 @@ def _interrupted(
 
 def recorded_questions(
     steps: list[Question], raw_answers: object, *, finished: bool, stopped: int | None = None
-) -> list[dict[str, Any]]:
+) -> list[RecordedQuestion]:
     """Return `steps` with their answers, as the question history keeps them.
 
     `finished` says the user sent the ask off, which makes an untouched ranking an answer
     too; `stopped` is the question they stopped at.
     """
-    out = []
+    out: list[RecordedQuestion] = []
     raw_answers = raw_answers if isinstance(raw_answers, list) else []
     for index, step in enumerate(steps):
         raw = raw_answers[index] if index < len(raw_answers) else None
@@ -783,14 +784,18 @@ def recorded_questions(
         skipped = isinstance(raw, dict) and raw.get("skipped") is True
         given = _entered(step, answer) or (finished and step.ranked and not skipped)
         keys = ("selected", "free_text", "order", "excluded", "tiers", "unsorted")
+        options = [
+            # cast: Option without its nulls and `selected` has exactly these keys.
+            cast(RecordedOption, option.model_dump(exclude_none=True, exclude={"selected"}))
+            for option in step.options
+        ]
+        kept = {k: answer[k] for k in keys if answer.get(k)} if given else {}
         out.append(
             {
                 "question": step.question,
-                "options": [
-                    option.model_dump(exclude_none=True, exclude={"selected"})
-                    for option in step.options
-                ],
-                "answer": {k: answer[k] for k in keys if answer.get(k)} if given else {},
+                "options": options,
+                # cast: `keys` are RecordedAnswer's.
+                "answer": cast(RecordedAnswer, kept),
                 "skipped": skipped and not given,
                 "stopped": index == stopped,
             }
@@ -806,10 +811,15 @@ def _record_end(
     multi: bool,
     header: str,
     progress: dict[str, Any] | None,
+    given_up: bool = False,
 ) -> None:
     """Store in the question history how an ask ended, with the answers entered until then."""
-    kind = "abandon" if submission is None else submission.kind
+    if submission is None:
+        kind = "given up" if given_up or call_cancelled() else "abandon"
+    else:
+        kind = submission.kind
     outcome = {
+        "given up": history.Outcome.OPEN,
         "abandon": history.Outcome.CLOSED,
         "cancel": history.Outcome.CANCELLED,
         "interrupt": history.Outcome.STOPPED,
@@ -881,6 +891,28 @@ def _result_of(
     return {"answers": _extract_answers(steps, submission.data.get("answers"))}
 
 
+class _RecordedLiveAsk(LiveAsk):
+    """Records how the ask ended when it does: the agent may never call `live` again."""
+
+    def __init__(
+        self, *args: Any, record_end: Callable[[Submission | None], None], **kwargs: Any
+    ) -> None:
+        # First: the base class starts the thread that calls `_reap`.
+        self._record_end = record_end
+        super().__init__(*args, **kwargs)
+
+    def on_submission(self, submission: Submission) -> None:
+        super().on_submission(submission)
+        if self._final is submission:
+            self._record_end(submission)
+
+    def _reap(self) -> bool:
+        ended = super()._reap()
+        if ended and self._abandoned and not self._done:
+            self._record_end(None)
+        return ended
+
+
 def _start_live(
     request: AskRequest, steps: list[Question], session: SessionListener, generation: int
 ) -> dict[str, Any]:
@@ -932,7 +964,7 @@ def _start_live(
             dropped,
         )
 
-    live = LiveAsk(
+    live = _RecordedLiveAsk(
         session,
         generation=generation,
         questions=[(step.id, {option.key for option in step.options}) for step in steps],
@@ -947,6 +979,14 @@ def _start_live(
             record=request._record,
         ),
         prepare_refresh=prepare_refresh,
+        record_end=lambda submission: _record_end(
+            request._record,
+            steps,
+            submission,
+            multi=multi,
+            header=request.header,
+            progress=session.progress(),
+        ),
     )
     return {"live": {"session": live.id}, "instruction": ASK_ATTACH_INSTRUCTION}
 
@@ -1014,6 +1054,18 @@ def _run_ask_with_new_tab(request: AskRequest, steps: list[Question]) -> dict[st
             page.write_text(html, encoding="utf-8")
             open_in_browser(page)
             submission = listener.wait()
+        except KeyboardInterrupt:
+            # Ctrl-C at the command line gives the call up, as a client does.
+            _record_end(
+                request._record,
+                steps,
+                None,
+                multi=request.questions is not None,
+                header=request.header,
+                progress=listener.progress(),
+                given_up=True,
+            )
+            raise
         finally:
             shutil.rmtree(directory, ignore_errors=True)
         if not listener.page_seen:
@@ -1065,19 +1117,17 @@ def _run_ask(request: AskRequest, *, own_tab: bool) -> dict[str, Any]:
             directory=Path(request.project or Path.cwd()),
             agent=request.agent,
         )
-    result: dict[str, Any] = {"not_delivered": True}
+    # Not kept when nobody saw the page: the agent asks again. A resumed ask's entry holds
+    # what the user entered the first time.
     try:
         result = _open_and_wait(request, steps, own_tab=own_tab)
-        return result
-    except KeyboardInterrupt:
-        # The page may have been up; the entry stays, without an answer.
-        result = {}
-        raise
-    finally:
-        # Nobody saw the page, and the agent asks again. A resumed ask's entry holds what
-        # the user entered the first time.
-        if fresh and result.get("not_delivered"):
+    except (BrowserUnavailable, InvalidAsk):
+        if fresh:
             history.discard(request._record)
+        raise
+    if fresh and result.get("not_delivered"):
+        history.discard(request._record)
+    return result
 
 
 def _open_and_wait(request: AskRequest, steps: list[Question], *, own_tab: bool) -> dict[str, Any]:

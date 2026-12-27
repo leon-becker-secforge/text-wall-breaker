@@ -73,7 +73,9 @@
     var what = count > 1 ? 'all ' + count + ' questions of this call' : 'this question';
     var remove = el('button', '', 'Delete ' + what);
     remove.type = 'button';
-    remove.addEventListener('click', function () {
+    remove.addEventListener('click', function (event) {
+      // The second half of a double click is no confirmation.
+      if (event.detail > 1) return;
       if (!remove.classList.contains('hist-sure')) {
         remove.classList.add('hist-sure');
         remove.textContent = 'Really delete ' + what + '?';
@@ -82,6 +84,7 @@
       post('delete', ask.id).then(function () {
         asks = asks.filter(function (other) { return other !== ask; });
         if (onlyCall === ask.id) onlyCall = null;
+        fillChoices();
         filter();
       }).catch(problem);
     });
@@ -133,7 +136,7 @@
     hits = [];
     asks.forEach(function (ask) {
       if (onlyCall ? ask.id !== onlyCall
-        : (project && ask.project !== project) || (outcome && ask.outcome !== outcome)) return;
+        : (project && '=' + ask.project !== project) || (outcome && '=' + ask.outcome !== outcome)) return;
       var before = hits.length;
       ask.questions.forEach(function (question, index) {
         var text = question.find + '\n' + ask.agent.toLowerCase();
@@ -155,14 +158,22 @@
     more();
   }
   function choices(select, key) {
-    var counts = {};
+    var counts = {}, chosen = select.value;
+    while (select.options.length > 1) select.remove(1);
     asks.forEach(function (ask) { counts[ask[key]] = (counts[ask[key]] || 0) + 1; });
     Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; })
       .forEach(function (name) {
-        var option = el('option', '', name + ' (' + counts[name] + ')');
-        option.value = name;
+        var option = el('option', '', (name || '(no name)') + ' (' + counts[name] + ')');
+        // Marked, so that an empty name differs from the first entry, which stands for all.
+        option.value = '=' + name;
         select.appendChild(option);
       });
+    select.value = chosen;
+    if (select.selectedIndex < 0) select.selectedIndex = 0;
+  }
+  function fillChoices() {
+    choices($('hist-project'), 'project');
+    choices($('hist-outcome'), 'outcome');
   }
 
   ['hist-find', 'hist-project', 'hist-outcome'].forEach(function (id) {
@@ -180,8 +191,7 @@
   });
   get('/asks?').then(function (response) { return response.json(); }).then(function (loaded) {
     asks = loaded;
-    choices($('hist-project'), 'project');
-    choices($('hist-outcome'), 'outcome');
+    fillChoices();
     filter();
   }).catch(problem);
 }());

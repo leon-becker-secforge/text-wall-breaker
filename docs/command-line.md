@@ -106,27 +106,27 @@ either way.
 
 **What is recorded.** The questions with their options, the context above them, your answer,
 how the ask ended, the project, branch, agent label and time. An ask you cancelled, closed or
-stopped keeps what you had entered. An ask whose page never loaded is not recorded, and
+stopped keeps what you had entered, as does one the agent gave up; that one reads "no answer". An ask whose page never loaded is not recorded, and
 neither is the chat of a live session. Images show as their description. `show` and `review`
 are not recorded.
 
 **Where.** In `history.db` beside the [log file](../README.md#log-file), a SQLite file only
 your user account can read. It is not encrypted, so any program you run, an agent with a
-shell included, can read it. Entries stay until you delete them. After a deletion only a
-hash of the questions and the time of the ask remain, so that an import does not bring it
-back.
+shell included, can read it. Entries stay until you delete them. After a deletion only
+an id, the time of the ask and a hash of its questions remain, so that an import does not
+bring it back.
 
 **Switching it off.** `--no-history`, on the server or on `ask`, records nothing.
 
 **Importing.** `history import` reads the transcripts below `~/.claude/projects`, or
 `$CLAUDE_CONFIG_DIR/projects` if that is set, or the folder given with `--from DIR`. It finds
 the server under the name `text-wall-breaker` or `pretty-prompt`. Running it again adds only
-what is new. It prints `imported`, `already_known` and `skipped`; skipped calls never showed a
-page or could not be read. Deleting an entry does not change the transcripts.
+what is new. It prints `imported`, `already_known` and `skipped`; skipped calls showed no
+page or were not understood. Deleting an entry does not change the transcripts.
 
 ## Options of every command
 
-`--agent NAME` says who is asking, in the [origin line](how-a-call-works.md#the-origin-line).
+Except on `history`, `--agent NAME` says who is asking, in the [origin line](how-a-call-works.md#the-origin-line).
 `show` and `review` take `--title TEXT` for the browser tab (default: `text-wall-breaker`). The server's
 [options](../README.md#options) (`--opener`, `--accent`, `--log-level`, `--no-glossary`,
 `--no-mermaid`, `--no-history`) go after the command's name. The command writes to the same [log file](../README.md#log-file)
@@ -147,9 +147,10 @@ agent stops slow commands. If no browser loads the page within 30 seconds, the c
 | 1 | The user cancelled, closed the page, or pressed "Stop here" | the result |
 | 2 | Bad input, no way to open a page on this host, or another failure | a message on stderr |
 | 3 | The page never loaded (`not_delivered`) | the result, with `reason` |
-| 130 | Ended with Ctrl-C | none |
+| 130 | Ended with Ctrl-C; not `history`, which ends with 0 | none |
 
-A cancelled or abandoned `ask` returns no answers; what was entered until then is lost.
+A cancelled or abandoned `ask` returns no answers; what was entered until then is only in the
+[question history](#history).
 
 An answer of only free text also exits with 0 and leaves `selected` empty. A script that
 needs a pick checks for one; here `jq -e` fails without it:

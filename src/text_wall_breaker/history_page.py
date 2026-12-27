@@ -1,4 +1,4 @@
-# Any: a recorded question is a JSON object, see `ask.recorded_questions`.
+# Any: replies to the page and results are JSON objects.
 """Serves the question history's page from this process until its tab is closed."""
 
 from __future__ import annotations
@@ -15,16 +15,14 @@ from typing import Any, cast
 from urllib.parse import parse_qs, urlsplit
 
 from . import config, history
-from .ask import not_delivered, open_in_browser
-from .history import Entry, HistoryError
+from .ask import open_in_browser
+from .history import Entry, HistoryError, RecordedAnswer, RecordedOption, RecordedQuestion
 from .listener import ABANDON_SECONDS, DELIVERY_SECONDS, BaseHandler, ThreadedServer
 from .log import logger
 from .markdown import render_inline, render_markdown
 from .page import build_history_page, read_saved_theme, save_theme
 
 __all__ = ["run_history"]
-
-type _Question = dict[str, Any]
 
 # A page says goodbye when it is closed and also when it is reloaded, and a second tab on
 # the same history may still be open: its heartbeat comes every 5 s.
@@ -48,7 +46,7 @@ def _plain(text: str) -> str:
     return " ".join(_MARKS.sub("", _LINK.sub(r"\1", first)).split())
 
 
-def _brief(question: _Question) -> str:
+def _brief(question: RecordedQuestion) -> str:
     """Return the picks of an answer on one line."""
     answer = question["answer"]
     labels = {option["id"]: _plain(option["label"]) for option in question["options"]}
@@ -66,10 +64,11 @@ def _brief(question: _Question) -> str:
     return "; ".join([*parts, *([f"left out: {left_out}"] if left_out else [])])
 
 
-def _row(question: _Question) -> dict[str, Any]:
+def _row(question: RecordedQuestion) -> dict[str, Any]:
     texts = [question["question"], question["answer"].get("free_text", "")]
     for option in question["options"]:
-        texts += [option.get(key, "") for key in ("label", "caveat", "body", "sample")]
+        texts += [option["label"], option.get("caveat", "")]
+        texts += [option.get("body", ""), option.get("sample", "")]
     return {
         "title": _plain(question["question"]),
         "brief": _brief(question),
@@ -93,7 +92,7 @@ def _summary(entries: list[Entry]) -> list[dict[str, Any]]:
     ]
 
 
-def _option_marks(answer: dict[str, Any]) -> dict[str, str]:
+def _option_marks(answer: RecordedAnswer) -> dict[str, str]:
     """Return what to show beside each option the user picked or placed, by its id."""
     marks = dict.fromkeys(answer.get("selected", []), "\u2713")
     marks |= {option: f"{n}." for n, option in enumerate(answer.get("order", []), 1)}
@@ -102,15 +101,15 @@ def _option_marks(answer: dict[str, Any]) -> dict[str, str]:
     return marks
 
 
-def _option_html(option: dict[str, Any], mark: str | None) -> str:
+def _option_html(option: RecordedOption, mark: str | None) -> str:
     badge = ' <span class="twb-option-recommended">Recommended</span>'
     parts = [f"<b>{render_inline(option['label'])}</b>{badge if option.get('recommended') else ''}"]
     if caveat := option.get("caveat"):
         parts.append(f'<div class="hist-caveat">{render_inline(caveat)}</div>')
     parts += [
-        f'<div class="hist-body">{render_markdown(_without_images(option[key]))}</div>'
-        for key in ("sample", "body")
-        if option.get(key)
+        f'<div class="hist-body">{render_markdown(_without_images(text))}</div>'
+        for text in (option.get("sample"), option.get("body"))
+        if text
     ]
     chosen = " hist-chosen" if mark else ""
     return (
@@ -226,7 +225,7 @@ class _Handler(BaseHandler):
         ):
             self._reply(HTTPStatus.NOT_FOUND, {"error": "no such question"})
             return
-        body = _detail(entry, int(index)).encode()
+        body = _detail(entry, int(index)).encode("utf-8", "replace")
         self._send(HTTPStatus.OK, body, "text/html; charset=utf-8")
 
     def do_POST(self) -> None:
@@ -282,4 +281,6 @@ def run_history() -> dict[str, Any]:
         server.shutdown()
         server.server_close()
         thread.join()
-    return {"shown": count} if server.seen else not_delivered()
+    if server.seen:
+        return {"shown": count}
+    return {"not_delivered": True, "reason": "no browser loaded the page within 30 seconds"}

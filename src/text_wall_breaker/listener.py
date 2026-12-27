@@ -47,6 +47,7 @@ __all__ = [
     "SessionListener",
     "Submission",
     "ThreadedServer",
+    "call_cancelled",
 ]
 
 # Extensions `GET /asset` (see `SessionListener.read_asset`) will actually read and
@@ -124,7 +125,8 @@ def cancellable(event: threading.Event) -> Generator[None]:
         _call.cancel = previous
 
 
-def _cancelled() -> bool:
+def call_cancelled() -> bool:
+    """Whether the client gave up the tool call this thread runs."""
     event: threading.Event | None = getattr(_call, "cancel", None)
     return event is not None and event.is_set()
 
@@ -472,7 +474,7 @@ class LoopbackListener:
         started = time.monotonic()
         while self._submission is None:
             now = time.monotonic()
-            if now > self._last_activity + ABANDON_SECONDS or _cancelled():
+            if now > self._last_activity + ABANDON_SECONDS or call_cancelled():
                 return None
             if not self._seen and now > started + DELIVERY_SECONDS:
                 logger.warning(
@@ -779,7 +781,7 @@ class SessionListener:
             with self._state_lock:
                 if self._served_generation >= generation:
                     return True
-            if time.monotonic() > deadline or _cancelled():
+            if time.monotonic() > deadline or call_cancelled():
                 return False
             time.sleep(0.05)
 
@@ -910,7 +912,7 @@ class SessionListener:
                     return self._submission
             with self._state_lock:
                 idle_for = time.monotonic() - self._last_activity
-            if idle_for > ABANDON_SECONDS or _cancelled():
+            if idle_for > ABANDON_SECONDS or call_cancelled():
                 return None
 
     def close(self) -> None:

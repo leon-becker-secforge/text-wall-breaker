@@ -12,11 +12,10 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
-from pydantic import ValidationError
-
-from .ask import AskRequest, InvalidAsk, recorded_questions
+from .ask import AskRequest, recorded_questions
 from .gitdiff import project_and_branch
 from .history import Entry, HistoryError, Outcome
+from .log import logger
 
 __all__ = ["Found", "read_transcripts", "transcripts_dir"]
 
@@ -25,6 +24,8 @@ _TOOL = re.compile(r"^mcp__(?:\w+_)?(?:text-wall-breaker|pretty-prompt)__(ask|li
 # A call that outlasts the client's limit first returns this; the real result follows in
 # a task notification.
 _MOVED = re.compile(r"moved to the background as task (\w+)")
+# The user pressed Esc in Claude Code while the page was open.
+_USER_INTERRUPT = "[Request interrupted"
 _NOTIFICATION = re.compile(r"<task-id>(\w+)</task-id>.*?<result>\s*(.*?)\s*</result>", re.DOTALL)
 _RELEVANT = ('__ask"', '__live"', "tool_result", "<task-id>")
 
@@ -37,8 +38,8 @@ class _Call:
     branch: str
     arguments: dict[str, Any]
     result: dict[str, Any] | None = None
-    # Whether anything came back; an error message is not a result.
-    returned: bool = False
+    # What came back was an error message, so no page was shown.
+    failed: bool = False
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -56,18 +57,21 @@ class _Transcript:
     pending: dict[str, _Call] = field(default_factory=dict)
     tasks: dict[str, _Call] = field(default_factory=dict)
     live: dict[str, _Call] = field(default_factory=dict)
+    drafts: dict[str, _Call] = field(default_factory=dict)
 
     def settle(self, call: _Call, text: str) -> None:
-        call.returned = True
-        if moved := _MOVED.search(text):
-            self.tasks[moved.group(1)] = call
-            return
         try:
             result = json.loads(text)
         except ValueError:
-            return
+            result = None
         if not isinstance(result, dict):
+            if moved := _MOVED.search(text):
+                self.tasks[moved.group(1)] = call
+            elif not text.startswith(_USER_INTERRUPT):
+                call.failed = call.result is None
             return
+        if resume := result.get("resume"):
+            self.drafts[str(resume)] = call
         session = result.get("live")
         if isinstance(session, dict):
             self.live[str(session.get("session"))] = call
@@ -103,6 +107,9 @@ class _Transcript:
         if tool.group(1) == "live":
             if asked := self.live.get(str(arguments.get("session"))):
                 self.pending[call_id] = asked
+            return
+        if earlier := self.drafts.get(str(arguments.get("resume"))):
+            self.pending[call_id] = earlier
             return
         self.calls[call_id] = self.pending[call_id] = _Call(
             id=call_id,
@@ -145,18 +152,18 @@ def _project(cwd: str) -> str:
 
 
 def _entry(call: _Call) -> Entry | None:
-    """`call` as a history entry; None if it showed no page or is not understood."""
+    """`call` as a history entry; None if it showed no page.
+
+    Raises TypeError or ValueError if it is not understood.
+    """
     result = call.result or {}
-    if result.get("not_delivered") or (call.returned and call.result is None):
+    if result.get("not_delivered") or call.failed:
         return None
     arguments = {k: v for k, v in call.arguments.items() if k in AskRequest.model_fields}
     if arguments.get("resume"):
         return None
-    try:
-        asked_at = datetime.fromisoformat(call.time)
-        request = AskRequest.model_validate(arguments).validated()
-    except (InvalidAsk, ValidationError, ValueError):
-        return None
+    asked_at = datetime.fromisoformat(call.time)
+    request = AskRequest.model_validate(arguments).validated()
     if asked_at.tzinfo is None:
         return None
     outcome = _outcome(result)
@@ -210,6 +217,13 @@ def read_transcripts(directory: Path) -> Found:
             # the result.
             if call_id not in calls or calls[call_id].result is None:
                 calls[call_id] = call
-    found = [_entry(call) for call in calls.values()]
-    kept = [entry for entry in found if entry is not None]
-    return Found(entries=kept, skipped=len(found) - len(kept))
+    kept = []
+    for call in calls.values():
+        try:
+            entry = _entry(call)
+        except (TypeError, ValueError):
+            logger.info("import: a call is not understood", exc_info=True)
+            continue
+        if entry is not None:
+            kept.append(entry)
+    return Found(entries=kept, skipped=len(calls) - len(kept))

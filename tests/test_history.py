@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import json
+import signal
 import sqlite3
 import stat
 import subprocess
 import sys
 import threading
+from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -15,7 +17,7 @@ import pytest
 from support import fetch, git, wait_until
 
 from text_wall_breaker import ask as ask_module
-from text_wall_breaker import config, history, history_page, listener
+from text_wall_breaker import config, history, history_page, listener, live_common
 from text_wall_breaker import log as log_module
 from text_wall_breaker.ask import AskRequest, BrowserUnavailable, Option, Question, run_ask
 from text_wall_breaker.cli import ExitCode, main
@@ -117,16 +119,64 @@ def test_a_resumed_ask_stays_one_entry(answer):
 
 def test_an_ask_is_on_record_while_it_waits_for_the_answer(answer, monkeypatch):
     seen = []
-    begin = history.begin
 
-    def noting(**given):
-        entry_id = begin(**given)
+    def killed(target):
         seen.extend(history.entries())
-        return entry_id
+        raise KeyboardInterrupt
 
-    monkeypatch.setattr(history, "begin", noting)
-    answer(AskRequest(question="Fruit?"), _submit(free_text="x"))
+    monkeypatch.setattr(ask_module, "open_in_browser", killed)
+    with pytest.raises(KeyboardInterrupt):
+        run_ask(AskRequest(question="Fruit?"), own_tab=True)
     assert [(e.outcome, e.questions[0]["answer"]) for e in seen] == [(Outcome.OPEN, {})]
+
+
+def test_a_closed_tab_keeps_what_was_entered(answer, monkeypatch):
+    monkeypatch.setattr(listener, "ABANDON_SECONDS", 0.3)
+    answer(AskRequest(question="Fruit?"), {"kind": "progress", "data": {"free_text": "half"}})
+    [entry] = history.entries()
+    assert (entry.outcome, entry.questions[0]["answer"]) == (Outcome.CLOSED, {"free_text": "half"})
+
+
+@pytest.mark.parametrize("by_client", [True, False])
+def test_an_ask_the_agent_gave_up_reads_as_unanswered(monkeypatch, by_client):
+    """The client cancels the call, or Ctrl-C ends the command; the user closed nothing."""
+    given_up = threading.Event()
+
+    def browser(target):
+        text = Path(target).read_text(encoding="utf-8")
+        url = json.loads(text.split("var SUBMIT_URL = ")[1].split(";\n")[0])
+
+        def post():
+            fetch(url, {"kind": "progress", "data": {"free_text": "half"}})
+            if by_client:
+                given_up.set()
+            else:
+                signal.raise_signal(signal.SIGINT)
+
+        threading.Thread(target=post, daemon=True).start()
+
+    monkeypatch.setattr(ask_module, "open_in_browser", browser)
+    with listener.cancellable(given_up), suppress(KeyboardInterrupt):
+        run_ask(AskRequest(question="Fruit?"), own_tab=True)
+    [entry] = history.entries()
+    assert (entry.outcome, entry.questions[0]["answer"]) == (Outcome.OPEN, {"free_text": "half"})
+
+
+def test_a_live_answer_is_recorded_though_the_agent_never_returns(answer):
+    session = live_for(
+        answer(AskRequest(question="q", live=True), own_tab=False)["live"]["session"]
+    )
+    assert isinstance(session, LiveAsk)
+    session.on_submission(listener.Submission("submit", {"free_text": "yes"}))
+    [entry] = history.entries()
+    assert (entry.outcome, entry.questions[0]["answer"]) == (Outcome.ANSWERED, {"free_text": "yes"})
+
+
+def test_a_live_page_closed_unwatched_is_recorded_as_closed(answer, monkeypatch):
+    monkeypatch.setattr(live_common, "ABANDON_SECONDS", 0.1)
+    monkeypatch.setattr(live_common, "REAP_SECONDS", 0.05)
+    answer(AskRequest(question="q", live=True), own_tab=False)
+    wait_until(lambda: history.entries()[0].outcome is Outcome.CLOSED)
 
 
 def test_a_live_ask_records_the_question_as_last_refreshed(answer):
@@ -296,6 +346,39 @@ def test_import_ignores_a_second_log_line_of_the_same_call(importing):
     assert done["imported"] == 1
 
 
+def test_import_follows_a_resumed_ask_to_its_answer(importing):
+    importing(
+        _call("t1", FRUIT), _result("t1", {"cancelled": True, "resume": "r1"}),
+        _call("t2", {"resume": "r1"}, minutes=2), _result("t2", {"selected": ["b"]}),
+    )  # fmt: skip
+    [entry] = history.entries()
+    assert (entry.id, entry.outcome) == ("t1", Outcome.ANSWERED)
+    assert entry.questions[0]["answer"] == {"selected": ["b"]}
+
+
+@pytest.mark.parametrize(
+    "returned", ["moved to the background as task k1", "[Request interrupted by user]"]
+)
+def test_import_keeps_a_shown_call_without_an_answer(importing, returned):
+    assert importing(_call("t1", FRUIT), _result("t1", returned))["imported"] == 1
+    assert history.entries()[0].outcome is Outcome.OPEN
+
+
+def test_import_reads_an_answer_that_quotes_claude_code(importing):
+    text = "it moved to the background as task 5"
+    importing(_call("t1", FRUIT), _result("t1", {"selected": [], "free_text": text}))
+    assert history.entries()[0].questions[0]["answer"] == {"free_text": text}
+
+
+def test_import_skips_only_the_call_it_does_not_understand(importing):
+    done = importing(
+        _call("t1", FRUIT), _result("t1", {"selected": [{}]}),
+        _call("t2", {**FRUIT, "agent": "a\ud800"}), _result("t2", {"selected": ["a"]}),
+    )  # fmt: skip
+    assert done == {"imported": 1, "already_known": 0, "skipped": 1}
+    assert history.entries()[0].agent == "a?"
+
+
 def test_import_leaves_out_calls_that_showed_no_page(importing):
     done = importing(
         _call("t1", FRUIT), _result("t1", "Error executing tool ask: options is empty"),
@@ -335,7 +418,9 @@ def test_import_skips_an_ask_the_server_recorded_itself(importing):
     )
     rows = _call("t1", FRUIT), _result("t1", {"selected": ["a"]})
     assert importing(*rows)["imported"] == 0
-    assert importing(*rows, _call("t2", FRUIT, minutes=90))["imported"] == 1
+    again = _call("t2", FRUIT, minutes=20)
+    assert importing(*rows, again)["imported"] == 1
+    assert importing(*rows, again)["imported"] == 0
 
 
 def test_import_names_a_missing_folder(monkeypatch, capsys):
@@ -412,18 +497,27 @@ def test_an_unknown_question_is_not_found(page):
     assert fetch(f"{base}/detail?id=x&question=0&t={token}").status == 404
 
 
-def test_a_ranking_reads_as_an_order_and_as_tiers():
-    def brief(rank, raw):
-        step = Question(
-            question="q", options=[Option.model_validate(o) for o in OPTIONS], rank=rank
-        )
-        [question] = ask_module.recorded_questions([step], [raw], finished=True)
-        return history_page._brief(question)
+def test_a_ranking_reads_as_an_order_and_as_tiers(answer, page):
+    def ranking(rank):
+        options = [Option.model_validate(o) for o in OPTIONS]
+        return Question(question="q", options=options, rank=rank)
 
-    assert brief(True, {"order": ["b"], "excluded": ["a"]}) == "1. Bananas; left out: Apples"
-    assert (
-        brief(["Now", "Later"], {"tiers": {"Later": ["a"]}}) == "Later: Apples; left out: Bananas"
-    )
+    sent = [{"order": ["b"], "excluded": ["a"]}, {"tiers": {"Later": ["a"]}}]
+    answer(AskRequest(questions=[ranking(True), ranking(["Now", "Later"])]), _submit(answers=sent))
+    base, token, _ = page()
+    [listed] = json.loads(fetch(f"{base}/asks?t={token}").body)
+    assert [row["brief"] for row in listed["questions"]] == [
+        "1. Bananas; left out: Apples",
+        "Later: Apples; left out: Bananas",
+    ]
+
+
+@pytest.mark.parametrize("argv", [["--yes"], ["clear", "--from", "x"]])
+def test_an_option_of_another_history_action_is_refused(monkeypatch, capsys, argv):
+    monkeypatch.setattr(config, "current", config.current)
+    opener = f"{sys.executable} -c pass"
+    assert main(["history", *argv, "--opener", opener]) == ExitCode.FAILED
+    assert "needs history" in capsys.readouterr().err
 
 
 def test_a_page_that_never_loads_exits_with_3(monkeypatch, capsys):

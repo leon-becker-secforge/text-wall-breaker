@@ -188,6 +188,8 @@ def _review(args: argparse.Namespace) -> dict[str, Any]:
 def _history(args: argparse.Namespace) -> dict[str, Any]:
     if args.source is not None and args.action != "import":
         raise InvalidInput("--from needs history import")
+    if args.yes and args.action != "clear":
+        raise InvalidInput("--yes needs history clear")
     if args.action == "import":
         found = read_transcripts(args.source or transcripts_dir())
         added = history.add_imported(found.entries)
@@ -205,23 +207,30 @@ def _history(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def _parser() -> argparse.ArgumentParser:
-    common = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    common.add_argument("--agent", metavar="NAME", help="who is asking, shown above the page")
-    config.add_options(common.add_argument_group("shared options"))
+    shared = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    config.add_options(shared.add_argument_group("shared options"))
+    calling = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    calling.add_argument("--agent", metavar="NAME", help="who is asking, shown above the page")
 
     parser = argparse.ArgumentParser(
         prog="text-wall-breaker",
         description="Ask a question, show a report or have a diff reviewed in a browser page, "
         "or look through earlier questions. Prints the result as JSON.",
         epilog="Exit status: 0 answered, 1 cancelled, closed or stopped by the user, "
-        "2 bad input or another failure, 3 the page never loaded, 130 ended with Ctrl-C.",
+        "2 bad input or another failure, 3 the page never loaded, "
+        "130 ended with Ctrl-C (history: 0).",
         allow_abbrev=False,
     )
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
 
-    def command(name: str, run: Callable[..., dict[str, Any]], text: str) -> Any:
+    def command(
+        name: str,
+        run: Callable[..., dict[str, Any]],
+        text: str,
+        parents: Sequence[argparse.ArgumentParser] = (calling, shared),
+    ) -> Any:
         added = commands.add_parser(
-            name, parents=[common], help=text, description=text, allow_abbrev=False
+            name, parents=parents, help=text, description=text, allow_abbrev=False
         )
         added.set_defaults(run=run)
         return added
@@ -269,7 +278,9 @@ def _parser() -> argparse.ArgumentParser:
     )
     review.add_argument("--header", metavar="TEXT", help="Markdown for the top of the page")
 
-    past = command("history", _history, "Look through every recorded question and answer.")
+    past = command(
+        "history", _history, "Look through every recorded question and answer.", [shared]
+    )
     past.add_argument(
         "action",
         nargs="?",

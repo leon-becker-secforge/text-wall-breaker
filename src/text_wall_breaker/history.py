@@ -1,4 +1,3 @@
-# Any: a recorded question is a JSON object, shaped by `ask.recorded_questions`.
 """The question history: every `ask` and its answer, kept until the user deletes it.
 
 One SQLite file beside the log, private to the user. Recording never fails an `ask`: a
@@ -17,7 +16,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from pathlib import Path
-from typing import Any
+from typing import NotRequired, TypedDict
 
 from . import config
 from .gitdiff import project_and_branch
@@ -27,6 +26,9 @@ __all__ = [
     "Entry",
     "HistoryError",
     "Outcome",
+    "RecordedAnswer",
+    "RecordedOption",
+    "RecordedQuestion",
     "add_imported",
     "begin",
     "clear",
@@ -49,8 +51,36 @@ class Outcome(StrEnum):
     STOPPED = "stopped"
     CANCELLED = "cancelled"
     CLOSED = "closed"
-    # Still open, or its process ended before the user answered.
+    # Still open, or the agent or its process stopped waiting before the user answered.
     OPEN = "no answer"
+
+
+class RecordedOption(TypedDict):
+    id: str
+    label: str
+    recommended: bool
+    caveat: NotRequired[str]
+    body: NotRequired[str]
+    sample: NotRequired[str]
+
+
+class RecordedAnswer(TypedDict, total=False):
+    """What the user gave, by option id; empty if nothing."""
+
+    selected: list[str]
+    free_text: str
+    order: list[str]
+    excluded: list[str]
+    tiers: dict[str, list[str]]
+    unsorted: list[str]
+
+
+class RecordedQuestion(TypedDict):
+    question: str
+    options: list[RecordedOption]
+    answer: RecordedAnswer
+    skipped: bool
+    stopped: bool
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -62,7 +92,7 @@ class Entry:
     agent: str
     outcome: Outcome
     header: str
-    questions: list[dict[str, Any]]
+    questions: list[RecordedQuestion]
 
 
 _SCHEMA_VERSION = 1
@@ -120,13 +150,18 @@ def _database() -> Generator[sqlite3.Connection]:
                 yield db
         finally:
             db.close()
-    except (sqlite3.Error, OSError) as exc:
+    except (sqlite3.Error, OSError, ValueError) as exc:
         raise HistoryError(f"cannot use the question history {path}: {exc}") from exc
 
 
-def _fingerprint(questions: list[dict[str, Any]]) -> str:
+def _fingerprint(questions: list[RecordedQuestion]) -> str:
     asked = [[q["question"], [option["label"] for option in q["options"]]] for q in questions]
     return hashlib.sha256(json.dumps(asked).encode()).hexdigest()
+
+
+def _storable(text: str) -> str:
+    """`text` without half characters, which a folder name can hold and SQLite refuses."""
+    return text.encode("utf-8", "replace").decode()
 
 
 def _iso(moment: datetime) -> str:
@@ -134,7 +169,7 @@ def _iso(moment: datetime) -> str:
     return moment.astimezone(UTC).isoformat(timespec="milliseconds")
 
 
-def _record(header: str, questions: list[dict[str, Any]]) -> str:
+def _record(header: str, questions: list[RecordedQuestion]) -> str:
     return json.dumps({"header": header, "questions": questions})
 
 
@@ -149,7 +184,7 @@ def _logged[T](action: Callable[[], T]) -> T | None:
 def begin(
     *,
     header: str,
-    questions: list[dict[str, Any]],
+    questions: list[RecordedQuestion],
     directory: Path,
     agent: str | None,
     now: datetime | None = None,
@@ -168,9 +203,9 @@ def begin(
                     entry_id,
                     _iso(now or datetime.now(UTC)),
                     _fingerprint(questions),
-                    project,
-                    branch or "",
-                    agent or "",
+                    _storable(project),
+                    _storable(branch or ""),
+                    _storable(agent or ""),
                     Outcome.OPEN,
                     _record(header, questions),
                 ),
@@ -181,7 +216,7 @@ def begin(
 
 
 def finish(
-    entry_id: str | None, *, outcome: Outcome, header: str, questions: list[dict[str, Any]]
+    entry_id: str | None, *, outcome: Outcome, header: str, questions: list[RecordedQuestion]
 ) -> None:
     """Store how the ask `begin` recorded ended; nothing if the user deleted it meanwhile."""
     if entry_id is None:
@@ -230,7 +265,7 @@ def entries() -> list[Entry]:
     ]
 
 
-_FORGET = "UPDATE asks SET record = NULL, project = '', branch = '', agent = ''"
+_FORGET = "UPDATE asks SET record = NULL, project = '', branch = '', agent = '', outcome = ''"
 
 
 def delete(entry_id: str) -> bool:
@@ -246,25 +281,36 @@ def clear() -> int:
         return db.execute(f"{_FORGET} WHERE record IS NOT NULL").rowcount
 
 
+def _recorded_itself(db: sqlite3.Connection, entry: Entry, taken: set[str]) -> str | None:
+    """Return the id of the entry the server made for the call `entry` was read from."""
+    rows = db.execute(
+        "SELECT id, asked_at FROM asks WHERE fingerprint = ? AND NOT imported",
+        (_fingerprint(entry.questions),),
+    ).fetchall()
+    near = [
+        (distance, entry_id)
+        for entry_id, asked_at in rows
+        if entry_id not in taken
+        and (distance := abs(datetime.fromisoformat(asked_at) - entry.asked_at))
+        <= _SAME_CALL_WINDOW
+    ]
+    return min(near)[1] if near else None
+
+
 def add_imported(found: list[Entry]) -> int:
     """Add asks read from elsewhere; how many were new, or answered since the last import.
 
     Skipped are the others imported or deleted before, and those the server recorded itself.
     """
     added = 0
+    # An entry of the server's own stands for one call: the same question may be asked
+    # twice within the window.
+    taken: set[str] = set()
     with _database() as db:
-        for entry in found:
-            fingerprint = _fingerprint(entry.questions)
-            recorded = db.execute(
-                "SELECT 1 FROM asks WHERE fingerprint = ? AND NOT imported "
-                "AND asked_at BETWEEN ? AND ?",
-                (
-                    fingerprint,
-                    _iso(entry.asked_at - _SAME_CALL_WINDOW),
-                    _iso(entry.asked_at + _SAME_CALL_WINDOW),
-                ),
-            ).fetchone()
-            if recorded:
+        known = {row[0] for row in db.execute("SELECT id FROM asks WHERE imported")}
+        for entry in sorted(found, key=lambda entry: entry.asked_at):
+            if entry.id not in known and (own := _recorded_itself(db, entry, taken)):
+                taken.add(own)
                 continue
             added += db.execute(
                 "INSERT INTO asks VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?) ON CONFLICT (id) "
@@ -273,10 +319,10 @@ def add_imported(found: list[Entry]) -> int:
                 (
                     entry.id,
                     _iso(entry.asked_at),
-                    fingerprint,
-                    entry.project,
-                    entry.branch,
-                    entry.agent,
+                    _fingerprint(entry.questions),
+                    _storable(entry.project),
+                    _storable(entry.branch),
+                    _storable(entry.agent),
                     entry.outcome,
                     _record(entry.header, entry.questions),
                     Outcome.OPEN,
