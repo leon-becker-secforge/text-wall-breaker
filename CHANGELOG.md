@@ -5,6 +5,8 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-27
+
 ### Added
 
 - Question history: every `ask` and its answer is recorded in a file only the user can

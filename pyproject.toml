@@ -1,6 +1,6 @@
 [project]
 name = "text-wall-breaker"
-version = "0.27.0"
+version = "0.28.0"
 description = "MCP server and command that ask the user questions, or show them results, in a browser page"
 readme = "README.md"
 license = "MIT"
