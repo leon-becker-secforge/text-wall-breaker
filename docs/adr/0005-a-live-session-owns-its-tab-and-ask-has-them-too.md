@@ -1,5 +1,8 @@
 # A live session owns its tab, and `ask` has live sessions too
 
+Since [ADR 0010](./0010-stop-is-the-one-way-to-end-a-page-early.md), cancelling is
+stopping.
+
 [ADR 0004](./0004-live-review-is-a-multi-call-session-with-one-result.md) kept a live
 review on the shared tab, so at most one live session existed per server and it blocked
 every other `ask`, `show` and `review` until it ended. That rules out a live `ask`: a

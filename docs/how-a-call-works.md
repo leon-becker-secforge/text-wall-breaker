@@ -29,7 +29,8 @@ The [command line](command-line.md) always takes the one-off path.
    they can be baked into its submit URL.
 2. The page is written to a per-call temp directory and handed to the platform's opener
    (see *Installing* in the [README](../README.md#installing)).
-3. The call blocks on that socket until the token-matched POST arrives, or the page goes silent (abandoned). The temp directory is removed on every exit path.
+3. The call blocks on that socket until the token-matched POST arrives, or the page goes
+   silent (abandoned). The temp directory is removed on every exit path.
 
 A one-off `show` call that isn't waiting for Acknowledge skips step 1 and 3 entirely: no
 socket, no token, nothing to block on, just a static page, written and opened. Its

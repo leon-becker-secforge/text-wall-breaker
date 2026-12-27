@@ -359,19 +359,23 @@
     var diff = slide && slide.querySelector('.twb-review-diff[data-path]');
     try {
       sessionStorage.setItem(VIEW_KEY, JSON.stringify({
-        path: diff ? diff.dataset.path : null, y: window.scrollY
+        path: diff ? diff.dataset.path : null, y: window.scrollY,
+        stopping: !document.getElementById('twb-stop-send').hidden
       }));
     } catch (e) { /* not kept: the reload starts at the first file */ }
     location.reload();
   }
-  // Back on the file and scroll position the operator had before a refresh reloaded the page.
+  // Back on the file and scroll position the operator had before a refresh reloaded the page,
+  // and in the middle of Stop if they were.
   function restoreView() {
     var view;
     try {
       view = JSON.parse(sessionStorage.getItem(VIEW_KEY) || 'null');
       sessionStorage.removeItem(VIEW_KEY);
     } catch (e) { return; }
-    if (!view || !view.path) return;
+    if (!view) return;
+    if (view.stopping) document.getElementById('twb-stop').click();
+    if (!view.path) return;
     var slide = slideOf(view.path);
     var file = slide && fileButton(slide);
     if (file && !file.classList.contains('is-current')) file.click();

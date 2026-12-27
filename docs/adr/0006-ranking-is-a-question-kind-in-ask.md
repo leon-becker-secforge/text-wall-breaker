@@ -1,5 +1,8 @@
 # Ranking is a question kind in `ask`, not a tool of its own
 
+Since [ADR 0010](./0010-stop-is-the-one-way-to-end-a-page-early.md), cancel and Stop here
+are one button, Stop.
+
 [ADR 0001](./0001-review-is-a-separate-tool-from-ask.md) expected a ranking input to
 become a separate tool, because its data model (items and positions) differs from a
 choice. A ranking question is now an entry of `ask`'s `questions` with `rank` set. The

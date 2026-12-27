@@ -59,10 +59,10 @@ opened. `not_delivered` (~30s): the user never saw it; ask again. `abandoned`: t
 tab was closed with no answer; there is no deadline while it stays open. A stopped or
 abandoned ask carries `resume` if anything was entered.
 
-`stopped: true` on an answer: the user stopped the ask there; `answers` ends at the last
-one given. With `free_text`, do what it says, no more; its pick counts. `resume` only if
-the rest still makes sense, else ask anew. Without: do not act on the answers or reopen
-the page; ask in the chat how to go on.
+`stopped: true` on an answer: the user stopped the ask there; `answers` ends there or
+at a later one given. With `free_text`, do what it says, no more; its pick counts.
+`resume` only if the rest still makes sense, else ask anew. Without: do not act on the
+answers or reopen the page; ask in the chat how to go on.
 
 With `questions`, returns `{"answers": [...]}`, one entry per question in order,
 carrying the question's `id` when it set one; match by id. `skipped: true`: skipped.
@@ -122,9 +122,9 @@ side's 1-based line number in the file (not its position in the diff text),
 the two ends may be on different sides) and `context` is every row of it, one per
 line, each prefixed `+`, `-` or a space. A text selection adds `quote`, the selected
 part. Outcome "stopped" (plus `"stopped": true`): the user stopped part way. Do what
-`overall_note` says; if null, do not act on the comments, ask in the chat how to go on.
-Outcome "abandoned" (plus `"abandoned": true`): the tab was closed; comments are those
-so far.
+`overall_note` says; if null, do not act on the comments or page notes, ask in the
+chat how to go on. Outcome "abandoned" (plus `"abandoned": true`): the tab was closed;
+comments are those so far.
 `{"not_delivered": true, "reason": "..."}`: the page never loaded; `reason` says why and
 whether to retry.
 

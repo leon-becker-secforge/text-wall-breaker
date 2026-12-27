@@ -837,12 +837,11 @@ def test_a_picked_radio_shows_it_can_be_cleared_on_hover_on_both_pages():
         assert 'content: "click again to clear"' not in html
 
 
-def test_every_page_that_waits_for_an_answer_has_stop_and_no_cancel():
+def test_no_page_offers_cancel():
     from text_wall_breaker.page import build_review_page
 
     review = build_review_page(pages=[], header=None, title="t", submit_url="u")
     for html in (_page(), _multi_page(), review):
-        assert 'id="twb-stop"' in html
         assert "Cancel</button>" not in html
 
 

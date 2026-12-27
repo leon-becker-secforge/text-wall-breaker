@@ -107,6 +107,7 @@ def test_not_delivered_says_when_logging_is_off():
             "review ended: outcome=submitted comments=2",
         ),
         ({"stopped": True}, "review ended: outcome=stopped"),
+        ({"answers": [{}, {"stopped": True}]}, "review ended: outcome=stopped"),
         ({"abandoned": True}, "review ended: outcome=abandoned"),
         ({"not_delivered": True}, "review ended: outcome=not_delivered"),
         ({"answers": []}, "review ended: outcome=answered"),

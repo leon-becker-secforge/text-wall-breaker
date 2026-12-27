@@ -1,5 +1,7 @@
 # Live review is a multi-call session that ends in one review result
 
+Since [ADR 0010](./0010-stop-is-the-one-way-to-end-a-page-early.md), Cancel is Stop.
+
 A `review` call blocks until the operator submits, so the agent cannot answer a question
 or apply a requested change while the operator is still reviewing. A live session is a
 `review` the operator and the agent work through together: the operator asks in threads

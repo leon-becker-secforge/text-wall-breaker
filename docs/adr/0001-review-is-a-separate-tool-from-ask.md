@@ -1,5 +1,8 @@
 # `review` is a separate tool from `ask`, named for what it does
 
+Since [ADR 0010](./0010-stop-is-the-one-way-to-end-a-page-early.md), Cancel is Stop, and
+`ask` returns partial answers too.
+
 Both `ask` and `review` block waiting on the operator, so folding `review` into `ask` as
 another parameter shape was considered. Rejected: `ask`'s question/option model doesn't
 compose with line-anchored comments and free page navigation — the two dialogs solve

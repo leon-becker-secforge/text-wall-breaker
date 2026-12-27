@@ -180,10 +180,8 @@ class FakeBrowser:
         payload = self.respond(self.page)
         if payload is None:
             return
-        # A list is posted in order: progress reports, then the submission or stop.
-        payloads = payload if isinstance(payload, list) else [payload]
-        payloads = [_from_page(self.page, each) for each in payloads]
-        self.thread = threading.Thread(target=lambda: [_post(url, each) for each in payloads])
+        answer = _from_page(self.page, payload)
+        self.thread = threading.Thread(target=_post, args=(url, answer))
         self.thread.start()
 
 
@@ -745,6 +743,17 @@ def test_a_stopped_ask_with_answers_returns_a_resume_id_that_prefills_the_page(b
     assert 'data-option-id="b"' in checked[0]
     assert "a &lt;note&gt;</textarea>" in fake.page
     assert "i.defaultChecked" in fake.page
+
+
+def test_a_closed_ask_resumes_with_what_the_page_last_reported(browser, monkeypatch):
+    monkeypatch.setattr(listener_module, "ABANDON_SECONDS", 0.3)
+    browser(lambda page: {"kind": "progress", "data": {"selected": ["b"], "free_text": ""}})
+    closed = run_ask(AskRequest(question="q", options=_a_b()))
+    assert closed["abandoned"] is True
+    fake = browser(lambda page: {"kind": "submit", "data": {"selected": ["b"]}})
+    run_ask(AskRequest(resume=closed["resume"]))
+    [checked] = _checked_inputs(fake.page)
+    assert 'data-option-id="b"' in checked
 
 
 def test_a_draft_is_resumed_once(browser):

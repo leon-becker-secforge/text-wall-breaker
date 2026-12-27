@@ -63,6 +63,8 @@ _OUTCOME_KEYS = (
 def log_outcome(tool: str, result: Mapping[str, Any]) -> None:
     """Log how a `tool` call ended, so the file shows outcomes and not only page opens."""
     label = result.get("outcome")
+    if any(answer.get("stopped") for answer in result.get("answers") or []):
+        label = "stopped"
     if not isinstance(label, str):
         label = next(
             (name for key, name in _OUTCOME_KEYS if result.get(key) not in (None, False)),

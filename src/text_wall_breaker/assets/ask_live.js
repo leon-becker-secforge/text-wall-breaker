@@ -255,14 +255,18 @@
     else setState('calling');
   }
   // The agent replaced the question or options: the server holds the new page. What the
-  // operator picked, typed in the answer and typed in the chat survives the reload.
+  // operator picked, typed in the answer and typed in the chat survives the reload, and so
+  // does a Stop still waiting for its reason.
   var DRAFT_KEY = 'twb-ask-live-draft';
   function reloadForRefresh() {
     stop();
     try {
       var answer = A.collect();
+      // Not answer.free_text: a box that Stop added is not part of the answer.
+      var reason = document.getElementById('twb-free-text');
       sessionStorage.setItem(DRAFT_KEY, JSON.stringify({
-        selected: answer.selected, free_text: answer.free_text, typed: box.value
+        selected: answer.selected, free_text: reason ? reason.value : '', typed: box.value,
+        stopping: !document.getElementById('twb-stop-send').hidden
       }));
     } catch (e) { /* storage refused: the reload still shows the new page */ }
     location.reload();
@@ -278,6 +282,7 @@
       var pick = draft.selected.indexOf(i.dataset.optionId) >= 0;
       if (i.checked !== pick) { i.checked = pick; i.dispatchEvent(new Event('change', { bubbles: true })); }
     });
+    if (draft.stopping) document.getElementById('twb-stop').click();
     var free = document.getElementById('twb-free-text');
     if (free && draft.free_text) { free.value = draft.free_text; free.dispatchEvent(new Event('input', { bubbles: true })); }
     box.value = draft.typed || '';

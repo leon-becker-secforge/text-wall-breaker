@@ -24,7 +24,7 @@ _TOOL = re.compile(r"^mcp__(?:\w+_)?(?:text-wall-breaker|pretty-prompt)__(ask|li
 # A call that outlasts the client's limit first returns this; the real result follows in
 # a task notification.
 _MOVED = re.compile(r"moved to the background as task (\w+)")
-# On the answer an ask was stopped at; the second name is the one before 0.28.
+# On the answer an ask was stopped at; older transcripts have the second name.
 _STOPPED = ("stopped", "interrupted")
 # The user pressed Esc in Claude Code while the page was open.
 _USER_INTERRUPT = "[Request interrupted"
