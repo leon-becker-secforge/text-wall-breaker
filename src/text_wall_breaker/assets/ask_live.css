@@ -58,6 +58,11 @@
   #twb-live-panel { position: static; width: auto; margin-top: 16px; }
   .twb-live-list { max-height: 260px; }
 }
+/* The same for the 1200px column of options with samples. */
+@media (max-width: 1951px) {
+  main.twb-wide-samples #twb-live-panel { position: static; width: auto; margin-top: 16px; }
+  main.twb-wide-samples .twb-live-list { max-height: 260px; }
+}
 .twb-live-head { display: flex; align-items: center; gap: 8px; padding: 9px 12px 2px;
   font-weight: 600; cursor: pointer; user-select: none; }
 .twb-live-step { margin-left: auto; font-weight: 400; font-size: .85em; color: var(--ntw-fg-muted); }

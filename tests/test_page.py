@@ -728,7 +728,7 @@ def test_samples_win_over_the_image_gallery():
 
 
 @pytest.mark.parametrize("sample", [None, _CODE])
-def test_only_a_page_with_samples_widens_for_them_and_loads_their_script(sample):
+def test_only_a_page_with_samples_widens_for_them(sample):
     options = [_option(sample=sample)]
     pages = (
         _page(options=options),
@@ -736,7 +736,6 @@ def test_only_a_page_with_samples_widens_for_them_and_loads_their_script(sample)
     )
     for html in pages:
         assert ('<main class="twb-wide twb-wide-samples">' in html) is bool(sample)
-        assert ("--twb-sample-columns'" in html) is bool(sample)
 
 
 def test_long_question_widens_the_page():

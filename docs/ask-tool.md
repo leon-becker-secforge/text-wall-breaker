@@ -21,7 +21,7 @@ run beside an `ask` is described in [The `live` tool](live-tool.md).
 }
 ```
 
-`question` and each option's `body` are Markdown. `label` is short text with inline
+`question` and each option's `body` and `sample` are Markdown. `label` is short text with inline
 Markdown only (bold, code, links), in a pick question and in a ranking alike. `id` is what
 comes back in the answer, so an answer stays stable when a label is reworded. It is
 optional: an option without one gets its 1-based position as a string (`"1"`, `"2"`).
@@ -40,9 +40,10 @@ An option's body over ~400 characters, or one carrying an image or a fenced code
 collapses behind a click-to-open row instead of always being shown. `recommended: true`
 marks the option you lean towards with a Recommended badge and pre-expands its row if it
 has one, without pre-selecting it. At most one option per question may be recommended
-unless `multi_select` is set. Two or more image-bearing options switch the whole page to a widened, grid gallery
-instead (comparing screenshots side by side beats one at a time behind a drawer), and
-never collapse behind one. Every image, gallery or not, is click-to-zoom: it expands
+unless `multi_select` is set. Two or more image-bearing options switch the whole page to a
+widened, grid gallery instead (comparing screenshots side by side beats one at a time
+behind a drawer), and never collapse behind one. Both rules change when an option has a
+`sample`, see below. Every image, gallery or not, is click-to-zoom: it expands
 full-size in a lightbox, dismissed by clicking again or Escape.
 
 An option's `caveat` is one line of inline Markdown (code, bold, links; at most 160
@@ -67,8 +68,9 @@ the page widens to put the samples side by side.
   the whole page. Nothing is rejected for its length.
 - **Mixed options**: an option without a sample is shown in the same grid.
 - **`body`**: a long one collapses, below the sample. It starts closed even on the
-  recommended option, so the cards in a row stay short. This includes bodies with images, so a question with samples never becomes the image gallery. Put an
-  image to compare in `sample`.
+  recommended option, so the cards in a row stay short. This includes bodies with images,
+  so a question with samples never becomes the image gallery. Put an image to compare in
+  `sample`.
 - **Ranking questions** reject `sample`.
 
 `header` (prototype, `questions` only) is Markdown shown above the progress bar, so on
@@ -143,7 +145,7 @@ If the server's working directory, or a folder above it up to the git root, hold
 `GLOSSARY.md` (else a `CONTEXT.md`), the page underlines the first occurrence of each
 term per question and defines it in a popover on hover or keyboard focus. The nearest
 file wins, so a library folder's own glossary beats the repo root's. Terms are matched as
-whole words, case-insensitive, outside code. The file format is the one the
+whole words, case-insensitive, outside code and an option's `sample`. The file format is the one the
 `domain-modeling` skill writes: `**Term**:`, then the definition.
 
 `ask` takes `project`, a folder to look in instead of the working directory, for a git

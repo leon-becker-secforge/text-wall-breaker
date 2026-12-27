@@ -66,5 +66,6 @@ An `ask` or `show` page widens itself automatically when its content carries a
 hit their own horizontal scrollbar early, at the normal width. This is a structural
 check, not a length one: a merely long paragraph stays at the normal width, since prose
 gets harder to read wider, not easier. Two or more image-bearing options trigger the
-same widened layout (see [The `ask` tool](ask-tool.md)). `review`'s own page always sizes itself to the
+same widened layout, and an option with a `sample` widens an `ask` page further (see
+[The `ask` tool](ask-tool.md)). `review`'s own page always sizes itself to the
 window instead, so it doesn't need this.

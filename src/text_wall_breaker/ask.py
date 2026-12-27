@@ -134,8 +134,7 @@ class Option(BaseModel):
             "AskUserQuestion's description.",
         ),
     ] = None
-    # The wording was tried on Sonnet and Haiku agents (branch prototype/sample-field):
-    # without the fence example, Haiku sent every code sample unfenced.
+    # Keep the fence example: without it, Haiku agents sent every code sample unfenced.
     sample: Annotated[
         str | None,
         Field(

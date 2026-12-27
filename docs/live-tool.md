@@ -122,4 +122,4 @@ exists shows it as quoted and struck through. `question` and `options` fail for 
 
 The panel uses the page's text size. On a viewport 1672 px wide or more, it sits in the
 gutter beside the question and the question stays centered. On a narrower one, it sits
-under the form.
+under the form. A page whose options have a `sample` is wider, so there the limit is 1952 px.

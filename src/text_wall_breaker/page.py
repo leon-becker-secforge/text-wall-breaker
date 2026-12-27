@@ -1087,6 +1087,12 @@ _CHEVRON_SVG = (
 )
 
 
+def _details_pill(*, hidden: bool) -> str:
+    """Return the pill that opens a drawer; `hidden` keeps it out of a row's spoken name."""
+    aria = ' aria-hidden="true"' if hidden else ""
+    return f'<span class="twb-option-details"{aria}>Details{_CHEVRON_SVG}</span>'
+
+
 def _render_options(
     options: list[dict[str, object]],
     multi_select: bool,
@@ -1101,7 +1107,6 @@ def _render_options(
     kind = "checkbox" if multi_select else "radio"
     step_attr = f' data-step="{data_step}"' if data_step is not None else ""
     samples = _has_samples(options)
-    details_pill = f"Details{_CHEVRON_SVG}</span>"
     rows: list[str] = []
     for option in options:
         option_id = html.escape(str(option["id"]), quote=True)
@@ -1129,11 +1134,7 @@ def _render_options(
             '<span class="twb-option-recommended">Recommended</span>'
             if option.get("recommended")
             else ""
-        ) + (
-            f'<span class="twb-option-details" aria-hidden="true">{details_pill}'
-            if drawer and not sample
-            else ""
-        )
+        ) + (_details_pill(hidden=True) if drawer and not sample else "")
         # The tag and the Details pill float inside the label, ahead of its text, so a
         # long label wraps under them instead of being squeezed into a column beside them.
         tags_html = f'<span class="twb-option-tags">{tags}</span>' if tags else ""
@@ -1161,7 +1162,7 @@ def _render_options(
             if drawer:
                 below = (
                     f'<details class="twb-option-drawer" data-option-id="{option_id}"{open_attr}>'
-                    f'<summary><span class="twb-option-details">{details_pill}</summary>'
+                    f"<summary>{_details_pill(hidden=False)}</summary>"
                     f"{below}</details>"
                 )
             rows.append(

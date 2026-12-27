@@ -7,7 +7,8 @@
   var names = entries.map(function (e) { return e.term; })
     .sort(function (a, b) { return b.length - a.length; });
   var rx = new RegExp("\\b(" + names.map(escape).join("|") + ")(?:s|es)?\\b", "gi");
-  var skip = "code, pre, a, button, textarea, input, label.twb-free-text, .twb-term";
+  // A sample is shown as the option would produce it, without underlines.
+  var skip = "code, pre, a, button, textarea, input, label.twb-free-text, .twb-term, .twb-option-sample";
 
   var pop = document.createElement("div");
   pop.id = "twb-glossary-pop";
