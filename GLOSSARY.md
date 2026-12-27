@@ -21,6 +21,11 @@ _Avoid_: caller, sender, identity, agent info
 
 ### Asking
 
+**Question history**:
+The record of every `ask` with its answer, across agents and projects, kept on the
+operator's machine until they delete it. For the operator only: no tool returns it.
+_Avoid_: log, archive, transcript
+
 **Option**:
 One choice offered for a question, identified by an id the operator never sees.
 _Avoid_: choice, answer, item

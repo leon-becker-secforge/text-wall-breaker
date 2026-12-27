@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"__THEME_ATTR__>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Question history</title>
+<style>
+__CSS__
+</style>
+</head>
+<body>
+<main>
+  <button id="twb-theme" type="button" aria-label="Toggle theme">&#9680;</button>
+  <h1>Question history</h1>
+  <div class="hist-bar">
+    <input id="hist-find" type="search" placeholder="Search questions, options and answers" aria-label="Search">
+    <select id="hist-project" aria-label="Project"><option value="">All projects</option></select>
+    <select id="hist-outcome" aria-label="Outcome"><option value="">Every outcome</option></select>
+    <span id="hist-count" role="status"></span>
+  </div>
+  <p id="hist-call" hidden>Showing one call only. <button type="button" id="hist-all">Show everything</button></p>
+  <p id="hist-problem" role="alert" hidden></p>
+  <div class="hist-row hist-head" aria-hidden="true"><div>Question</div><div>Your answer</div><div>Project</div><div>Date</div></div>
+  <div id="hist-list"></div>
+  <button type="button" id="hist-more" hidden>Show more</button>
+</main>
+<script nonce="__NONCE__">
+window.__TWB_HISTORY__ = { submitUrl: __SUBMIT_URL__, token: __TOKEN__ };
+</script>
+__SCRIPT__
+</body>
+</html>

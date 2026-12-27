@@ -7,7 +7,7 @@ from text_wall_breaker.config import Config, parse_args
 
 def test_no_arguments_give_the_defaults():
     assert parse_args([]) == Config(
-        opener=None, accent=None, log_level="info", glossary=True, mermaid=True
+        opener=None, accent=None, log_level="info", glossary=True, mermaid=True, history=True
     )
 
 
@@ -22,6 +22,7 @@ def test_every_option_is_parsed():
             "debug",
             "--no-glossary",
             "--no-mermaid",
+            "--no-history",
         ]
     )
     assert config == Config(
@@ -30,6 +31,7 @@ def test_every_option_is_parsed():
         log_level="debug",
         glossary=False,
         mermaid=False,
+        history=False,
     )
 
 

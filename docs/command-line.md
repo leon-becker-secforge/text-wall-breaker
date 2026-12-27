@@ -1,7 +1,8 @@
 # The command line
 
 `text-wall-breaker` opens the same pages as the MCP server, from a shell, a script or an
-agent without MCP. One run is one call: it opens a page, waits if the call waits, and
+agent without MCP. It also opens the [question history](#history), which has no MCP tool. One
+run is one call: it opens a page, waits if the call waits, and
 prints the result as JSON on stdout. Errors go to stderr.
 
 This document covers the command. What a question, a report or a review can contain, and
@@ -88,12 +89,47 @@ text-wall-breaker review --range main..HEAD src docs    # a range, limited to tw
 A finished review exits with 0 whether or not it has comments. Read `outcome` to tell
 `approved` from `submitted`.
 
+## `history`
+
+```bash
+text-wall-breaker history                 # open the page
+text-wall-breaker history import          # add past asks from Claude Code's transcripts
+text-wall-breaker history clear --yes     # delete everything
+```
+
+The page lists every question any agent asked with `ask`, through the MCP server or this
+command, newest first: the question, your answer, the project and the date. Search covers
+questions, options, answers and the agent's label. A click opens a question with all its
+options; from there you can show the whole call it belonged to, or delete that call. The
+command ends about 12 seconds after you close the tab, or with Ctrl-C, and exits with 0
+either way.
+
+**What is recorded.** The questions with their options, the context above them, your answer,
+how the ask ended, the project, branch, agent label and time. An ask you cancelled, closed or
+stopped keeps what you had entered. An ask whose page never loaded is not recorded, and
+neither is the chat of a live session. Images show as their description. `show` and `review`
+are not recorded.
+
+**Where.** In `history.db` beside the [log file](../README.md#log-file), a SQLite file only
+your user account can read. It is not encrypted, so any program you run, an agent with a
+shell included, can read it. Entries stay until you delete them. After a deletion only a
+hash of the questions and the time of the ask remain, so that an import does not bring it
+back.
+
+**Switching it off.** `--no-history`, on the server or on `ask`, records nothing.
+
+**Importing.** `history import` reads the transcripts below `~/.claude/projects`, or
+`$CLAUDE_CONFIG_DIR/projects` if that is set, or the folder given with `--from DIR`. It finds
+the server under the name `text-wall-breaker` or `pretty-prompt`. Running it again adds only
+what is new. It prints `imported`, `already_known` and `skipped`; skipped calls never showed a
+page or could not be read. Deleting an entry does not change the transcripts.
+
 ## Options of every command
 
 `--agent NAME` says who is asking, in the [origin line](how-a-call-works.md#the-origin-line).
 `show` and `review` take `--title TEXT` for the browser tab (default: `text-wall-breaker`). The server's
 [options](../README.md#options) (`--opener`, `--accent`, `--log-level`, `--no-glossary`,
-`--no-mermaid`) go after the command's name. The command writes to the same [log file](../README.md#log-file)
+`--no-mermaid`, `--no-history`) go after the command's name. The command writes to the same [log file](../README.md#log-file)
 as the server.
 
 ## Waiting
@@ -107,7 +143,7 @@ agent stops slow commands. If no browser loads the page within 30 seconds, the c
 
 | Status | Meaning | Output |
 | --- | --- | --- |
-| 0 | Answered, shown, acknowledged or reviewed | the result |
+| 0 | Answered, shown, acknowledged or reviewed; `history` done | the result |
 | 1 | The user cancelled, closed the page, or pressed "Stop here" | the result |
 | 2 | Bad input, no way to open a page on this host, or another failure | a message on stderr |
 | 3 | The page never loaded (`not_delivered`) | the result, with `reason` |
@@ -130,5 +166,6 @@ A JSON file with `"allow_free_text": false` shows no text box at all.
 ## Differences from the MCP server
 
 - Every run opens a tab of its own; the server reuses one.
+- Only the command shows the question history. Both record to it.
 - There is no live session and no `resume`, since both need a process that keeps running.
   See [ADR 0008](adr/0008-the-command-line-runs-one-call-in-its-own-tab.md).

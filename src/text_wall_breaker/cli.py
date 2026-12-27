@@ -2,7 +2,7 @@
 """The `text-wall-breaker` command: one `ask`, `show` or `review` per run, without MCP.
 
 The result goes to stdout as JSON, everything else to stderr or the log. Each run opens a
-tab of its own (ADR 0008).
+tab of its own (ADR 0008). `history` opens a page over every recorded `ask`.
 """
 
 from __future__ import annotations
@@ -19,9 +19,12 @@ from typing import Any
 
 from pydantic import TypeAdapter, ValidationError
 
-from . import config
+from . import config, history
 from .ask import AskRequest, InvalidAsk, run_ask
 from .gitdiff import GitDiffError, repo_root
+from .history import HistoryError
+from .history_import import read_transcripts, transcripts_dir
+from .history_page import run_history
 from .live import RepoSource, load_repo
 from .log import configure as configure_logging
 from .log import log_outcome, logger
@@ -182,15 +185,34 @@ def _review(args: argparse.Namespace) -> dict[str, Any]:
     return run_review(request, own_tab=True)
 
 
+def _history(args: argparse.Namespace) -> dict[str, Any]:
+    if args.source is not None and args.action != "import":
+        raise InvalidInput("--from needs history import")
+    if args.action == "import":
+        found = read_transcripts(args.source or transcripts_dir())
+        added = history.add_imported(found.entries)
+        return {
+            "imported": added,
+            "already_known": len(found.entries) - added,
+            "skipped": found.skipped,
+        }
+    if args.action == "clear":
+        if not args.yes:
+            count = len(history.entries())
+            raise InvalidInput(f"this deletes all {count} recorded asks; add --yes to do it")
+        return {"deleted": history.clear()}
+    return run_history()
+
+
 def _parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
     common.add_argument("--agent", metavar="NAME", help="who is asking, shown above the page")
-    config.add_options(common.add_argument_group("page and log options"))
+    config.add_options(common.add_argument_group("shared options"))
 
     parser = argparse.ArgumentParser(
         prog="text-wall-breaker",
-        description="Ask a question, show a report or have a diff reviewed in a browser page. "
-        "Prints the result as JSON.",
+        description="Ask a question, show a report or have a diff reviewed in a browser page, "
+        "or look through earlier questions. Prints the result as JSON.",
         epilog="Exit status: 0 answered, 1 cancelled, closed or stopped by the user, "
         "2 bad input or another failure, 3 the page never loaded, 130 ended with Ctrl-C.",
         allow_abbrev=False,
@@ -246,6 +268,25 @@ def _parser() -> argparse.ArgumentParser:
         "--notes", metavar="FILE", help="JSON list of notes to show on lines, or - for stdin"
     )
     review.add_argument("--header", metavar="TEXT", help="Markdown for the top of the page")
+
+    past = command("history", _history, "Look through every recorded question and answer.")
+    past.add_argument(
+        "action",
+        nargs="?",
+        choices=("open", "import", "clear"),
+        default="open",
+        help="open the page (default), import past asks from Claude Code's transcripts, or "
+        "delete everything",
+    )
+    past.add_argument(
+        "--from",
+        dest="source",
+        type=Path,
+        metavar="DIR",
+        help="with import: the transcripts folder (default: ~/.claude/projects)",
+    )
+    past.add_argument("--yes", action="store_true", help="with clear: really delete")
+
     for each in (show, review):
         each.add_argument(
             "--title", default="text-wall-breaker", metavar="TEXT", help="the browser tab's title"
@@ -297,9 +338,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if getattr(args, "schema", False):
         return _print_json(_ask_schema(), ExitCode.ANSWERED)
     config.current = config.from_namespace(args)
-    opener = find_opener()
-    if isinstance(opener, str):
-        return _fail(opener)
+    # Importing and deleting need no browser, so they also work over SSH.
+    if getattr(args, "action", "open") == "open":
+        opener = find_opener()
+        if isinstance(opener, str):
+            return _fail(opener)
     configure_logging(config.current.log_level)
     try:
         result = args.run(args)
@@ -312,6 +355,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         InvalidReview,
         GitDiffError,
         BrowserUnavailable,
+        HistoryError,
     ) as exc:
         return _fail(exc)
     except Exception as exc:  # noqa: BLE001 - top boundary: logged and answered below

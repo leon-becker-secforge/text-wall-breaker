@@ -42,7 +42,7 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, Field, PrivateAttr, model_validator
 
-from . import config
+from . import config, history
 from .glossary import load as load_glossary
 from .listener import LoopbackListener, SessionListener, Submission
 from .live_ask import ASK_ATTACH_INSTRUCTION, LiveAsk
@@ -64,6 +64,7 @@ __all__ = [
     "InvalidAsk",
     "Option",
     "Question",
+    "recorded_questions",
     "run_ask",
 ]
 
@@ -361,6 +362,8 @@ class AskRequest(BaseModel):
     ] = None
     agent: Annotated[str | None, Field(description=AGENT_DESCRIPTION)] = None
     free_text: str | None = None  # prefill of the single-question shorthand; set by resume only
+    # The question history entry this ask is recorded under; a resumed ask keeps its own.
+    _record: str | None = PrivateAttr(default=None)
 
     @model_validator(mode="after")
     def _fold_header_into_single_question(self) -> AskRequest:
@@ -615,6 +618,7 @@ class _Draft:
     saved: float
     project: str | None
     agent: str | None
+    record: str | None = None
 
 
 _drafts: dict[str, _Draft] = {}
@@ -688,11 +692,13 @@ def _resumed_request(request: AskRequest) -> AskRequest:
             )
         )
     if draft.multi:
-        return AskRequest(
+        resumed = AskRequest(
             questions=steps, header=draft.header, project=draft.project, agent=draft.agent
         )
+        resumed._record = draft.record
+        return resumed
     only = steps[0]
-    return AskRequest(
+    resumed = AskRequest(
         question=only.question,
         options=only.options,
         multi_select=only.multi_select,
@@ -701,6 +707,8 @@ def _resumed_request(request: AskRequest) -> AskRequest:
         project=draft.project,
         agent=draft.agent,
     )
+    resumed._record = draft.record
+    return resumed
 
 
 def _resumed_rank_step(step: Question, answer: dict[str, Any]) -> Question:
@@ -759,7 +767,97 @@ def _interrupted(
     return result
 
 
+def recorded_questions(
+    steps: list[Question], raw_answers: object, *, finished: bool, stopped: int | None = None
+) -> list[dict[str, Any]]:
+    """Return `steps` with their answers, as the question history keeps them.
+
+    `finished` says the user sent the ask off, which makes an untouched ranking an answer
+    too; `stopped` is the question they stopped at.
+    """
+    out = []
+    raw_answers = raw_answers if isinstance(raw_answers, list) else []
+    for index, step in enumerate(steps):
+        raw = raw_answers[index] if index < len(raw_answers) else None
+        answer = _extract_answer(step, raw)
+        skipped = isinstance(raw, dict) and raw.get("skipped") is True
+        given = _entered(step, answer) or (finished and step.ranked and not skipped)
+        keys = ("selected", "free_text", "order", "excluded", "tiers", "unsorted")
+        out.append(
+            {
+                "question": step.question,
+                "options": [
+                    option.model_dump(exclude_none=True, exclude={"selected"})
+                    for option in step.options
+                ],
+                "answer": {k: answer[k] for k in keys if answer.get(k)} if given else {},
+                "skipped": skipped and not given,
+                "stopped": index == stopped,
+            }
+        )
+    return out
+
+
+def _record_end(
+    record: str | None,
+    steps: list[Question],
+    submission: Submission | None,
+    *,
+    multi: bool,
+    header: str,
+    progress: dict[str, Any] | None,
+) -> None:
+    """Store in the question history how an ask ended, with the answers entered until then."""
+    kind = "abandon" if submission is None else submission.kind
+    outcome = {
+        "abandon": history.Outcome.CLOSED,
+        "cancel": history.Outcome.CANCELLED,
+        "interrupt": history.Outcome.STOPPED,
+    }.get(kind, history.Outcome.ANSWERED)
+    data = progress or {} if submission is None or submission.kind == "cancel" else submission.data
+    stopped = data.get("interrupted") if kind == "interrupt" and multi else 0
+    history.finish(
+        record,
+        outcome=outcome,
+        header=header,
+        questions=recorded_questions(
+            steps,
+            data.get("answers") if multi else [data],
+            finished=outcome is history.Outcome.ANSWERED,
+            stopped=stopped if outcome is history.Outcome.STOPPED else None,
+        ),
+    )
+
+
 def _answer_from_submission(
+    steps: list[Question],
+    submission: Submission | None,
+    *,
+    multi: bool,
+    header: str = "",
+    progress: dict[str, Any] | None = None,
+    project: str | None = None,
+    agent: str | None = None,
+    record: str | None = None,
+) -> dict[str, Any]:
+    """Return the result of an ask that ended with `submission`, and record it."""
+    _record_end(record, steps, submission, multi=multi, header=header, progress=progress)
+    result = _result_of(
+        steps,
+        submission,
+        multi=multi,
+        header=header,
+        progress=progress,
+        project=project,
+        agent=agent,
+    )
+    with _drafts_lock:
+        if draft := _drafts.get(result.get("resume", "")):
+            draft.record = record
+    return result
+
+
+def _result_of(
     steps: list[Question],
     submission: Submission | None,
     *,
@@ -846,6 +944,7 @@ def _start_live(
             progress=session.progress(),
             project=request.project,
             agent=request.agent,
+            record=request._record,
         ),
         prepare_refresh=prepare_refresh,
     )
@@ -893,6 +992,7 @@ def _run_ask_reusing_tab(
         progress=session.progress(),
         project=request.project,
         agent=request.agent,
+        record=request._record,
     )
 
 
@@ -928,6 +1028,7 @@ def _run_ask_with_new_tab(request: AskRequest, steps: list[Question]) -> dict[st
         progress=progress,
         project=request.project,
         agent=request.agent,
+        record=request._record,
     )
 
 
@@ -956,7 +1057,30 @@ def _run_ask(request: AskRequest, *, own_tab: bool) -> dict[str, Any]:
     if request.resume is not None:
         request = _resumed_request(request).validated()
     steps = request.steps
+    fresh = request._record is None
+    if fresh:
+        request._record = history.begin(
+            header=request.header,
+            questions=recorded_questions(steps, None, finished=False),
+            directory=Path(request.project or Path.cwd()),
+            agent=request.agent,
+        )
+    result: dict[str, Any] = {"not_delivered": True}
+    try:
+        result = _open_and_wait(request, steps, own_tab=own_tab)
+        return result
+    except KeyboardInterrupt:
+        # The page may have been up; the entry stays, without an answer.
+        result = {}
+        raise
+    finally:
+        # Nobody saw the page, and the agent asks again. A resumed ask's entry holds what
+        # the user entered the first time.
+        if fresh and result.get("not_delivered"):
+            history.discard(request._record)
 
+
+def _open_and_wait(request: AskRequest, steps: list[Question], *, own_tab: bool) -> dict[str, Any]:
     if own_tab and not request.live:
         return _run_ask_with_new_tab(request, steps)
     session = get_shared_session()

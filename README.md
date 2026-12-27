@@ -112,6 +112,7 @@ uv tool install /path/to/text-wall-breaker
 text-wall-breaker ask --question "Deploy now?" --option Yes --option No
 text-wall-breaker show report.md
 text-wall-breaker review --range main..HEAD
+text-wall-breaker history
 ```
 
 [The command line](docs/command-line.md) covers the JSON input, the exit status and what
@@ -130,6 +131,7 @@ checks above do. `text-wall-breaker-mcp --help` lists them.
 | `--accent #RRGGBB` | The pages' accent colour. See [Accent colour](#accent-colour). | green |
 | `--log-level LEVEL` | `debug`, `info`, `warning`, `error`, `critical`, or `off` for no log file. See [Log file](#log-file). | `info` |
 | `--no-glossary` | Don't define the project's glossary terms on `ask` pages. See [Glossary hints](docs/ask-tool.md#glossary-hints). | glossary on |
+| `--no-history` | Don't record `ask` questions and answers. See [Question history](#question-history). | recorded |
 | `--no-mermaid` | Don't draw mermaid diagrams: a mermaid fence shows as a code block, and no page loads the renderer from jsDelivr. See [Markdown subset](docs/markdown-subset.md). | diagrams on, loaded from jsDelivr |
 
 With `claude mcp add`, everything after `--` is the server's command line:
@@ -196,6 +198,13 @@ The server and the command write `text-wall-breaker.log` under `$XDG_STATE_HOME/
 the opener's command and exit status, each page's delivery and each timeout, and a
 `not_delivered` result names it. It is rotated at start once past 1 MB, keeping two backups.
 `--log-level` sets how much it records; `--log-level off` keeps no log.
+
+### Question history
+
+Every `ask` and its answer is kept in `history.db`, in the same folder as the log file,
+readable only by the user and not encrypted, until the user deletes it.
+`text-wall-breaker history` opens a page to search it. No tool gives agents access to it.
+`--no-history` records nothing. See [the command line](docs/command-line.md#history).
 
 ## Contributing
 

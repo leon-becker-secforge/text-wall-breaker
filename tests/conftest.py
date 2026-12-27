@@ -6,6 +6,12 @@ from text_wall_breaker import session as session_module
 
 
 @pytest.fixture(autouse=True)
+def _own_state_folder(tmp_path_factory, monkeypatch):
+    """Keep tests out of the user's log, theme and question history."""
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path_factory.mktemp("state")))
+
+
+@pytest.fixture(autouse=True)
 def _isolated_sessions():
     """Give every test its own shared-tab session and live registry, closed after.
 

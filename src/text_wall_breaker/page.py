@@ -54,6 +54,7 @@ __all__ = [
     "ReviewNote",
     "ReviewPage",
     "asset_base_url_for",
+    "build_history_page",
     "build_multi_page",
     "build_page",
     "build_review_page",
@@ -764,6 +765,26 @@ def _review_files_script(needed: bool) -> str:
     if not needed:
         return ""
     return _script(_load_asset("review_files.js"))
+
+
+@_fresh_nonce
+def build_history_page(*, base_url: str, token: str, accent: str | None, theme: str | None) -> str:
+    """Return the question history's page, which loads its content from `base_url` itself."""
+    css = "".join(
+        _load_asset(name) for name in ("base.css", "ask.css", "tokens.css", "history.css")
+    )
+    if accent is not None:
+        css += _accent_css(accent)
+    return _document(
+        _load_asset("history.html"),
+        {
+            "__CSS__": css,
+            "__THEME_ATTR__": _theme_attr(theme),
+            "__SUBMIT_URL__": _js_string(f"{base_url}/submit?t={token}"),
+            "__TOKEN__": _js_string(token),
+            "__SCRIPT__": _script(_load_asset("history.js")),
+        },
+    )
 
 
 @_fresh_nonce

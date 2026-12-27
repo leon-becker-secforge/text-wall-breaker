@@ -25,6 +25,7 @@ class Config:
     log_level: str = "info"
     glossary: bool = True
     mermaid: bool = True
+    history: bool = True
 
 
 # Read at call time as `config.current`, never imported by name: `server.main` replaces
@@ -78,6 +79,12 @@ def add_options(result: argparse._ActionsContainer) -> None:
             "and no page loads the renderer from a CDN"
         ),
     )
+    result.add_argument(
+        "--no-history",
+        dest="history",
+        action="store_false",
+        help="don't record ask questions and answers in the question history",
+    )
 
 
 def from_namespace(namespace: argparse.Namespace) -> Config:
@@ -87,6 +94,7 @@ def from_namespace(namespace: argparse.Namespace) -> Config:
         log_level=namespace.log_level,
         glossary=namespace.glossary,
         mermaid=namespace.mermaid,
+        history=namespace.history,
     )
 
 

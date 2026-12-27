@@ -26,6 +26,7 @@ __all__ = [
     "GitDiffError",
     "describe_checkout",
     "pages_from_git",
+    "project_and_branch",
     "repo_root",
 ]
 
@@ -237,6 +238,29 @@ def describe_checkout(directory: Path) -> tuple[str, str | None, str | None]:
         if parts[index] == ".claude" and parts[index + 1] == "worktrees":
             return parts[index - 1], branch, parts[index + 2]
     return top.name, branch, None
+
+
+def project_and_branch(directory: Path) -> tuple[str, str | None]:
+    """Return the project and branch the question history files `directory` under.
+
+    Unlike `describe_checkout`, a worktree anywhere counts as its main repository, so that
+    one project's asks stay together. Never raises, for the same reason.
+    """
+    name, branch, _ = describe_checkout(directory)
+    try:
+        run = _git(
+            directory.expanduser(),
+            "rev-parse",
+            "--path-format=absolute",
+            "--git-common-dir",
+            text=True,
+        )
+    except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired):
+        return name, branch
+    common = Path(run.stdout.strip())
+    if run.returncode == 0 and common.name == ".git":
+        name = common.parent.name
+    return name, branch
 
 
 def _git_dir_of(top: Path) -> str | None:

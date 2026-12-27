@@ -7,6 +7,11 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
 
 ### Added
 
+- Question history: every `ask` and its answer is recorded in a file only the user can
+  read, and `text-wall-breaker history` opens a page to search, reread and delete them.
+  `history import` adds past asks from Claude Code's transcripts, `history clear` deletes
+  everything, `--no-history` switches recording off. See
+  [the command line](docs/command-line.md#history).
 - `text-wall-breaker`, a command for `ask`, `show` and `review` without MCP. It takes the
   tool's JSON or a short form (`--question`, `--option`), prints the result as JSON and
   says by its exit status whether the user answered. See

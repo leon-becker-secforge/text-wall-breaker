@@ -41,7 +41,13 @@ from .log import logger
 from .markdown import forget_rendered_assets, is_rendered_asset
 from .page import save_theme
 
-__all__ = ["LoopbackListener", "SessionListener", "Submission"]
+__all__ = [
+    "BaseHandler",
+    "LoopbackListener",
+    "SessionListener",
+    "Submission",
+    "ThreadedServer",
+]
 
 # Extensions `GET /asset` (see `SessionListener.read_asset`) will actually read and
 # serve, each mapped to the Content-Type it's served as. A closed set for the same
@@ -214,7 +220,7 @@ def _socket_of(request: _Request) -> socket.socket:
     return request if isinstance(request, socket.socket) else request[1]
 
 
-class _ThreadedServer(ThreadingHTTPServer):
+class ThreadedServer(ThreadingHTTPServer):
     # One thread per connection, so a connection that never sends a request (a browser's
     # speculative preconnect) cannot stall the others or the caller's deadline loop. At
     # most _MAX_CONNECTIONS at once: a page needs a handful, and a local process opening
@@ -276,13 +282,13 @@ class _ThreadedServer(ThreadingHTTPServer):
         logger.debug("connection failed", exc_info=True)
 
 
-class _Server(_ThreadedServer):
+class _Server(ThreadedServer):
     """An HTTPServer that carries the listener its handler reports to."""
 
     listener: LoopbackListener
 
 
-class _BaseHandler(BaseHTTPRequestHandler):
+class BaseHandler(BaseHTTPRequestHandler):
     server_version = "text-wall-breaker/1"
     # Socket timeout: an idle connection is dropped instead of holding its thread.
     timeout = 10
@@ -296,8 +302,8 @@ class _BaseHandler(BaseHTTPRequestHandler):
 
     def _trust(self) -> None:
         """Exempt this connection from eviction: its request carried the token."""
-        # The handler class is only ever served by _ThreadedServer, typed as BaseServer.
-        cast("_ThreadedServer", self.server).trust(self.request)
+        # The handler class is only ever served by ThreadedServer, typed as BaseServer.
+        cast("ThreadedServer", self.server).trust(self.request)
 
     def _foreign_host(self) -> bool:
         """Answer 421 and return True unless the request names this listener as its Host.
@@ -367,7 +373,7 @@ class _BaseHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
 
-class _Handler(_BaseHandler):
+class _Handler(BaseHandler):
     @property
     def listener(self) -> LoopbackListener:
         # cast: the handler class is only ever served by _Server, typed as BaseServer.
@@ -488,13 +494,13 @@ class LoopbackListener:
         self.close()
 
 
-class _SessionServer(_ThreadedServer):
+class _SessionServer(ThreadedServer):
     """An HTTPServer that carries the session its handler reports to."""
 
     session: SessionListener
 
 
-class _SessionHandler(_BaseHandler):
+class _SessionHandler(BaseHandler):
     @property
     def session(self) -> SessionListener:
         # cast: the handler class is only ever served by _SessionServer, typed as BaseServer.

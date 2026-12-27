@@ -25,6 +25,9 @@ A change is done when plain `./check` is green. A single test: `uv run pytest te
   validation, result shape and wiring. Misses real MCP transport.
 - **Command line** (`cli.py`): `main` with real arguments, and a script as `--opener` that
   reads the page and posts to it. Catches exit status, stdin and output. Misses the shell.
+- **Question history** (`history.py`, `history_import.py`, `history_page.py`): a real `ask`
+  against a fake browser, a transcript written by the test, and the page's own HTTP routes.
+  Misses the page's script; check it in a browser.
 - **Listener over loopback HTTP** (`listener.py`): a fake browser reads the generated page
   and posts back, so the port and token handshake and the page's own markup are covered
   without a display. Misses a real browser's JavaScript engine.
