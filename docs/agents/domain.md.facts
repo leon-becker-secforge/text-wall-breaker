@@ -1,0 +1,17 @@
+# Facts for docs/agents/domain.md, checked by scripts/check-facts.py (see docs/developing.md).
+
+[[fact]]
+doc = '`GLOSSARY.md`'
+kind = 'exists'
+source = 'GLOSSARY.md'
+
+[[fact]]
+doc = '`docs/adr/`'
+kind = 'exists'
+source = 'docs/adr'
+
+[[fact]]
+doc = '`_Avoid_`'
+kind = 'contains'
+source = 'GLOSSARY.md'
+pattern = '^_Avoid_:'

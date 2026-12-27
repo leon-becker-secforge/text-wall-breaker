@@ -1,0 +1,463 @@
+# Facts for docs/ask-tool.md, checked by scripts/check-facts.py (see docs/developing.md).
+
+[[fact]]
+doc = '`ask`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '@server\.tool\(name="ask"'
+
+[[fact]]
+doc = '`review`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '@server\.tool\(name="review"'
+
+[[fact]]
+doc = '`show`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '@server\.tool\(name="show"'
+
+[[exempt]]
+doc = '''{
+  "question": "Which backend?\n\n![diagram](file:///tmp/arch.png)",
+  "options": [
+    {"id": "pg", "label": "PostgreSQL", "caveat": "Needs the `pg` operator installed.",
+     "body": "Ships with the **operator**, so no extra service."},
+    {"id": "sqlite", "label": "SQLite"}
+  ],
+  "multi_select": false,
+  "allow_free_text": true
+}'''
+reason = 'example input: its keys are proved by the arguments surface'
+
+[[exempt]]
+doc = '{"label": "Early return", "sample": "```python\nif not user:\n    return None\n```"}'
+reason = 'example input: its keys are proved by the arguments surface'
+
+[[exempt]]
+doc = '''{
+  "questions": [
+    {"question": "Which backend?", "options": [{"id": "pg", "label": "PostgreSQL"}]},
+    {"question": "Which region?", "allow_free_text": true}
+  ]
+}'''
+reason = 'example input: its keys are proved by the arguments surface'
+
+[[exempt]]
+doc = '''{
+  "questions": [
+    {"question": "Which approach?", "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]},
+    {"question": "Sort the follow-ups.", "rank": ["Now", "Later"],
+     "options": [{"id": "tests", "label": "Tests"}, {"id": "docs", "label": "Docs"}]}
+  ]
+}'''
+reason = 'example input: its keys are proved by the arguments surface'
+
+[[exempt]]
+doc = '''{"selected": ["pg"], "free_text": "", "expanded": []}
+{"answers": [{"selected": ["pg"], "free_text": "", "expanded": []}, ...]}
+{"abandoned": true}
+{"not_delivered": true, "reason": "..."}'''
+reason = 'example result: its keys are proved by the result surface'
+
+[[exempt]]
+doc = '''{"selected": ["pg"], "free_text": "Wrong plan, we keep SQLite.", "expanded": [], "stopped": true, "resume": "..."}
+{"answers": [{"selected": ["pg"], ...}, {"selected": [], "free_text": "", "stopped": true, ...}], "resume": "..."}'''
+reason = 'example result: its keys are proved by the result surface'
+
+[[exempt]]
+doc = '{"answers": [{"selected": ["b"], "free_text": "", "expanded": [], "changed_from": ["a"], "visits": 2}]}'
+reason = 'example result: its keys are proved by the result surface'
+
+[[fact]]
+doc = '`question`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '^    question: '
+
+[[fact]]
+doc = '`options`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '^    options: '
+
+[[fact]]
+doc = '`body`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '^    body: '
+
+[[fact]]
+doc = '`sample`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '^    sample: '
+
+[[fact]]
+doc = '`label`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '^    label: '
+
+[[fact]]
+doc = '`id`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '^    id: '
+
+[[fact]]
+doc = '`caveat`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '^    caveat: '
+
+[[fact]]
+doc = '`agent`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '^    agent: '
+
+[[fact]]
+doc = '`allow_free_text`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '^    allow_free_text: '
+
+[[fact]]
+doc = '`multi_select`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '^    multi_select: '
+
+[[fact]]
+doc = '`header`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '^    header: '
+
+[[fact]]
+doc = '`live`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '^    live: '
+
+[[fact]]
+doc = '`questions`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '^    questions: '
+
+[[fact]]
+doc = '`rank`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '^    rank: '
+
+[[fact]]
+doc = '`selected`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '^    selected: '
+
+[[fact]]
+doc = '`recommended`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '^    recommended: '
+
+[[fact]]
+doc = '`project`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '^    project: '
+
+[[fact]]
+doc = '(`"1"`, `"2"`)'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = 'option\.id = str\(position\)'
+
+[[fact]]
+doc = 'at most 80 characters'
+kind = 'contains'
+source = 'src/text_wall_breaker/origin.py'
+pattern = '^AGENT_MAX_CHARS = 80$'
+
+[[fact]]
+doc = 'over ~400 characters'
+kind = 'contains'
+source = 'src/text_wall_breaker/page.py'
+pattern = '^_LONG_BODY_CHARS = 400$'
+
+[[fact]]
+doc = '''at most 160
+characters'''
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '^CAVEAT_MAX_CHARS = 160$'
+
+[[fact]]
+doc = '`recommended: true`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '^    recommended: '
+
+[[fact]]
+doc = 'A question longer than 400 characters (`WIDE_QUESTION_CHARS`)'
+kind = 'contains'
+source = 'src/text_wall_breaker/markdown.py'
+pattern = '^WIDE_QUESTION_CHARS = 400$'
+
+[[fact]]
+doc = '''three at
+  most'''
+kind = 'contains'
+source = 'src/text_wall_breaker/assets/samples.js'
+pattern = 'MAX_COLUMNS = 3;'
+
+[[fact]]
+doc = '`question`/`options`/`multi_select`/`allow_free_text`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '`question`/`options`/`multi_select`/`allow_free_text`'
+
+[[fact]]
+doc = '`answers`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = 'class AskResult\([\s\S]*^    answers: '
+
+[[fact]]
+doc = '`"rank": true`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '^    rank: '
+
+[[fact]]
+doc = '`"rank": ["Now", "Next", "Later"]`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = 'def tiers\(self\) -> list\[str\] \| None'
+
+[[fact]]
+doc = '`order`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '"order"'
+
+[[fact]]
+doc = '`excluded`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '"excluded"'
+
+[[fact]]
+doc = '`tiers`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '"tiers": out'
+
+[[fact]]
+doc = '`unsorted`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '"unsorted": \['
+
+[[fact]]
+doc = '`{"tiers": {"Now": ["tests"], "Later": []}, "unsorted": ["docs"], "free_text": "", ...}`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = 'return \{"tiers": out, "unsorted": '
+
+[[fact]]
+doc = '`changed_from`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = 'class AskResult\([\s\S]*^    changed_from: '
+
+[[fact]]
+doc = '`expanded`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = 'class AskResult\([\s\S]*^    expanded: '
+
+[[fact]]
+doc = '`visits`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = 'class AskResult\([\s\S]*^    visits: '
+
+[[fact]]
+doc = '`free_text`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = 'class AskResult\([\s\S]*^    free_text: '
+
+[[fact]]
+doc = '`resume`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = 'class AskResult\([\s\S]*^    resume: '
+
+[[fact]]
+doc = '`hint`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = 'class AskResult\([\s\S]*^    hint: '
+
+[[fact]]
+doc = '`instruction`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = 'class AskResult\([\s\S]*^    instruction: '
+
+[[fact]]
+doc = '`GLOSSARY.md` (else a `CONTEXT.md`)'
+kind = 'contains'
+source = 'src/text_wall_breaker/glossary.py'
+pattern = 'FILE_NAMES = \("GLOSSARY\.md", "CONTEXT\.md"\)'
+
+[[exempt]]
+doc = '`domain-modeling`'
+reason = 'third-party tool: a skill'
+
+[[fact]]
+doc = '`**Term**:`'
+kind = 'contains'
+source = 'src/text_wall_breaker/glossary.py'
+pattern = '_TERM_LINE = '
+
+[[fact]]
+doc = '`--no-glossary`'
+kind = 'contains'
+source = 'src/text_wall_breaker/config.py'
+pattern = '"--no-glossary"'
+
+[[fact]]
+doc = '[Options](../README.md#options)'
+kind = 'link'
+source = 'README.md'
+fragment = 'options'
+
+[[fact]]
+doc = '`"stopped": true`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '"stopped"\] = True'
+
+[[fact]]
+doc = '''for an hour, for
+the last 20 such asks'''
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '^_DRAFT_TTL_SECONDS = 3600\.0\n_DRAFT_LIMIT = 20$'
+
+[[fact]]
+doc = 'over 240 characters'
+kind = 'contains'
+source = 'src/text_wall_breaker/markdown.py'
+pattern = '^LONG_QUESTION_CHARS = 240$'
+
+[[fact]]
+doc = '[live session](live-tool.md#live-ask)'
+kind = 'link'
+source = 'docs/live-tool.md'
+fragment = 'live-ask'
+
+[[fact]]
+doc = 'a heartbeat every 15 seconds'
+kind = 'contains'
+source = 'src/text_wall_breaker/assets/ask.html'
+pattern = 'HEARTBEAT_MS = 15000;'
+
+[[fact]]
+doc = '''`abandoned` means the
+page went silent for 3 minutes'''
+kind = 'contains'
+source = 'src/text_wall_breaker/listener.py'
+pattern = '^ABANDON_SECONDS = 180\.0$'
+
+[[fact]]
+doc = '`abandoned`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = 'class AskResult\([\s\S]*^    abandoned: '
+
+[[exempt]]
+doc = '`CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS`'
+reason = 'third-party tool: Claude Code'
+
+[[exempt]]
+doc = '`claude`'
+reason = 'third-party tool: Claude Code'
+
+[[exempt]]
+doc = '`env`'
+reason = 'third-party tool: Claude Code'
+
+[[exempt]]
+doc = '`settings.json`'
+reason = 'third-party tool: Claude Code'
+
+[[exempt]]
+doc = '`MCP_TOOL_TIMEOUT`'
+reason = 'third-party tool: Claude Code'
+
+[[exempt]]
+doc = '`.mcp.json`'
+reason = 'third-party tool: Claude Code'
+
+[[exempt]]
+doc = '`timeout`'
+reason = 'third-party tool: Claude Code'
+
+[[exempt]]
+doc = '`CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT`'
+reason = 'third-party tool: Claude Code'
+
+[[exempt]]
+doc = '''(default `120000`) for all
+  servers; `0` disables'''
+reason = 'third-party tool: Claude Code'
+
+[[fact]]
+doc = 'a progress notification every 60 seconds'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '^KEEPALIVE_SECONDS = 60\.0$'
+
+[[fact]]
+doc = '`wait_for_acknowledge`'
+kind = 'contains'
+source = 'src/text_wall_breaker/show.py'
+pattern = '^    wait_for_acknowledge: '
+
+[[fact]]
+doc = '`not_delivered`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = 'class AskResult\([\s\S]*^    not_delivered: '
+
+[[fact]]
+doc = 'within about 30 seconds of opening the tab'
+kind = 'contains'
+source = 'src/text_wall_breaker/listener.py'
+pattern = '^DELIVERY_SECONDS = 30\.0$'
+
+[[fact]]
+doc = '''`SHARE_INTERACTION_SIGNALS = False` in
+> `src/text_wall_breaker/ask.py`'''
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '^SHARE_INTERACTION_SIGNALS = True$'
+
+[[surface]]
+name = 'ask arguments'
+command = 'uv run python scripts/tool_surface.py ask arguments'
+extract = '\w+'
+
+[[surface]]
+name = 'ask result keys'
+command = 'uv run python scripts/tool_surface.py ask result'
+extract = '\w+'

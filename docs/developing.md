@@ -13,9 +13,13 @@ git config core.hooksPath .githooks   # the pre-push hook runs ./check
 ./check                               # format, lint, types, tests, extra checks
 ```
 
-`./check --fast` skips tests marked `slow` and the CVE scan. `./check` needs `gitleaks` and
-`osv-scanner` for the secrets and CVE scans; without them it warns and skips locally
-(CI installs both and fails without them).
+`./check --fast` skips tests marked `slow` and the CVE scan. `./check` needs `gitleaks`,
+`osv-scanner` and `shellcheck` for the secrets, CVE and shell scans, or Docker, which then runs
+them from pinned images. Without either it warns and skips the scan; in CI it fails.
+
+`./check` also proves what the docs say: each `<doc>.md.facts` file pairs quotes of its doc
+with checks against the repository. After a `FAIL` in the `doc facts` group, fix the side that
+is wrong. `python3 scripts/check-facts.py` runs only that group.
 
 Test approach and seams: [testing.md](testing.md). The coding standard and commit scopes
 agents and contributors follow: [agents/coding-standard.md](agents/coding-standard.md),

@@ -1,0 +1,75 @@
+# Facts for docs/developing.md, checked by scripts/check-facts.py (see docs/developing.md).
+
+[[fact]]
+doc = '`text-wall-breaker`'
+kind = 'value'
+source = 'pyproject.toml'
+key = 'project.scripts.text-wall-breaker'
+expect = 'text_wall_breaker.cli:main'
+
+[[fact]]
+doc = '`cli.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/cli.py'
+
+[[fact]]
+doc = 'uv sync'
+kind = 'exists'
+source = 'uv.lock'
+
+[[fact]]
+doc = 'git config core.hooksPath .githooks   # the pre-push hook runs ./check'
+kind = 'contains'
+source = '.githooks/pre-push'
+pattern = '^exec \./check$'
+
+[[fact]]
+doc = './check                               # format, lint, types, tests, extra checks'
+kind = 'contains'
+source = 'check'
+pattern = 'format[\s\S]*lint[\s\S]*types[\s\S]*tests[\s\S]*run_common_checks'
+
+[[fact]]
+doc = '`./check`'
+kind = 'exists'
+source = 'check'
+
+[[fact]]
+doc = '`./check --fast`'
+kind = 'contains'
+source = 'check'
+pattern = 'pytest_args\+=\(-m "not slow"\)'
+
+[[fact]]
+doc = '`slow`'
+kind = 'contains'
+source = 'pyproject.toml'
+pattern = '"slow: slow or external'
+
+[[fact]]
+doc = '''`gitleaks`,
+`osv-scanner` and `shellcheck`'''
+kind = 'contains'
+source = 'scripts/check-common.sh'
+pattern = '^GITLEAKS_IMAGE=.*\nSHELLCHECK_IMAGE=.*\nOSV_IMAGE='
+
+[[exempt]]
+doc = '`<doc>.md.facts`'
+reason = 'placeholder: the naming pattern of a facts file'
+
+[[fact]]
+doc = '`FAIL`'
+kind = 'contains'
+source = 'scripts/check-facts.py'
+pattern = 'FAIL'
+
+[[fact]]
+doc = '`doc facts`'
+kind = 'contains'
+source = 'scripts/check-common.sh'
+pattern = 'run_group "doc facts" check_facts'
+
+[[fact]]
+doc = '`python3 scripts/check-facts.py`'
+kind = 'exists'
+source = 'scripts/check-facts.py'

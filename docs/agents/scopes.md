@@ -4,8 +4,10 @@
 |---|---|
 | `ask` | the `ask` tool: `ask.py`, `live_ask.py`, `glossary.py`, ranking and question kinds |
 | `show` | the `show` tool: `show.py` |
-| `review` | the `review` tool: `review.py`, `diff.py`, `gitdiff.py`, `live.py`, `render.py` |
-| `page` | page building, assets, styling: `page.py`, `highlight.py`, `markdown.py`, `src/text_wall_breaker/assets/` |
+| `review` | the `review` tool: `review.py`, `diff.py`, `intraline.py`, `gitdiff.py`, `live.py`, `render.py` |
+| `cli` | the `text-wall-breaker` command: `cli.py` |
+| `history` | the question history: `history.py`, `history_import.py`, `history_page.py` |
+| `page` | page building, assets, styling: `page.py`, `origin.py`, `highlight.py`, `markdown.py`, `src/text_wall_breaker/assets/` |
 | `server` | MCP wiring and tool descriptions: `server.py`, `descriptions.py`, `config.py` |
 | `listener` | the loopback HTTP listener and sessions: `listener.py`, `session.py`, `opener.py`, `results.py`, `live_common.py` |
 | `log` | logging: `log.py` |

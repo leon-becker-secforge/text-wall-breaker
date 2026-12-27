@@ -1,0 +1,184 @@
+# Facts for docs/show-tool.md, checked by scripts/check-facts.py (see docs/developing.md).
+
+[[fact]]
+doc = '`show`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '@server\.tool\(name="show"'
+
+[[fact]]
+doc = '`ask`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '@server\.tool\(name="ask"'
+
+[[fact]]
+doc = '`review`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '@server\.tool\(name="review"'
+
+[[fact]]
+doc = '`show_status`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '@server\.tool\(name="show_status"'
+
+[[exempt]]
+doc = '''{
+  "content": "# Review findings\n\n| file | severity |\n|---|---|\n| ask.py | high |",
+  "title": "Review: auth middleware",
+  "save_button": true,
+  "acknowledge_button": true,
+  "wait_for_acknowledge": false
+}'''
+reason = 'example input: its keys are proved by the arguments surface'
+
+[[exempt]]
+doc = '''{"opened": true, "path": "..."}
+{"acknowledged": true}
+{"abandoned": true}
+{"not_delivered": true}'''
+reason = 'example result: its keys are proved by the result surface'
+
+[[fact]]
+doc = '`agent`'
+kind = 'contains'
+source = 'src/text_wall_breaker/show.py'
+pattern = '^    agent: '
+
+[[fact]]
+doc = '`content`'
+kind = 'contains'
+source = 'src/text_wall_breaker/show.py'
+pattern = '^    content: '
+
+[[fact]]
+doc = '`slides`'
+kind = 'contains'
+source = 'src/text_wall_breaker/show.py'
+pattern = '^    slides: '
+
+[[fact]]
+doc = '`header`'
+kind = 'contains'
+source = 'src/text_wall_breaker/show.py'
+pattern = '^    header: '
+
+[[fact]]
+doc = '`footer`'
+kind = 'contains'
+source = 'src/text_wall_breaker/show.py'
+pattern = '^    footer: '
+
+[[fact]]
+doc = '`wait_for_acknowledge`'
+kind = 'contains'
+source = 'src/text_wall_breaker/show.py'
+pattern = '^    wait_for_acknowledge: '
+
+[[fact]]
+doc = "`ask`'s `question`"
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '^    question: '
+
+[[fact]]
+doc = 'has been closed for 70 seconds'
+kind = 'contains'
+source = 'src/text_wall_breaker/listener.py'
+pattern = '^REPORT_GRACE_SECONDS = 70\.0$'
+
+[[fact]]
+doc = '''`{"state": "unacknowledged" | "acknowledged" |
+"none", "title": "..."}`'''
+kind = 'contains'
+source = 'src/text_wall_breaker/show.py'
+pattern = '"state": "none" \| "unacknowledged" \| "acknowledged"'
+
+[[fact]]
+doc = '`none`'
+kind = 'contains'
+source = 'src/text_wall_breaker/listener.py'
+pattern = 'return \{"state": "none"\}'
+
+[[fact]]
+doc = '`own_tab`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = 'class ShowStatusResult\([\s\S]*^    own_tab: '
+
+[[fact]]
+doc = '`state`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = 'class ShowStatusResult\([\s\S]*^    state: '
+
+[[fact]]
+doc = '`title`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = 'class ShowStatusResult\([\s\S]*^    title: '
+
+[[fact]]
+doc = '`{"opened": true}`'
+kind = 'contains'
+source = 'src/text_wall_breaker/show.py'
+pattern = '\{"opened": True\}'
+
+[[fact]]
+doc = '`path`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = 'class ShowResult\([\s\S]*^    path: '
+
+[[fact]]
+doc = '`{"acknowledged": true}`'
+kind = 'contains'
+source = 'src/text_wall_breaker/show.py'
+pattern = '\{"acknowledged": True\}'
+
+[[fact]]
+doc = '`{"abandoned": true}`'
+kind = 'contains'
+source = 'src/text_wall_breaker/show.py'
+pattern = '\{"abandoned": True\}'
+
+[[fact]]
+doc = '`{"not_delivered": true}`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '"not_delivered": True'
+
+[[fact]]
+doc = '`opened`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = 'class ShowResult\([\s\S]*^    opened: '
+
+[[fact]]
+doc = '`not_delivered`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = 'class ShowResult\([\s\S]*^    not_delivered: '
+
+[[fact]]
+doc = '`reason`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = 'class ShowResult\([\s\S]*^    reason: '
+
+[[surface]]
+name = 'show arguments'
+command = 'uv run python scripts/tool_surface.py show arguments'
+extract = '\w+'
+
+[[surface]]
+name = 'show result keys'
+command = 'uv run python scripts/tool_surface.py show result'
+extract = '\w+'
+
+[[surface]]
+name = 'show_status result keys'
+command = 'uv run python scripts/tool_surface.py show_status result'
+extract = '\w+'

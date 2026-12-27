@@ -1,0 +1,422 @@
+# Facts for docs/command-line.md, checked by scripts/check-facts.py (see docs/developing.md).
+
+[[fact]]
+doc = '`text-wall-breaker`'
+kind = 'value'
+source = 'pyproject.toml'
+key = 'project.scripts.text-wall-breaker'
+expect = 'text_wall_breaker.cli:main'
+
+[[fact]]
+doc = '`ask`'
+kind = 'run'
+command = 'uv run text-wall-breaker --help'
+pattern = '^\s+ask\s'
+
+[[fact]]
+doc = '`show`'
+kind = 'run'
+command = 'uv run text-wall-breaker --help'
+pattern = '^\s+show\s'
+
+[[fact]]
+doc = '`review`'
+kind = 'run'
+command = 'uv run text-wall-breaker --help'
+pattern = '^\s+review\s'
+
+[[fact]]
+doc = '''uv tool install /path/to/text-wall-breaker
+uv tool install git+https://github.com/leon-becker-secforge/text-wall-breaker.git'''
+kind = 'value'
+source = 'pyproject.toml'
+key = 'project.scripts.text-wall-breaker'
+expect = 'text_wall_breaker.cli:main'
+
+[[fact]]
+doc = 'uv run --project /path/to/text-wall-breaker text-wall-breaker ask --question "Deploy now?"'
+kind = 'run'
+command = 'uv run text-wall-breaker ask --help'
+pattern = '--question TEXT'
+
+[[fact]]
+doc = '[Installing](../README.md#installing)'
+kind = 'link'
+source = 'README.md'
+fragment = 'installing'
+
+[[fact]]
+doc = '''$ text-wall-breaker ask --question "Deploy now?" --option Yes --option No
+{
+  "selected": [
+    "Yes"
+  ],
+  "free_text": "",
+  "expanded": [],
+  "changed_from": []
+}'''
+kind = 'run'
+command = 'uv run text-wall-breaker ask --help'
+pattern = '--question TEXT[\s\S]*--option LABEL[\s\S]*returned\s+by\s+its\s+label'
+
+[[fact]]
+doc = '`--multi-select`'
+kind = 'run'
+command = 'uv run text-wall-breaker ask --help'
+pattern = '--multi-select\s+with --question: allow several options'
+
+[[fact]]
+doc = '`-`'
+kind = 'run'
+command = 'uv run text-wall-breaker ask --help'
+pattern = 'or - to read it from stdin'
+
+[[fact]]
+doc = '''text-wall-breaker ask question.json
+text-wall-breaker ask - <<'JSON'
+{"question": "Which fix?", "options": [
+  {"id": "early", "label": "Early return", "sample": "```python\nreturn None\n```"},
+  {"id": "raise", "label": "Raise", "caveat": "The CLI has to catch it."}
+]}
+JSON'''
+kind = 'run'
+command = 'uv run text-wall-breaker ask --help'
+pattern = 'FILE\s+the question as JSON, or - to read it from stdin'
+
+[[fact]]
+doc = '`text-wall-breaker ask --schema`'
+kind = 'run'
+command = 'uv run text-wall-breaker ask --schema'
+pattern = '"title": "ask"'
+
+[[fact]]
+doc = '''`live` and `resume`
+work only in the MCP server'''
+kind = 'contains'
+source = 'src/text_wall_breaker/cli.py'
+pattern = '"resume": "works only in the MCP server",\n    "live": "works only in the MCP server"'
+
+[[fact]]
+doc = '`--agent` replaces an `agent` in the file'
+kind = 'run'
+command = 'uv run text-wall-breaker ask --help'
+pattern = '--agent NAME'
+
+[[fact]]
+doc = '''text-wall-breaker show report.md
+make-report | text-wall-breaker show - --title "Nightly report" --wait'''
+kind = 'run'
+command = 'uv run text-wall-breaker show --help'
+pattern = 'or - for stdin[\s\S]*--wait[\s\S]*--title TEXT'
+
+[[fact]]
+doc = '`--wait`'
+kind = 'run'
+command = 'uv run text-wall-breaker show --help'
+pattern = '--wait\s+wait until Acknowledge is clicked'
+
+[[fact]]
+doc = '`path`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = 'class ShowResult\([\s\S]*^    path: '
+
+[[fact]]
+doc = 'removes it once it is a day old'
+kind = 'contains'
+source = 'src/text_wall_breaker/show.py'
+pattern = '^_REPORT_MAX_AGE_SECONDS = 24 \* 3600$'
+
+[[fact]]
+doc = '''text-wall-breaker review                                # uncommitted changes
+text-wall-breaker review --range main..HEAD src docs    # a range, limited to two folders'''
+kind = 'run'
+command = 'uv run text-wall-breaker review --help'
+pattern = '\[PATH \.\.\.\][\s\S]*--range RANGE'
+
+[[fact]]
+doc = '| `--repo DIR` | The git repository | `.` |'
+kind = 'run'
+command = 'uv run text-wall-breaker review --help'
+pattern = '--repo DIR\s+git repository \(default: \.\)'
+
+[[fact]]
+doc = '| `--range RANGE` | What to diff, as `git diff` takes it | `HEAD` |'
+kind = 'run'
+command = 'uv run text-wall-breaker review --help'
+pattern = '--range RANGE\s+what to diff, as `git diff` takes it[\s\S]*?\(default: HEAD\)'
+
+[[fact]]
+doc = '| `--context N` | Unchanged lines around each change, 0 or more | `3` |'
+kind = 'contains'
+source = 'src/text_wall_breaker/cli.py'
+pattern = '"--context",\s+type=\w+,\s+default=3,'
+
+[[fact]]
+doc = '| `--notes FILE` | JSON list of [notes](review-tool.md) to show on lines, or `-` for stdin | none |'
+kind = 'run'
+command = 'uv run text-wall-breaker review --help'
+pattern = '--notes FILE\s+JSON list of notes to show on lines, or - for stdin'
+
+[[fact]]
+doc = '`--header TEXT`'
+kind = 'run'
+command = 'uv run text-wall-breaker review --help'
+pattern = '--header TEXT'
+
+[[fact]]
+doc = '`outcome`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = 'class ReviewResult\([\s\S]*^    outcome: '
+
+[[fact]]
+doc = '`approved` from `submitted`'
+kind = 'contains'
+source = 'src/text_wall_breaker/review.py'
+pattern = '"approved" if [\s\S]*else "submitted"'
+
+[[fact]]
+doc = '`history`'
+kind = 'run'
+command = 'uv run text-wall-breaker --help'
+pattern = '^\s+history\s'
+
+[[fact]]
+doc = '''text-wall-breaker history                 # open the page
+text-wall-breaker history import          # add past asks from Claude Code's transcripts
+text-wall-breaker history clear --yes     # delete everything'''
+kind = 'run'
+command = 'uv run text-wall-breaker history --help'
+pattern = '\{open,import,clear\}[\s\S]*--yes\s+with clear: really delete'
+
+[[fact]]
+doc = 'ends about 12 seconds after you close the tab'
+kind = 'contains'
+source = 'src/text_wall_breaker/history_page.py'
+pattern = '^_GOODBYE_SECONDS = 12\.0$'
+
+[[fact]]
+doc = '`history.db`'
+kind = 'contains'
+source = 'src/text_wall_breaker/history.py'
+pattern = '"history\.db"'
+
+[[fact]]
+doc = '[log file](../README.md#log-file)'
+kind = 'link'
+source = 'README.md'
+fragment = 'log-file'
+
+[[fact]]
+doc = '`--no-history`'
+kind = 'run'
+command = 'uv run text-wall-breaker ask --help'
+pattern = '--no-history'
+
+[[fact]]
+doc = '`history import`'
+kind = 'run'
+command = 'uv run text-wall-breaker history --help'
+pattern = 'import past asks from Claude'
+
+[[fact]]
+doc = '`~/.claude/projects`'
+kind = 'run'
+command = 'uv run text-wall-breaker history --help'
+pattern = '~/\.claude/projects'
+
+[[fact]]
+doc = '`$CLAUDE_CONFIG_DIR/projects`'
+kind = 'contains'
+source = 'src/text_wall_breaker/history_import.py'
+pattern = 'environ\.get\("CLAUDE_CONFIG_DIR"\)'
+
+[[fact]]
+doc = '`--from DIR`'
+kind = 'run'
+command = 'uv run text-wall-breaker history --help'
+pattern = '--from DIR'
+
+[[fact]]
+doc = '`text-wall-breaker` or `pretty-prompt`'
+kind = 'contains'
+source = 'src/text_wall_breaker/history_import.py'
+pattern = '\(\?:text-wall-breaker\|pretty-prompt\)__'
+
+[[fact]]
+doc = '`imported`'
+kind = 'contains'
+source = 'src/text_wall_breaker/cli.py'
+pattern = '"imported": '
+
+[[fact]]
+doc = '`already_known`'
+kind = 'contains'
+source = 'src/text_wall_breaker/cli.py'
+pattern = '"already_known": '
+
+[[fact]]
+doc = '`skipped`'
+kind = 'contains'
+source = 'src/text_wall_breaker/cli.py'
+pattern = '"skipped": '
+
+[[fact]]
+doc = '`--agent NAME`'
+kind = 'run'
+command = 'uv run text-wall-breaker ask --help'
+pattern = '--agent NAME'
+
+[[fact]]
+doc = '[origin line](how-a-call-works.md#the-origin-line)'
+kind = 'link'
+source = 'docs/how-a-call-works.md'
+fragment = 'the-origin-line'
+
+[[fact]]
+doc = '`--title TEXT` for the browser tab (default: `text-wall-breaker`)'
+kind = 'contains'
+source = 'src/text_wall_breaker/cli.py'
+pattern = '"--title", default="text-wall-breaker"'
+
+[[fact]]
+doc = '[options](../README.md#options)'
+kind = 'link'
+source = 'README.md'
+fragment = 'options'
+
+[[fact]]
+doc = '''`--opener`, `--accent`, `--log-level`, `--no-glossary`,
+`--no-mermaid`, `--no-history`'''
+kind = 'run'
+command = 'uv run text-wall-breaker show --help'
+pattern = 'shared options:[\s\S]*--opener[\s\S]*--accent[\s\S]*--log-level[\s\S]*--no-glossary[\s\S]*--no-mermaid[\s\S]*--no-history'
+
+[[fact]]
+doc = '''goes silent for
+3 minutes'''
+kind = 'contains'
+source = 'src/text_wall_breaker/listener.py'
+pattern = '^ABANDON_SECONDS = 180\.0$'
+
+[[fact]]
+doc = 'loads the page within 30 seconds'
+kind = 'contains'
+source = 'src/text_wall_breaker/listener.py'
+pattern = '^DELIVERY_SECONDS = 30\.0$'
+
+[[fact]]
+doc = '`not_delivered`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = 'class AskResult\([\s\S]*^    not_delivered: '
+
+[[fact]]
+doc = '| 0 | Answered'
+kind = 'contains'
+source = 'src/text_wall_breaker/cli.py'
+pattern = '= 0$'
+
+[[fact]]
+doc = '| 1 | The user pressed Stop'
+kind = 'contains'
+source = 'src/text_wall_breaker/cli.py'
+pattern = 'NOT_ANSWERED = 1$'
+
+[[fact]]
+doc = '| 2 | Bad input'
+kind = 'contains'
+source = 'src/text_wall_breaker/cli.py'
+pattern = 'FAILED = 2$'
+
+[[fact]]
+doc = '| 3 | The page never loaded (`not_delivered`)'
+kind = 'contains'
+source = 'src/text_wall_breaker/cli.py'
+pattern = 'NOT_DELIVERED = 3$'
+
+[[fact]]
+doc = '| 130 | Ended with Ctrl-C'
+kind = 'contains'
+source = 'src/text_wall_breaker/cli.py'
+pattern = 'INTERRUPTED = 130$'
+
+[[fact]]
+doc = '`reason`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = 'class AskResult\([\s\S]*^    reason: '
+
+[[fact]]
+doc = '`stopped`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = 'class AskResult\([\s\S]*^    stopped: '
+
+[[fact]]
+doc = '`selected`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = 'class AskResult\([\s\S]*^    selected: '
+
+[[fact]]
+doc = '`resume`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = 'class AskResult\([\s\S]*^    resume: '
+
+[[exempt]]
+doc = '`jq -e`'
+reason = 'third-party tool: jq'
+
+[[fact]]
+doc = '''if answer=$(text-wall-breaker ask --question "Which environment?" --option staging --option live) &&
+  target=$(jq -er '.selected[0]' <<<"$answer"); then
+  deploy "$target"
+fi'''
+kind = 'run'
+command = 'uv run text-wall-breaker ask --help'
+pattern = '--question TEXT[\s\S]*--option LABEL'
+
+[[fact]]
+doc = '`"allow_free_text": false`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '^    allow_free_text: '
+
+[[surface]]
+name = 'ask options'
+command = 'uv run text-wall-breaker ask --help'
+extract = '--[a-z][a-z-]+'
+
+[[surface.ignore]]
+item = '--help'
+reason = 'argparse built-in'
+
+[[surface]]
+name = 'show options'
+command = 'uv run text-wall-breaker show --help'
+extract = '--[a-z][a-z-]+'
+
+[[surface.ignore]]
+item = '--help'
+reason = 'argparse built-in'
+
+[[surface]]
+name = 'review options'
+command = 'uv run text-wall-breaker review --help'
+extract = '--[a-z][a-z-]+'
+
+[[surface.ignore]]
+item = '--help'
+reason = 'argparse built-in'
+
+[[surface]]
+name = 'history options'
+command = 'uv run text-wall-breaker history --help'
+extract = '--[a-z][a-z-]+'
+
+[[surface.ignore]]
+item = '--help'
+reason = 'argparse built-in'

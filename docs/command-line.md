@@ -106,8 +106,8 @@ either way.
 
 **What is recorded.** The questions with their options, the context above them, your answer,
 how the ask ended, the project, branch, agent label and time. An ask you stopped or closed
-keeps what you had entered, as does one the agent gave up; that one reads "no answer". An ask whose page never loaded is not recorded, and
-neither is the chat of a live session. Images show as their description. `show` and `review`
+keeps what you had entered, as does one the agent gave up; that one reads "no answer". An
+ask whose page never loaded is not recorded, and neither is the chat of a live session. Images show as their description. `show` and `review`
 are not recorded.
 
 **Where.** In `history.db` beside the [log file](../README.md#log-file), a SQLite file only

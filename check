@@ -4,6 +4,8 @@
 set -euo pipefail
 # `uv run` must never relock silently: a drifted uv.lock fails instead of being rewritten.
 export UV_LOCKED=1
+# Every doc with a code span needs a facts file (scripts/check-common.sh, CHECK_FACTS_REQUIRE).
+export CHECK_FACTS_REQUIRE=1
 cd "$(git rev-parse --show-toplevel)"
 # shellcheck source=scripts/check-common.sh
 source scripts/check-common.sh

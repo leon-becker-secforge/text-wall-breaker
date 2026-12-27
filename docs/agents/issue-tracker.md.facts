@@ -1,0 +1,33 @@
+# Facts for docs/agents/issue-tracker.md, checked by scripts/check-facts.py (see docs/developing.md).
+
+[[fact]]
+doc = '''`.scratch/`. The directory is not committed (it is in
+`.gitignore`)'''
+kind = 'contains'
+source = '.gitignore'
+pattern = '^\.scratch/$'
+
+[[exempt]]
+doc = '`.scratch/<effort-slug>/`'
+reason = 'placeholder: a ticket folder'
+
+[[exempt]]
+doc = '`.scratch/<effort-slug>/issues/<NN>-<slug>.md`, numbered from `01`'
+reason = 'placeholder: a ticket path'
+
+[[exempt]]
+doc = '`Status:`'
+reason = 'outside the repo: the tickets are not committed'
+
+[[fact]]
+doc = '`docs/agents/triage-labels.md`'
+kind = 'exists'
+source = 'docs/agents/triage-labels.md'
+
+[[exempt]]
+doc = '`Type:` line and a `Blocked by:`'
+reason = 'outside the repo: the tickets are not committed'
+
+[[exempt]]
+doc = '`## Comments`'
+reason = 'outside the repo: the tickets are not committed'

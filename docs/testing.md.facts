@@ -1,0 +1,211 @@
+# Facts for docs/testing.md, checked by scripts/check-facts.py (see docs/developing.md).
+
+[[fact]]
+doc = './check          # everything CI runs: format, lint, types, tests, extra checks'
+kind = 'contains'
+source = '.github/workflows/ci.yml'
+pattern = 'run: \./check$'
+
+[[fact]]
+doc = './check --fast   # same, minus tests tagged `slow`, and minus the CVE scan'
+kind = 'contains'
+source = 'check'
+pattern = '-m "not slow"[\s\S]*run_common_checks --fast'
+
+[[fact]]
+doc = '`./check`'
+kind = 'exists'
+source = 'check'
+
+[[fact]]
+doc = '`--fast`'
+kind = 'contains'
+source = 'check'
+pattern = '"--fast"'
+
+[[fact]]
+doc = '`uv run pytest tests/test_ask.py -k name`'
+kind = 'exists'
+source = 'tests/test_ask.py'
+
+[[fact]]
+doc = '`git`'
+kind = 'contains'
+source = 'src/text_wall_breaker/gitdiff.py'
+pattern = '\["git", "-C"'
+
+[[fact]]
+doc = '`server.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/server.py'
+
+[[fact]]
+doc = '`show.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/show.py'
+
+[[fact]]
+doc = '`ask.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/ask.py'
+
+[[fact]]
+doc = '`review.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/review.py'
+
+[[fact]]
+doc = '`live.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/live.py'
+
+[[fact]]
+doc = '`cli.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/cli.py'
+
+[[fact]]
+doc = '`history.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/history.py'
+
+[[fact]]
+doc = '`history_import.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/history_import.py'
+
+[[fact]]
+doc = '`history_page.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/history_page.py'
+
+[[fact]]
+doc = '`listener.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/listener.py'
+
+[[fact]]
+doc = '`markdown.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/markdown.py'
+
+[[fact]]
+doc = '`diff.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/diff.py'
+
+[[fact]]
+doc = '`intraline.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/intraline.py'
+
+[[fact]]
+doc = '`highlight.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/highlight.py'
+
+[[fact]]
+doc = '`glossary.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/glossary.py'
+
+[[fact]]
+doc = '`main`'
+kind = 'contains'
+source = 'src/text_wall_breaker/cli.py'
+pattern = '^def main\('
+
+[[fact]]
+doc = '`--opener`'
+kind = 'contains'
+source = 'src/text_wall_breaker/config.py'
+pattern = '"--opener"'
+
+[[fact]]
+doc = '`ask`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '@server\.tool\(name="ask"'
+
+[[fact]]
+doc = '`test_browser.py`'
+kind = 'exists'
+source = 'tests/test_browser.py'
+
+[[fact]]
+doc = '`test_render.py`'
+kind = 'exists'
+source = 'tests/test_render.py'
+
+[[fact]]
+doc = 'Tagged `slow`'
+kind = 'contains'
+source = 'tests/test_browser.py'
+pattern = 'pytest\.mark\.slow'
+
+[[fact]]
+doc = 'the 10 slowest tests'
+kind = 'contains'
+source = 'check'
+pattern = '--durations=10'
+
+[[fact]]
+doc = '`CLAUDE.md`'
+kind = 'exists'
+source = 'CLAUDE.md'
+
+[[exempt]]
+doc = '`geckodriver`'
+reason = 'third-party tool: Selenium'
+
+[[exempt]]
+doc = '`PATH`'
+reason = 'an environment variable of the operating system'
+
+[[fact]]
+doc = '`asciidoctor`'
+kind = 'contains'
+source = 'tests/test_render.py'
+pattern = "require 'asciidoctor'"
+
+[[fact]]
+doc = '(the variable `CI` is set)'
+kind = 'contains'
+source = 'tests/test_browser.py'
+pattern = 'os\.environ\.get\("CI"\)'
+
+[[fact]]
+doc = '`tests/`'
+kind = 'exists'
+source = 'tests'
+
+[[fact]]
+doc = '`tests/support.py`'
+kind = 'exists'
+source = 'tests/support.py'
+
+[[fact]]
+doc = '`tests/conftest.py`'
+kind = 'exists'
+source = 'tests/conftest.py'
+
+[[exempt]]
+doc = '`tmp_path`'
+reason = 'third-party tool: pytest'
+
+[[fact]]
+doc = '| `slow` | Slow or needs an external service | plain `./check`, before releases; skipped by `--fast` |'
+kind = 'contains'
+source = 'pyproject.toml'
+pattern = '"slow: slow or external; skipped by \./check --fast, required before releases"'
+
+[[fact]]
+doc = '`@pytest.mark.slow`'
+kind = 'contains'
+source = 'pyproject.toml'
+pattern = '"slow: '
+
+[[fact]]
+doc = '`docs/agents/local-mcp-testing.md`'
+kind = 'exists'
+source = 'docs/agents/local-mcp-testing.md'

@@ -1,0 +1,36 @@
+# Facts for SECURITY.md, checked by scripts/check-facts.py (see docs/developing.md).
+
+[[fact]]
+doc = '`Host`'
+kind = 'contains'
+source = 'src/text_wall_breaker/listener.py'
+pattern = 'self\.headers\.get\("Host"\) == f"127\.0\.0\.1:'
+
+[[exempt]]
+doc = '''(mount `/proc`
+  with `hidepid=2`)'''
+reason = 'third-party tool: Linux'
+
+[[fact]]
+doc = '`sessionStorage`'
+kind = 'contains'
+source = 'src/text_wall_breaker/assets/draft.js'
+pattern = 'sessionStorage\.setItem\(KEY'
+
+[[fact]]
+doc = 'the Content Security Policy of the generated pages'
+kind = 'contains'
+source = 'src/text_wall_breaker/page.py'
+pattern = 'http-equiv="Content-Security-Policy"'
+
+[[fact]]
+doc = 'the removal of the session token from the log'
+kind = 'contains'
+source = 'src/text_wall_breaker/log.py'
+pattern = 'class _RedactingFormatter'
+
+[[fact]]
+doc = '`--no-mermaid`'
+kind = 'contains'
+source = 'src/text_wall_breaker/config.py'
+pattern = '"--no-mermaid"'

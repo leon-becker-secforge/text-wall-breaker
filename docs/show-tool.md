@@ -71,4 +71,4 @@ didn't reuse an already-open tab (tab reuse is described in
 Acknowledge is clicked, or `{"abandoned": true}` if the tab is closed first. Either
 way, `{"not_delivered": true}` means the page never loaded (see *Result* in [The `ask` tool](ask-tool.md)). A
 one-off page without `wait_for_acknowledge` has no listener to tell, so it always
-reports `opened`.
+reports `opened`. `not_delivered` comes with a `reason` that names the log file.

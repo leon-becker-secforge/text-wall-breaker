@@ -67,7 +67,7 @@ or not the text the diff was made from. `pages` has no file to read, so it never
 A `repo` page for a `.md`, `.markdown`, `.adoc` or `.asciidoc` file also gets a rendered
 view of its new side. The page is cut into chunks, one per rendered block: the source rows
 of the block on the left (every line of the file, with its diff marks) and the block
-rendered on the right. Below 1000px wide a chunk stacks, rows above block. Blocks the diff
+rendered on the right. Below 1000 px wide a chunk stacks, rows above block. Blocks the diff
 does not touch fold into a "N unchanged blocks" bar, except those next to a changed one
 and those with an agent note; the bar opens them. Clicking a block (shift-click extends
 over several) selects the source lines it stands for, lights them up in the diff, and
@@ -90,7 +90,7 @@ a link) comments on the blocks with no quote.
 
 With more than one page, a file list stays in view on the left: one row per file with its
 directory, the current file marked, a comment count, and a pencil where the file has a
-note. A click, the arrow keys or `j`/`k` switch files. Below 900px wide the list becomes a
+note. A click, the arrow keys or `j`/`k` switch files. At 900 px wide or less, the list becomes a
 drawer opened from a bar at the top, which also shows the current file and Prev/Next, so
 the diff keeps the full width. With exactly one page, that chrome is skipped entirely
 rather than shown inert.
@@ -102,7 +102,8 @@ of the diff dims and a box opens under the last selected row for the comment; Ct
 adds it and Esc clears the selection. A comment still open when the review is sent counts
 as well, and picking other lines takes its text along. Opening another file keeps it on its
 lines. In a live session such a comment goes out with the review, not to the agent at once.
-A comment shows under its rows with Edit and Delete until the review is sent. A run may start on a deleted row and end on an added one.
+A comment shows under its rows with Edit and Delete until the review is sent. A run may
+start on a deleted row and end on an added one.
 Selecting text inside the rows also records it as the comment's `quote`.
 
 The agent can explain itself with `notes`, each `{path, side, line, text}` plus optional
@@ -116,6 +117,10 @@ revealed by expansion cannot hold a note.
 Each page has a "Note on this file" box below its diff for a remark about the whole file,
 and an "Overall note" box below the pages holds one for the whole call; neither is tied to
 a line. Once Submit or Stop is sent, nothing accepts further input.
+
+`title` is the browser tab's title (default `Claude Code`). `live: true` opens the review as
+a [live session](live-tool.md); the result is then `live` and an `instruction` instead of an
+outcome.
 
 `agent` (optional) says which agent is asking; see
 [The origin line](how-a-call-works.md#the-origin-line). The project and branch come from
@@ -140,7 +145,7 @@ the argument.
 {"outcome": "approved", "comments": [], "page_notes": [], "overall_note": null}
 {"outcome": "stopped", "stopped": true, "comments": [...], "page_notes": [...], "overall_note": null}
 {"outcome": "abandoned", "abandoned": true, "comments": [...], "page_notes": [...], "overall_note": null}
-{"not_delivered": true}
+{"not_delivered": true, "reason": "..."}
 ```
 
 `outcome` says how the review ended. The page has one button for sending: it reads

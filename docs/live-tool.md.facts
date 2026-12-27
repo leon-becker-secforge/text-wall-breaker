@@ -1,0 +1,381 @@
+# Facts for docs/live-tool.md, checked by scripts/check-facts.py (see docs/developing.md).
+
+[[fact]]
+doc = '`live`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '@server\.tool\(name="live"'
+
+[[fact]]
+doc = '`review`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '@server\.tool\(name="review"'
+
+[[fact]]
+doc = '`ask`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '@server\.tool\(name="ask"'
+
+[[exempt]]
+doc = '''{"session": "ls-1a2b3c4d", "replies": [{"to": "t1", "text": "Fixed.", "done": true}],
+ "refresh": true}'''
+reason = 'example input: its keys are proved by the arguments surface'
+
+[[exempt]]
+doc = '''{"messages": [
+  {"thread": "t2", "path": "src/foo.py", "side": "new", "line": 2, "text": "why 2?", "context": "    return 2"},
+  {"thread": "t1", "text": "Not quite."},
+  {"chat": "Also rename foo to bar."},
+  {"resolved": "t1"}]}'''
+reason = 'example result: its keys are proved by the result surface'
+
+[[exempt]]
+doc = '{"messages": [{"chat": "Does B survive a crash?", "option": "b"}]}'
+reason = 'example result: its keys are proved by the result surface'
+
+[[fact]]
+doc = '`{"live": {"session": "ls-..."}, "instruction": "..."}`'
+kind = 'contains'
+source = 'src/text_wall_breaker/live.py'
+pattern = 'self\.id = "ls-"'
+
+[[fact]]
+doc = '`{"live": {"session": "la-..."}, "instruction": "..."}`'
+kind = 'contains'
+source = 'src/text_wall_breaker/live_ask.py'
+pattern = 'self\.id = "la-"'
+
+[[fact]]
+doc = '`live: true`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '^    live: Annotated'
+
+[[fact]]
+doc = '`session`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '^    session: Annotated'
+
+[[fact]]
+doc = '`replies`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '^    replies: Annotated'
+
+[[fact]]
+doc = '`done`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '^    done: Annotated'
+
+[[fact]]
+doc = '`refresh`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '^    refresh: Annotated'
+
+[[fact]]
+doc = '`pages`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '^    pages: Annotated'
+
+[[fact]]
+doc = '`git_range`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '^    git_range: Annotated'
+
+[[fact]]
+doc = '`paths`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '^    paths: Annotated'
+
+[[fact]]
+doc = '`notes`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '^    notes: Annotated'
+
+[[fact]]
+doc = '`question`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '^    question: Annotated'
+
+[[fact]]
+doc = '`options`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '^    options: Annotated'
+
+[[fact]]
+doc = '`questions`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '^    questions: Annotated'
+
+[[fact]]
+doc = '`to`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '^    to: Annotated'
+
+[[fact]]
+doc = '`instruction`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = 'class AskResult\([\s\S]*^    instruction: '
+
+[[fact]]
+doc = 'The `review_live` tool of earlier versions'
+kind = 'contains'
+source = 'CHANGELOG.md'
+pattern = '^- `review_live` is now `live`'
+
+[[exempt]]
+doc = '`t1`'
+reason = 'a value in the example'
+
+[[exempt]]
+doc = '`t2`'
+reason = 'a value in the example'
+
+[[fact]]
+doc = '`"chat"`'
+kind = 'contains'
+source = 'src/text_wall_breaker/live.py'
+pattern = 'reply\.to != "chat"'
+
+[[fact]]
+doc = '`wait: false`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '^    wait: Annotated'
+
+[[fact]]
+doc = '`{"posted": true, "messages": [...]}`'
+kind = 'contains'
+source = 'src/text_wall_breaker/live_common.py'
+pattern = '\{"posted": True, "messages": '
+
+[[fact]]
+doc = '`chat`'
+kind = 'contains'
+source = 'src/text_wall_breaker/live.py'
+pattern = '\{"chat": text\.strip\(\)\}'
+
+[[fact]]
+doc = '`resolved` means the user resolved `t1`, and `reopened`'
+kind = 'contains'
+source = 'src/text_wall_breaker/live.py'
+pattern = '"resolved" if kind == "resolve" else "reopened"'
+
+[[fact]]
+doc = '`stopped`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = 'class AskResult\([\s\S]*^    stopped: '
+
+[[fact]]
+doc = '`abandoned`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = 'class AskResult\([\s\S]*^    abandoned: '
+
+[[fact]]
+doc = '`threads`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = 'class LiveResult\([\s\S]*^    threads: '
+
+[[fact]]
+doc = '`messages`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = 'class LiveResult\([\s\S]*^    messages: '
+
+[[fact]]
+doc = '`{"id", "path", "side", "line", "resolved", "last"}`'
+kind = 'contains'
+source = 'src/text_wall_breaker/live.py'
+pattern = 'summary\["resolved"\][\s\S]*summary\["last"\]'
+
+[[fact]]
+doc = '`"outdated": true`'
+kind = 'contains'
+source = 'src/text_wall_breaker/live.py'
+pattern = '"outdated": True'
+
+[[fact]]
+doc = '`context`'
+kind = 'contains'
+source = 'src/text_wall_breaker/review.py'
+pattern = '"context"'
+
+[[fact]]
+doc = '`"refresh_dropped": true`'
+kind = 'contains'
+source = 'src/text_wall_breaker/live.py'
+pattern = '"refresh_dropped"\] = True'
+
+[[fact]]
+doc = '''`Tell me about “<label>”.` (or `Tell me about this
+question.`)'''
+kind = 'contains'
+source = 'src/text_wall_breaker/assets/ask_live.js'
+pattern = "'Tell me about “' \\+ next\\.label \\+ '”\\.' : 'Tell me about this question\\.'"
+
+[[fact]]
+doc = '`id`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '^    id: '
+
+[[fact]]
+doc = '`option`'
+kind = 'contains'
+source = 'src/text_wall_breaker/live_ask.py'
+pattern = 'inbox\["option"\]'
+
+[[fact]]
+doc = '`{"from": "operator" | "agent", "text"}`'
+kind = 'contains'
+source = 'src/text_wall_breaker/live_ask.py'
+pattern = '"from": "agent", "text"[\s\S]*'
+
+[[fact]]
+doc = '`{"question", "messages"}`'
+kind = 'contains'
+source = 'src/text_wall_breaker/live_ask.py'
+pattern = '\{"question": question_id or index, "messages": messages\}'
+
+[[fact]]
+doc = '`"refreshed": {"dropped_picks": ["a"]}`'
+kind = 'contains'
+source = 'src/text_wall_breaker/live_ask.py'
+pattern = 'extra\["refreshed"\] = \{"dropped_picks": dropped\}'
+
+[[exempt]]
+doc = 'the option id `a`'
+reason = 'a value in the example'
+
+[[fact]]
+doc = '`refreshed.dropped_picks`'
+kind = 'contains'
+source = 'src/text_wall_breaker/live_ask.py'
+pattern = '\{"dropped_picks": dropped\}'
+
+[[fact]]
+doc = '`sample`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '^    sample: '
+
+[[fact]]
+doc = '1672 px wide or more'
+kind = 'contains'
+source = 'src/text_wall_breaker/assets/ask_live.css'
+pattern = 'min-width: 1672px'
+
+[[fact]]
+doc = '1952 px'
+kind = 'contains'
+source = 'src/text_wall_breaker/assets/ask_live.css'
+pattern = 'max-width: 1951px'
+
+[[fact]]
+doc = '[Live ask](#live-ask)'
+kind = 'link'
+source = 'docs/live-tool.md'
+fragment = 'live-ask'
+
+[[surface]]
+name = 'live result keys'
+command = 'uv run python scripts/tool_surface.py live result'
+extract = '\w+'
+
+[[surface.ignore]]
+item = 'changed_from'
+reason = 'documented with the `ask` and `review` results, which the end of a session returns'
+
+[[surface.ignore]]
+item = 'expanded'
+reason = 'documented with the `ask` and `review` results, which the end of a session returns'
+
+[[surface.ignore]]
+item = 'free_text'
+reason = 'documented with the `ask` and `review` results, which the end of a session returns'
+
+[[surface.ignore]]
+item = 'hint'
+reason = 'documented with the `ask` and `review` results, which the end of a session returns'
+
+[[surface.ignore]]
+item = 'not_delivered'
+reason = 'documented with the `ask` and `review` results, which the end of a session returns'
+
+[[surface.ignore]]
+item = 'outcome'
+reason = 'documented with the `ask` and `review` results, which the end of a session returns'
+
+[[surface.ignore]]
+item = 'overall_note'
+reason = 'documented with the `ask` and `review` results, which the end of a session returns'
+
+[[surface.ignore]]
+item = 'page_notes'
+reason = 'documented with the `ask` and `review` results, which the end of a session returns'
+
+[[surface.ignore]]
+item = 'reason'
+reason = 'documented with the `ask` and `review` results, which the end of a session returns'
+
+[[surface.ignore]]
+item = 'resume'
+reason = 'documented with the `ask` and `review` results, which the end of a session returns'
+
+[[surface.ignore]]
+item = 'selected'
+reason = 'documented with the `ask` and `review` results, which the end of a session returns'
+
+[[surface.ignore]]
+item = 'visits'
+reason = 'documented with the `ask` and `review` results, which the end of a session returns'
+
+[[surface]]
+name = 'live arguments'
+command = 'uv run python scripts/tool_surface.py live arguments'
+extract = '\w+'
+
+[[surface.ignore]]
+item = 'blurb'
+reason = 'a key of an option, page or note, documented with `ask` and `review`'
+
+[[surface.ignore]]
+item = 'body'
+reason = 'a key of an option, page or note, documented with `ask` and `review`'
+
+[[surface.ignore]]
+item = 'caveat'
+reason = 'a key of an option, page or note, documented with `ask` and `review`'
+
+[[surface.ignore]]
+item = 'end_line'
+reason = 'a key of an option, page or note, documented with `ask` and `review`'
+
+[[surface.ignore]]
+item = 'end_side'
+reason = 'a key of an option, page or note, documented with `ask` and `review`'
+
+[[surface.ignore]]
+item = 'recommended'
+reason = 'a key of an option, page or note, documented with `ask` and `review`'
+
+[[surface.ignore]]
+item = 'selected'
+reason = 'a key of an option, page or note, documented with `ask` and `review`'

@@ -1,0 +1,25 @@
+# Facts for docs/agents/triage-labels.md, checked by scripts/check-facts.py (see docs/developing.md).
+
+[[exempt]]
+doc = '`Status:`'
+reason = 'outside the repo: the tickets are not committed'
+
+[[exempt]]
+doc = '`needs-triage`'
+reason = 'a label used in tickets, which are not committed'
+
+[[exempt]]
+doc = '`needs-info`'
+reason = 'a label used in tickets, which are not committed'
+
+[[exempt]]
+doc = '`ready-for-agent`'
+reason = 'a label used in tickets, which are not committed'
+
+[[exempt]]
+doc = '`ready-for-human`'
+reason = 'a label used in tickets, which are not committed'
+
+[[exempt]]
+doc = '`wontfix`'
+reason = 'a label used in tickets, which are not committed'

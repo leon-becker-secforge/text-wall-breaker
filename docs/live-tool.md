@@ -40,8 +40,12 @@ optional refresh, then blocks until the user sends something:
 
 In this example, `t1` is the thread the reply goes to (`"chat"` addresses the chat),
 `done` asks the user to resolve the thread, and `refresh` diffs the repository again. A
-session opened with `pages` sends replacement `pages` instead. `wait: false` posts and
-returns at once, for acknowledging a request before long work.
+session opened with `pages` sends replacement `pages` instead. `git_range` and `paths`
+replace the ones the session was opened with, and imply `refresh`. With a refresh, `notes`
+replaces the agent's notes on the pages they name. All of these mean what they mean in
+[`review`](review-tool.md). `wait: false`
+posts and returns `{"posted": true, "messages": [...]}` at once, for acknowledging a request
+before long work.
 
 A call returns what the user sent since the last one:
 
@@ -55,7 +59,7 @@ A call returns what the user sent since the last one:
 
 In this example, `t2` is a new thread with the same fields as a `review` comment. `t1`
 gets a further message from the user. The `chat` entry is a request about the whole
-change. `resolved` means the user resolved `t1`.
+change. `resolved` means the user resolved `t1`, and `reopened` that they opened it again.
 
 A thread is a comment the user sent to the agent with "Ask the agent now" switched on in
 the comment box; other comments are not sent to the agent and only reach the report.
@@ -118,7 +122,8 @@ live: its page has no bubble, and `live: true` fails.
 
 An ask with one question can change its options while the session runs. A `live` call
 with `options` (all of them, replacing the old ones) and optionally a new `question`
-reloads the page. The user's pick and typed text stay where the option id still exists. The
+reloads the page. The options take the same keys as in [`ask`](ask-tool.md). The user's pick and
+typed text stay where the option id still exists. The
 call returns `"refreshed": {"dropped_picks": ["a"]}`, in this example the option id `a`
 was picked and no longer exists. The chat stays; a message about an option that no longer
 exists shows it as quoted and struck through. `question` and `options` fail for an ask with

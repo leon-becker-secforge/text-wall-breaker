@@ -1,0 +1,17 @@
+# Facts for docs/agents/styling.md, checked by scripts/check-facts.py (see docs/developing.md).
+
+[[fact]]
+doc = '`local-mcp-testing.md`'
+kind = 'exists'
+source = 'docs/agents/local-mcp-testing.md'
+
+[[fact]]
+doc = '`page.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/page.py'
+
+[[fact]]
+doc = '(`data-theme="light"` and `"dark"`)'
+kind = 'contains'
+source = 'src/text_wall_breaker/page.py'
+pattern = '_THEME_STATES = \("light", "dark"\)[\s\S]*data-theme="\{theme\}"'

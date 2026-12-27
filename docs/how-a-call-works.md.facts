@@ -1,0 +1,159 @@
+# Facts for docs/how-a-call-works.md, checked by scripts/check-facts.py (see docs/developing.md).
+
+[[fact]]
+doc = '`ask`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '@server\.tool\(name="ask"'
+
+[[fact]]
+doc = '`show`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '@server\.tool\(name="show"'
+
+[[fact]]
+doc = '`review`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '@server\.tool\(name="review"'
+
+[[fact]]
+doc = '`live`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '@server\.tool\(name="live"'
+
+[[fact]]
+doc = 'within about 1.5 seconds, no new tab'
+kind = 'contains'
+source = 'src/text_wall_breaker/assets/show.html'
+pattern = '\}, 1500\);'
+
+[[fact]]
+doc = 'on `127.0.0.1`'
+kind = 'contains'
+source = 'src/text_wall_breaker/listener.py'
+pattern = '_Server\(\("127\.0\.0\.1", 0\)'
+
+[[fact]]
+doc = '`secrets.token_hex(16)`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = 'token = secrets\.token_hex\(16\)'
+
+[[fact]]
+doc = 'if none has after 4 seconds'
+kind = 'contains'
+source = 'src/text_wall_breaker/listener.py'
+pattern = '^REUSE_GRACE_SECONDS = 4\.0$'
+
+[[fact]]
+doc = 'if none does within 30 seconds'
+kind = 'contains'
+source = 'src/text_wall_breaker/listener.py'
+pattern = '^DELIVERY_SECONDS = 30\.0$'
+
+[[fact]]
+doc = '`not_delivered`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = 'class AskResult\([\s\S]*^    not_delivered: '
+
+[[fact]]
+doc = 'gets HTTP 409'
+kind = 'contains'
+source = 'src/text_wall_breaker/listener.py'
+pattern = 'respond\(409, '
+
+[[fact]]
+doc = '`progress`'
+kind = 'contains'
+source = 'src/text_wall_breaker/listener.py'
+pattern = '"progress"'
+
+[[fact]]
+doc = '`sessionStorage`'
+kind = 'contains'
+source = 'src/text_wall_breaker/assets/draft.js'
+pattern = 'sessionStorage\.setItem\(KEY'
+
+[[fact]]
+doc = '`localStorage`'
+kind = 'contains'
+source = 'src/text_wall_breaker/assets/show.html'
+pattern = 'localStorage\.setItem\(THEME_KEY'
+
+[[exempt]]
+doc = '`file://`'
+reason = 'a URL scheme'
+
+[[exempt]]
+doc = '''origin as
+`null`, so an `Origin` check'''
+reason = 'browser behaviour'
+
+[[exempt]]
+doc = '`no-text-wall`'
+reason = 'outside the repo: a skill'
+
+[[exempt]]
+doc = '`INTERACTIVE.md`'
+reason = 'outside the repo: a file of the no-text-wall skill'
+
+[[fact]]
+doc = '`assets/base.css`'
+kind = 'exists'
+source = 'src/text_wall_breaker/assets/base.css'
+
+[[fact]]
+doc = 'webshop › fix_login · Reviewer subagent, login fix'
+kind = 'contains'
+source = 'src/text_wall_breaker/origin.py'
+pattern = 'Reviewer subagent, login fix'
+
+[[fact]]
+doc = '`project`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '^    project: '
+
+[[fact]]
+doc = '`repo`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '^    repo: Annotated'
+
+[[exempt]]
+doc = '`<project>/.claude/worktrees/<name>`'
+reason = 'third-party tool: the folder Claude Code puts worktrees in'
+
+[[fact]]
+doc = '`(worktree)`'
+kind = 'contains'
+source = 'src/text_wall_breaker/origin.py'
+pattern = '" \(worktree\)"'
+
+[[fact]]
+doc = '`agent`'
+kind = 'contains'
+source = 'src/text_wall_breaker/origin.py'
+pattern = '^AGENT_DESCRIPTION = '
+
+[[fact]]
+doc = 'at most 80 characters'
+kind = 'contains'
+source = 'src/text_wall_breaker/origin.py'
+pattern = '^AGENT_MAX_CHARS = 80$'
+
+[[fact]]
+doc = '`Reviewer subagent, login fix`'
+kind = 'contains'
+source = 'src/text_wall_breaker/origin.py'
+pattern = 'Reviewer subagent, login fix'
+
+[[fact]]
+doc = 'The tab icon is a brick wall that shows where the page stands'
+kind = 'contains'
+source = 'src/text_wall_breaker/page.py'
+pattern = '^_STAGES = \("plain", "waiting", "sent", "stopped", "expired"\)$'

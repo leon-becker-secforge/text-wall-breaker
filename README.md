@@ -38,14 +38,24 @@ More documents cover what applies to several tools and to the project:
 - [The command line](docs/command-line.md): `ask`, `show` and `review` from a shell, without MCP.
 - [Markdown subset](docs/markdown-subset.md): what a page renders and how images and links resolve.
 - [How a call works](docs/how-a-call-works.md): the loopback listener, the shared tab and timeouts.
-- [Developing](docs/developing.md): running the tests.
+- [Developing](docs/developing.md): setting up a checkout and running the checks.
+- [Testing](docs/testing.md): how the tests are built.
+- [Glossary](GLOSSARY.md), [changelog](CHANGELOG.md), [design decisions](docs/adr/) and the
+  [security policy](SECURITY.md).
+
+## Requirements
+
+- [uv](https://docs.astral.sh/uv/), which also fetches a fitting Python: 3.13.6 or newer, since
+  older releases have CVE-2025-6069 (a slowdown in the HTML parser that renders `review`'s
+  AsciiDoc view). A checkout runs on the version in `.python-version`, the newest stable one.
+- A desktop with a browser, see the table of platforms under [Installing](#installing).
+- git 2.40 or newer, for `review` with `repo`.
+- Optional: Ruby with the `asciidoctor` gem, for `review`'s rendered view of AsciiDoc files.
 
 ## Installing
 
-Every way below runs it with [uv](https://docs.astral.sh/uv/), which also fetches a fitting
-Python: 3.13.6 or newer, since older releases have CVE-2025-6069 (a slowdown in the HTML
-parser that renders `review`'s AsciiDoc view). A checkout runs on the version in
-`.python-version`, the newest stable one. `review` with `repo` needs git 2.40 or newer.
+This README describes the checkout it is in. What the newest release does not have yet is
+under "Unreleased" in the [changelog](CHANGELOG.md).
 
 Register it with Claude Code, from a checkout of this repository:
 
@@ -213,3 +223,7 @@ The project welcomes bug reports and ideas as
 should name the text-wall-breaker version, the operating system and the browser.
 The repository has pull requests turned off. Report a security issue privately, as
 described in [SECURITY.md](SECURITY.md).
+
+## License and credits
+
+[MIT](LICENSE). Third-party material and its licenses are listed in [NOTICE](NOTICE).

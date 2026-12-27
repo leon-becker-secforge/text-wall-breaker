@@ -1,0 +1,177 @@
+# Facts for docs/agents/coding-standard.md, checked by scripts/check-facts.py (see docs/developing.md).
+
+[[fact]]
+doc = '`CLAUDE.md`'
+kind = 'exists'
+source = 'CLAUDE.md'
+
+[[fact]]
+doc = '"Deviations from the standard"'
+kind = 'contains'
+source = 'CLAUDE.md'
+pattern = '^## Deviations from the standard$'
+
+[[fact]]
+doc = '`@dataclass(frozen=True, slots=True, kw_only=True)`'
+kind = 'contains'
+source = 'src/text_wall_breaker/**/*.py'
+pattern = '@dataclass\(frozen=True, slots=True, kw_only=True\)'
+
+[[fact]]
+doc = '`TypedDict`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = '\(TypedDict, total=False\)'
+
+[[fact]]
+doc = '''`Any`, `cast(`,
+  `# type: ignore`, `# ty: ignore`, `# noqa`'''
+kind = 'contains'
+source = 'scripts/check-common.sh'
+pattern = 'Checked: Python `# type: ignore`, `# ty: ignore`, `# noqa`, `Any`'
+
+[[fact]]
+doc = '`scripts/check-common.sh`'
+kind = 'exists'
+source = 'scripts/check-common.sh'
+
+[[fact]]
+doc = '''Python `Any` may be justified once per file with a
+  `# Any: <reason>` comment in the first 15 lines'''
+kind = 'contains'
+source = 'scripts/check-common.sh'
+pattern = 'head -n 15 "\$f"'
+
+[[exempt]]
+doc = '`from exc` or `from None`'
+reason = 'Python syntax'
+
+[[fact]]
+doc = '`main`'
+kind = 'contains'
+source = 'src/text_wall_breaker/cli.py'
+pattern = '^def main\('
+
+[[fact]]
+doc = '`logging.getLogger("text_wall_breaker")`'
+kind = 'contains'
+source = 'src/text_wall_breaker/log.py'
+pattern = '^logger = logging\.getLogger\("text_wall_breaker"\)'
+
+[[fact]]
+doc = '`src/`'
+kind = 'exists'
+source = 'src'
+
+[[fact]]
+doc = '`uv.lock`'
+kind = 'exists'
+source = 'uv.lock'
+
+[[fact]]
+doc = '`UV_LOCKED=1` in `./check`'
+kind = 'contains'
+source = 'check'
+pattern = '^export UV_LOCKED=1$'
+
+[[fact]]
+doc = 'line length 100'
+kind = 'value'
+source = 'pyproject.toml'
+key = 'tool.ruff.line-length'
+expect = '100'
+
+[[fact]]
+doc = '`E F I UP B SIM RUF ARG PTH S D BLE T20`'
+kind = 'contains'
+source = 'pyproject.toml'
+pattern = '^select = \["E", "F", "I", "UP", "B", "SIM", "RUF", "ARG", "PTH", "S", "D", "BLE", "T20"\]$'
+
+[[fact]]
+doc = '`ty`'
+kind = 'contains'
+source = 'check'
+pattern = 'uv run ty check'
+
+[[fact]]
+doc = 'Ruff and ty are pinned exactly'
+kind = 'contains'
+source = 'pyproject.toml'
+pattern = '"ruff==[\s\S]*"ty=='
+
+[[fact]]
+doc = '`# ty: ignore[rule] - reason`'
+kind = 'contains'
+source = 'scripts/check-common.sh'
+pattern = '# ty: ignore\[[a-z-]+\] - '
+
+[[fact]]
+doc = '`pyproject.toml`'
+kind = 'exists'
+source = 'pyproject.toml'
+
+[[exempt]]
+doc = '`git blame`'
+reason = 'third-party tool: git'
+
+[[fact]]
+doc = '`docs/testing.md`'
+kind = 'exists'
+source = 'docs/testing.md'
+
+[[fact]]
+doc = '`docs/`'
+kind = 'exists'
+source = 'docs'
+
+[[fact]]
+doc = '`CHANGELOG.md`'
+kind = 'exists'
+source = 'CHANGELOG.md'
+
+[[fact]]
+doc = '`GLOSSARY.md`'
+kind = 'exists'
+source = 'GLOSSARY.md'
+
+[[fact]]
+doc = '`docs/agents/`'
+kind = 'exists'
+source = 'docs/agents'
+
+[[fact]]
+doc = '`docs/agents/scopes.md`'
+kind = 'exists'
+source = 'docs/agents/scopes.md'
+
+[[fact]]
+doc = '`scripts/check-facts.py`'
+kind = 'exists'
+source = 'scripts/check-facts.py'
+
+[[exempt]]
+doc = '`docs/adr/NNNN-decision.md`'
+reason = 'placeholder: the naming pattern of an ADR'
+
+[[fact]]
+doc = '`_Avoid_:`'
+kind = 'contains'
+source = 'GLOSSARY.md'
+pattern = '^_Avoid_:'
+
+[[exempt]]
+doc = '`<doc>.md.facts`'
+reason = 'placeholder: the naming pattern of a facts file'
+
+[[exempt]]
+doc = '`main`; `prototype/<name>`'
+reason = 'a convention for branch names'
+
+[[exempt]]
+doc = '`Co-Authored-By:`'
+reason = 'a git trailer, a convention of the commit history'
+
+[[fact]]
+doc = '`./check`'
+kind = 'exists'
+source = 'check'

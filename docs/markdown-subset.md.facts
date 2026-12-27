@@ -1,0 +1,118 @@
+# Facts for docs/markdown-subset.md, checked by scripts/check-facts.py (see docs/developing.md).
+
+[[fact]]
+doc = '''(with `:--`/`:-:`/`--:`
+alignment)'''
+kind = 'contains'
+source = 'src/text_wall_breaker/markdown.py'
+pattern = '^_TABLE_SEPARATOR_CELL = re\.compile\(r"\^:\?-\+:\?\$"\)'
+
+[[fact]]
+doc = '` ```diff `'
+kind = 'contains'
+source = 'src/text_wall_breaker/markdown.py'
+pattern = 'if language == "diff":'
+
+[[exempt]]
+doc = '`+`/`-` markers per line'
+reason = 'diff syntax'
+
+[[fact]]
+doc = '` ```mermaid `'
+kind = 'contains'
+source = 'src/text_wall_breaker/markdown.py'
+pattern = 'if language == "mermaid" and mermaid_enabled\(\):'
+
+[[fact]]
+doc = '`--no-mermaid`'
+kind = 'contains'
+source = 'src/text_wall_breaker/config.py'
+pattern = '"--no-mermaid"'
+
+[[fact]]
+doc = '''loads a pinned build from
+jsDelivr'''
+kind = 'contains'
+source = 'src/text_wall_breaker/page.py'
+pattern = '^_MERMAID_SRC = "https://cdn\.jsdelivr\.net/npm/mermaid@\d+\.\d+\.\d+/'
+
+[[fact]]
+doc = 'its integrity hash'
+kind = 'contains'
+source = 'src/text_wall_breaker/page.py'
+pattern = '^_MERMAID_INTEGRITY = "sha384-'
+
+[[fact]]
+doc = '`review`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '@server\.tool\(name="review"'
+
+[[fact]]
+doc = '`ask`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '@server\.tool\(name="ask"'
+
+[[fact]]
+doc = '`show`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '@server\.tool\(name="show"'
+
+[[fact]]
+doc = '`[mermaid]` or `[source,mermaid]`'
+kind = 'contains'
+source = 'src/text_wall_breaker/adoc_lines.rb'
+pattern = "node\\.style == 'mermaid' \\|\\| \\(node\\.style == 'source' && node\\.attr\\('language'\\) == 'mermaid'\\)"
+
+[[exempt]]
+doc = '`<script>`'
+reason = 'an HTML tag in an example'
+
+[[exempt]]
+doc = '''`file://` URL or
+bare (`/...` or `~/...`)'''
+reason = 'path forms, shown by the example below'
+
+[[exempt]]
+doc = '''![the current layout](file:///home/you/shot.png)
+![the current layout](/home/you/shot.png)'''
+reason = 'an example'
+
+[[fact]]
+doc = '''`http`, `https`, `file`, `mailto`
+and `data:image/`'''
+kind = 'contains'
+source = 'src/text_wall_breaker/markdown.py'
+pattern = '^_SAFE_SCHEMES = \("http://", "https://", "file://", "mailto:", "data:image/"\)$'
+
+[[exempt]]
+doc = '(`http`/`https`)'
+reason = 'a URL scheme'
+
+[[exempt]]
+doc = '`file://`'
+reason = 'a URL scheme'
+
+[[exempt]]
+doc = '`javascript:`'
+reason = 'a URL scheme'
+
+[[fact]]
+doc = '`file:` or `data:`'
+kind = 'contains'
+source = 'src/text_wall_breaker/page.py'
+pattern = "img-src 'self' data: blob: file:"
+
+[[fact]]
+doc = '` ```diff `/` ```code ` fence'
+kind = 'contains'
+source = 'src/text_wall_breaker/page.py'
+pattern = 'def _needs_wide_layout\([\s\S]*?"""Return True if any rendered fragment carries a ```diff/code fence or a table'
+
+[[fact]]
+doc = '`sample`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '^    sample: '

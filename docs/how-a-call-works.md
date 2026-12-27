@@ -61,7 +61,8 @@ blocked wall (stopped), rubble (the call ended without an answer), and a whole w
 page that waits for nothing.
 
 The last chosen light/dark theme is remembered across processes and browser profiles (a
-small state file, not just the browser's own `localStorage`) and baked into the very first paint rather than corrected after the fact by script.
+small state file, not just the browser's own `localStorage`) and baked into the very first
+paint rather than corrected after the fact by script.
 
 The token is the whole of the authentication: a `file://` page reports its origin as
 `null`, so an `Origin` check cannot tell our page from any other local page that guessed

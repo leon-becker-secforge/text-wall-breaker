@@ -42,8 +42,8 @@ A change is done when plain `./check` is green. A single test: `uv run pytest te
 `./check` prints the suite time and the 10 slowest tests; a test over 1 s says why in its
 docstring.
 
-Current numbers: serial suite 115 s (2026-12-27), 30 s of it in Firefox. Tests are not run in parallel yet, see
-`CLAUDE.md`, Deviations.
+Current numbers: serial suite 115 s (2026-12-27), 30 s of it in Firefox. Tests are not run in
+parallel yet, see `CLAUDE.md`, Deviations.
 
 ## What it needs
 

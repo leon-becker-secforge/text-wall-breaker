@@ -2,7 +2,7 @@
 # Shared checks for the repo's ./check. Copy to scripts/check-common.sh; the language check
 # script sources it and calls run_common_checks. Every check_* function prints a clear message
 # and returns non-zero on failure. A missing optional tool (gitleaks, osv-scanner, uv, dart)
-# warns and skips locally, but secrets and CVE scans FAIL when CI=true.
+# warns and skips locally, but shellcheck, secrets and CVE scans FAIL when CI=true.
 # Files are enumerated with `git ls-files`, so untracked and ignored files are not checked.
 #
 # ESCAPE HATCH CONVENTION (check_escape_hatches)
@@ -27,8 +27,10 @@
 #       // ignore: avoid_print // CLI output is the product
 #       // ignore_for_file: avoid_dynamic_calls // generated code
 #   - Scala scalafix suppressions: `// scalafix:ok DisableSyntax.<rule> - reason`.
-# Checked: Python `# type: ignore`, `# ty: ignore`, `# noqa`, `Any`, `cast(`; Dart `dynamic`,
-# ` as ` casts (not import/export lines, strings or comments), `// ignore:`,
+# Checked: Python `# type: ignore`, `# ty: ignore`, `# noqa`, `Any` (as a type token only:
+# after `:`, `->`, `[`, `(`, `,`, `|` or `=`, or alone on a continuation line; the word in prose
+# passes), `cast(` (a bare call or `typing.cast(`; a `.cast(` method passes); Dart `dynamic`,
+# ` as ` casts (also a line that starts with `as`; not import/export lines, strings or comments), `// ignore:`,
 # `// ignore_for_file:`; Scala `asInstanceOf`, `@nowarn`, `scalafix:ok`. Import lines and
 # comment-only lines are exempt. A hatch word inside a string or docstring also trips the
 # check; reword the text.
@@ -41,6 +43,11 @@
 #   SIZE_LIMIT     file-size warning threshold (default 600).
 #   CHECK_EXCLUDE  extended regex on repo-relative paths, excluded from the emdash and
 #                  escape-hatch checks. Typical: '(^|/)CHANGELOG\.md$|^docs/adr/|^issues/(done|closed)/'
+#   CHECK_FACTS_REQUIRE  1 = strict doc facts: every Markdown doc with a code span needs a
+#                  <doc>.md.facts file (ADRs, CHANGELOG, GLOSSARY.md, .scratch/, .claude/ and the paths of
+#                  .facts-exclude excepted). The
+#                  language ./check templates set it for new repos; a repo that is still
+#                  adopting facts leaves it unset and adds it once every doc is covered.
 #   .check-exclude optional repo file, one extended regex per line (blank lines and lines
 #                  starting with # ignored), read automatically and combined with CHECK_EXCLUDE.
 set -euo pipefail
@@ -82,7 +89,7 @@ _tracked_checked() {
     | { if [ -n "$rx" ]; then grep -Ev -- "$rx" || true; else cat; fi; } \
     | while IFS= read -r f; do
         [ -f "$f" ] || continue
-        head -n 5 "$f" | grep -qE 'GENERATED|[Gg]enerated by' && continue
+        grep -qE 'GENERATED|[Gg]enerated by' < <(head -n 5 "$f") && continue
         printf '%s\n' "$f"
       done || true
 }
@@ -132,6 +139,9 @@ check_escape_hatches() {
   scala="$(_tracked_checked '\.(scala|sc|mill)$')"
   local W='(^|[^A-Za-z0-9_])'   # word start
   local E='([^A-Za-z0-9_]|$)'   # word end
+  # Python Any as a type token, not as a word in prose; cast as a bare or typing.cast call.
+  local ANY='([:[(,|=]|->)[[:space:]]*Any([^A-Za-z0-9_]|$)|^[[:space:]]*Any[[:space:]]*([,|)]|[]]|$)'
+  local CAST='(^|[^A-Za-z0-9_.])cast[(]|typing[.]cast[(]'
   local cmt_or_import='^[[:space:]]*(#|//|/[*]|[*]|(from|import|export|part)[[:space:]])'
 
   # Python tool pragmas: need " - reason" after the pragma.
@@ -142,18 +152,18 @@ check_escape_hatches() {
   pyany=""
   while IFS= read -r f; do
     [ -f "$f" ] || continue
-    head -n 15 "$f" | grep -qE '^[[:space:]]*#[[:space:]]*Any:[[:space:]]*[^[:space:]]' && continue
+    grep -qE '^[[:space:]]*#[[:space:]]*Any:[[:space:]]*[^[:space:]]' < <(head -n 15 "$f") && continue
     pyany+="$f"$'\n'
   done <<< "$py"
-  out="$(printf '%s' "$pyany" | _scan "${W}Any${E}" '#[[:space:]]*Any:[[:space:]]*[^[:space:]]' "$cmt_or_import" 0)"
+  out="$(printf '%s' "$pyany" | _scan "$ANY" '#[[:space:]]*Any:[[:space:]]*[^[:space:]]' "$cmt_or_import" 0)"
   hits+="${out:+$out$'\n'}"
-  out="$(printf '%s\n' "$py" | _scan "${W}cast[(]" '#[[:space:]]*cast:[[:space:]]*[^[:space:]]' "$cmt_or_import|def[[:space:]]+cast[(]" 0)"
+  out="$(printf '%s\n' "$py" | _scan "$CAST" '#[[:space:]]*cast:[[:space:]]*[^[:space:]]' "$cmt_or_import|def[[:space:]]+cast[(]" 0)"
   hits+="${out:+$out$'\n'}"
   # Dart dynamic: "// dynamic: reason".
   out="$(printf '%s\n' "$dart" | _scan "${W}dynamic${E}" '//[[:space:]]*dynamic:[[:space:]]*[^[:space:]]' "$cmt_or_import" 0)"
   hits+="${out:+$out$'\n'}"
   # Dart casts: "// as: reason". Strings and trailing comments are stripped before matching.
-  out="$(printf '%s\n' "$dart" | _scan '[^[:space:]][[:space:]]+as[[:space:]]' '//[[:space:]]*as:[[:space:]]*[^[:space:]]' "$cmt_or_import" 1)"
+  out="$(printf '%s\n' "$dart" | _scan '([^[:space:]][[:space:]]+|^[[:space:]]*)as[[:space:]]' '//[[:space:]]*as:[[:space:]]*[^[:space:]]' "$cmt_or_import" 1)"
   hits+="${out:+$out$'\n'}"
   # Dart ignore pragmas: "// ignore: rules // reason".
   out="$(printf '%s\n' "$dart" | _scan '//[[:space:]]*ignore(_for_file)?:' \
@@ -177,7 +187,8 @@ check_escape_hatches() {
   echo "ok: every escape hatch has a reason"
 }
 
-# Warn only. Source files, not generated ones; test files are exempt (rules/tests.md).
+# Warn only. Source files, not generated ones; test files are exempt (rules/tests.md), and so is
+# the vendored scripts/check-facts.py, a verbatim copy whose source of truth is the checkable-docs skill.
 check_file_size() {
   local f n big=0
   while IFS= read -r f; do
@@ -188,7 +199,7 @@ check_file_size() {
       big=1
     fi
   done < <(_tracked '\.(py|pyi|dart|scala|sc|mill|sh|js|mjs|ts|tsx|rs|go|java|c|h|cpp)$' \
-    | grep -Ev '(^|/)tests?/|_test\.(py|dart)$|Test\.scala$' || true)
+    | grep -Ev '(^|/)tests?/|_test\.(py|dart)$|Test\.scala$|^scripts/check-facts\.py$' || true)
   [ "$big" -eq 0 ] && echo "ok: no source file over $SIZE_LIMIT lines"
   return 0
 }
@@ -204,6 +215,11 @@ check_md_links() {
     while IFS= read -r target; do
       [ -n "$target" ] || continue
       target="${target%% *}"          # drop an optional "title"
+      # A guide is handed out without the repo (rules/docs.md), so it links only to the web.
+      case "$md:$target" in
+        docs/guides/*:http://*|docs/guides/*:https://*|docs/guides/*:mailto:*|docs/guides/*:'#'*) ;;
+        docs/guides/*) bad+="$md: a guide links into the repo -> $target"$'\n'; continue ;;
+      esac
       case "$target" in
         http://*|https://*|mailto:*|'#'*|/*) continue ;;
       esac
@@ -215,11 +231,35 @@ check_md_links() {
     done <<< "$links"
   done < <(_tracked '\.md$')
   if [ -n "$bad" ]; then
-    _fail "relative markdown links point to missing files:"
+    _fail "relative markdown links point to missing files, or a guide links into the repo:"
     printf '%s' "$bad" >&2
     return 1
   fi
   echo "ok: markdown links resolve"
+}
+
+# Verifies every <doc>.md.facts file against its doc and the repo (scripts/check-facts.py, a
+# verbatim copy of ~/.claude/skills/checkable-docs/scripts/check-facts.py). A repo adopts the
+# check by copying the script; without it the group passes and says so, unless
+# CHECK_FACTS_REQUIRE=1 asks for strict facts, which then fails. Needs python3 >= 3.11, which a
+# missing interpreter treats like a missing scanner: warn locally, fail in CI.
+check_facts() {
+  local args=()
+  [ "${CHECK_FACTS_REQUIRE:-}" = "1" ] && args+=(--require-facts)
+  if [ ! -f scripts/check-facts.py ]; then
+    if [ "${#args[@]}" -gt 0 ]; then
+      _fail "CHECK_FACTS_REQUIRE=1 but scripts/check-facts.py is missing: copy it from the checkable-docs skill"
+      return 1
+    fi
+    echo "ok: scripts/check-facts.py not present, docs are not fact-checked"
+    return 0
+  fi
+  if ! _have python3 || ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then
+    _missing_tool "python3 >= 3.11" "the doc facts check"
+    return $?
+  fi
+  # The ${args[@]+...} form keeps an empty array safe under `set -u` on bash older than 4.4.
+  python3 -I scripts/check-facts.py ${args[@]+"${args[@]}"}
 }
 
 # A missing scanner warns and skips locally, but fails in CI so the scan cannot silently vanish.
@@ -234,11 +274,44 @@ _missing_tool() {
 
 # Dockerized fallbacks for the scanners, used when the binary is not installed. Versions match
 # the pinned binaries in .github/workflows/ci.yml; images are pinned by digest, tag beside it.
+# Bump the digests and the versions in ci.yml together; there is no automatic comparison.
 GITLEAKS_IMAGE="ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f" # v8.30.1
+SHELLCHECK_IMAGE="koalaman/shellcheck@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149" # v0.12.0
 OSV_IMAGE="ghcr.io/google/osv-scanner@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde" # v2.7.1
 
 # True when docker can run containers; the daemon may be down even if the CLI exists.
 _have_docker() { _have docker && docker info >/dev/null 2>&1; }
+
+# Lints tracked shell files: by suffix, or by a sh or bash shebang when there is no suffix. The
+# verbatim scripts/check-common.sh is left out (_tracked), its source is linted instead.
+check_shell() {
+  local f files=() cmd=(shellcheck)
+  while IFS= read -r f; do
+    [ -f "$f" ] || continue
+    case "${f##*/}" in
+      *.sh|*.bash) files+=("$f") ;;
+      *.*) ;;
+      *) grep -qaE '^#!.*[/ ](ba)?sh( |$)' < <(head -n 1 "$f") && files+=("$f") ;;
+    esac
+  done < <(_tracked '(^|/)[^/.]+$|\.(sh|bash)$|(^|/)\.githooks/')
+  if [ "${#files[@]}" -eq 0 ]; then
+    echo "ok: no shell files"
+    return 0
+  fi
+  if ! _have shellcheck; then
+    if ! _have_docker; then
+      _missing_tool shellcheck "shell lint"
+      return $?
+    fi
+    cmd=(docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/mnt:ro" -w /mnt "$SHELLCHECK_IMAGE")
+  fi
+  # -x follows `source`; style and info findings stay out.
+  if ! "${cmd[@]}" -x --severity=warning -- "${files[@]}"; then
+    _fail "shellcheck reported problems (see above)"
+    return 1
+  fi
+  echo "ok: ${#files[@]} shell files linted"
+}
 
 check_secrets() {
   local use_docker=0
@@ -284,7 +357,7 @@ check_cve() {
     else
       args+=(-L "$f")
     fi
-  done < <(git ls-files -z | tr '\0' '\n' | grep -E '(^|/)(uv\.lock|pubspec\.lock)$' || true)
+  done < <(git ls-files -z | tr '\0' '\n' | grep -E '(^|/)(uv\.lock|pubspec\.lock|pnpm-lock\.yaml)$' || true)
   if [ "${#args[@]}" -eq 0 ]; then
     _note "no lockfile osv-scanner understands (Mill/Scala is not covered)"
     return 0
@@ -316,6 +389,15 @@ check_lock_sync() {
       || { _fail "$dir/pubspec.lock is out of sync: run 'dart pub get'"; rc=1; }
     did=1
   done < <(git ls-files -z | tr '\0' '\n' | grep -E '(^|/)pubspec\.yaml$' || true)
+  while IFS= read -r f; do
+    dir="$(dirname "$f")"
+    [ -f "$dir/package.json" ] || continue
+    _have pnpm || { _warn "pnpm not installed, lock check skipped"; return "$rc"; }
+    # --lockfile-only: resolve against the lockfile without touching node_modules.
+    (cd "$dir" && pnpm install --frozen-lockfile --lockfile-only >/dev/null) \
+      || { _fail "$dir/pnpm-lock.yaml is out of sync: run 'pnpm install'"; rc=1; }
+    did=1
+  done < <(git ls-files -z | tr '\0' '\n' | grep -E '(^|/)pnpm-lock\.yaml$' || true)
   if [ -f build.mill ] || [ -f build.sc ]; then
     _note "Mill has no lockfile: lock sync skipped"
     did=1
@@ -346,6 +428,8 @@ run_common_checks() {
   run_group "escape hatches" check_escape_hatches
   run_group "file size" check_file_size
   run_group "markdown links" check_md_links
+  run_group "doc facts" check_facts
+  run_group "shell lint" check_shell
   run_group "secrets" check_secrets
   [ "$fast" -eq 1 ] || run_group "CVE scan" check_cve
   run_group "lockfile sync" check_lock_sync

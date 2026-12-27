@@ -1,0 +1,130 @@
+# Facts for CLAUDE.md, checked by scripts/check-facts.py (see docs/developing.md).
+
+[[fact]]
+doc = '`docs/agents/coding-standard.md`'
+kind = 'exists'
+source = 'docs/agents/coding-standard.md'
+
+[[fact]]
+doc = '`docs/agents/scopes.md`'
+kind = 'exists'
+source = 'docs/agents/scopes.md'
+
+[[fact]]
+doc = '`docs/agents/issue-tracker.md`'
+kind = 'exists'
+source = 'docs/agents/issue-tracker.md'
+
+[[fact]]
+doc = '`docs/agents/triage-labels.md`'
+kind = 'exists'
+source = 'docs/agents/triage-labels.md'
+
+[[fact]]
+doc = '`docs/agents/domain.md`'
+kind = 'exists'
+source = 'docs/agents/domain.md'
+
+[[fact]]
+doc = '`docs/testing.md`'
+kind = 'exists'
+source = 'docs/testing.md'
+
+[[fact]]
+doc = '`docs/agents/local-mcp-testing.md`'
+kind = 'exists'
+source = 'docs/agents/local-mcp-testing.md'
+
+[[fact]]
+doc = '`docs/agents/styling.md`'
+kind = 'exists'
+source = 'docs/agents/styling.md'
+
+[[fact]]
+doc = '`GLOSSARY.md`'
+kind = 'exists'
+source = 'GLOSSARY.md'
+
+[[fact]]
+doc = '`docs/adr/`'
+kind = 'exists'
+source = 'docs/adr'
+
+[[fact]]
+doc = '`.python-version`'
+kind = 'exists'
+source = '.python-version'
+
+[[fact]]
+doc = '`./check`'
+kind = 'exists'
+source = 'check'
+
+[[fact]]
+doc = '`./check --fast`'
+kind = 'contains'
+source = 'check'
+pattern = '"--fast"'
+
+[[fact]]
+doc = '`requires-python = ">=3.13.6"`'
+kind = 'value'
+source = 'pyproject.toml'
+key = 'project.requires-python'
+expect = '>=3.13.6'
+
+[[fact]]
+doc = '`.python-version` 3.15, so CI tests 3.13 and 3.15'
+kind = 'contains'
+source = '.python-version'
+pattern = '^3\.15$'
+
+[[fact]]
+doc = 'CI tests 3.13 and 3.15'
+kind = 'contains'
+source = '.github/workflows/ci.yml'
+pattern = 'python: \["3\.13", "3\.15"\]'
+
+[[fact]]
+doc = '`html.parser`'
+kind = 'contains'
+source = 'src/text_wall_breaker/render.py'
+pattern = '^from html\.parser import'
+
+[[fact]]
+doc = '`uv`'
+kind = 'exists'
+source = 'uv.lock'
+
+[[exempt]]
+doc = '`docs/operations.md`'
+reason = 'absence, not provable'
+
+[[exempt]]
+doc = '`pytest-xdist`'
+reason = 'absence, not provable'
+
+[[fact]]
+doc = '`page.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/page.py'
+
+[[fact]]
+doc = '`ask.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/ask.py'
+
+[[fact]]
+doc = '`listener.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/listener.py'
+
+[[fact]]
+doc = '`markdown.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/markdown.py'
+
+[[surface]]
+name = 'agent docs'
+command = 'ls docs/agents'
+extract = '[a-z][a-z-]*\.md(?!\.)'

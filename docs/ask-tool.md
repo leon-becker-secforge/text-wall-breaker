@@ -73,11 +73,11 @@ the page widens to put the samples side by side.
   `sample`.
 - **Ranking questions** reject `sample`.
 
-`header` (prototype, `questions` only) is Markdown shown above the progress bar, so on
+`header` (prototype) is Markdown shown above the progress bar, so on
 every step: typically what earlier rounds already settled, so each answer is given with
 it in view. A long header collapses behind a "Context" toggle, which also says how many
-items it holds when it is one list. Setting `header` on a single question is rejected;
-put the context in `question` instead.
+items it holds when it is one list. On a single `question` it is appended to the question
+as a further paragraph.
 
 The `live` parameter opens the ask as a live session right away; the user can also start
 one from an option. The session is described in [Live ask](live-tool.md#live-ask).
@@ -86,9 +86,6 @@ A question longer than 400 characters (`WIDE_QUESTION_CHARS`) widens the page to
 wide column. The limit is soft: nothing is rejected.
 
 ## Several questions on one page
-
-`header` is Markdown above every step. On a single `question` it is appended to the
-question as a further paragraph.
 
 `questions` (prototype) replaces `question`/`options`/`multi_select`/`allow_free_text`
 (set one or the other, never both) to ask several questions on a single page, presented
@@ -181,7 +178,13 @@ reason, the agent does what it says. Without one, the tool's description tells t
 to act on the answers and to ask in the chat how to go on.
 
 A stopped or abandoned `ask` returns `resume` if anything was entered. Passing it to a new
-`ask` reopens the page with those answers filled in.
+`ask` reopens the page with those answers filled in. The server keeps them for an hour, for
+the last 20 such asks, and only while it runs. Each `resume` works once.
+
+Three more keys can appear. `id` is in an answer whose question was given an `id`. `hint`
+asks the agent to open its next question with a shorter first paragraph, when this one's was
+over 240 characters. `live` and `instruction` come instead of an answer when a
+[live session](live-tool.md#live-ask) started.
 
 There is no deadline for an answer. An open page sends a heartbeat every 15 seconds,
 hidden or not, and the call waits as long as it keeps coming. `abandoned` means the

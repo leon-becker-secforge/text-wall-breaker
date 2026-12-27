@@ -1,0 +1,235 @@
+# Facts for docs/agents/scopes.md, checked by scripts/check-facts.py (see docs/developing.md).
+
+[[fact]]
+doc = 'the `text-wall-breaker` command'
+kind = 'value'
+source = 'pyproject.toml'
+key = 'project.scripts.text-wall-breaker'
+expect = 'text_wall_breaker.cli:main'
+
+[[fact]]
+doc = '| `ask` | the `ask` tool:'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '@server\.tool\(name="ask"'
+
+[[fact]]
+doc = '| `show` | the `show` tool:'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '@server\.tool\(name="show"'
+
+[[fact]]
+doc = '| `review` | the `review` tool:'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '@server\.tool\(name="review"'
+
+[[exempt]]
+doc = '| `page` |'
+reason = 'a label, a convention of the commit history'
+
+[[exempt]]
+doc = '| `cli` |'
+reason = 'a label, a convention of the commit history'
+
+[[exempt]]
+doc = '| `history` |'
+reason = 'a label, a convention of the commit history'
+
+[[exempt]]
+doc = '| `server` |'
+reason = 'a label, a convention of the commit history'
+
+[[exempt]]
+doc = '| `listener` |'
+reason = 'a label, a convention of the commit history'
+
+[[exempt]]
+doc = '| `log` |'
+reason = 'a label, a convention of the commit history'
+
+[[exempt]]
+doc = '| `docs` |'
+reason = 'a label, a convention of the commit history'
+
+[[exempt]]
+doc = '| `build` |'
+reason = 'a label, a convention of the commit history'
+
+[[exempt]]
+doc = '| `deps` |'
+reason = 'a label, a convention of the commit history'
+
+[[exempt]]
+doc = '| `release` |'
+reason = 'a label, a convention of the commit history'
+
+[[fact]]
+doc = '`ask.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/ask.py'
+
+[[fact]]
+doc = '`live_ask.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/live_ask.py'
+
+[[fact]]
+doc = '`glossary.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/glossary.py'
+
+[[fact]]
+doc = '`show.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/show.py'
+
+[[fact]]
+doc = '`review.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/review.py'
+
+[[fact]]
+doc = '`diff.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/diff.py'
+
+[[fact]]
+doc = '`gitdiff.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/gitdiff.py'
+
+[[fact]]
+doc = '`live.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/live.py'
+
+[[fact]]
+doc = '`render.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/render.py'
+
+[[fact]]
+doc = '`page.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/page.py'
+
+[[fact]]
+doc = '`highlight.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/highlight.py'
+
+[[fact]]
+doc = '`markdown.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/markdown.py'
+
+[[fact]]
+doc = '`server.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/server.py'
+
+[[fact]]
+doc = '`descriptions.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/descriptions.py'
+
+[[fact]]
+doc = '`config.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/config.py'
+
+[[fact]]
+doc = '`listener.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/listener.py'
+
+[[fact]]
+doc = '`session.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/session.py'
+
+[[fact]]
+doc = '`opener.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/opener.py'
+
+[[fact]]
+doc = '`results.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/results.py'
+
+[[fact]]
+doc = '`live_common.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/live_common.py'
+
+[[fact]]
+doc = '`log.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/log.py'
+
+[[fact]]
+doc = '`cli.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/cli.py'
+
+[[fact]]
+doc = '`history.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/history.py'
+
+[[fact]]
+doc = '`history_import.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/history_import.py'
+
+[[fact]]
+doc = '`history_page.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/history_page.py'
+
+[[fact]]
+doc = '`intraline.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/intraline.py'
+
+[[fact]]
+doc = '`origin.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/origin.py'
+
+[[fact]]
+doc = '`src/text_wall_breaker/assets/`'
+kind = 'exists'
+source = 'src/text_wall_breaker/assets'
+
+[[fact]]
+doc = '`docs/`'
+kind = 'exists'
+source = 'docs'
+
+[[fact]]
+doc = '`check`'
+kind = 'exists'
+source = 'check'
+
+[[fact]]
+doc = '`pyproject.toml`'
+kind = 'exists'
+source = 'pyproject.toml'
+
+[[fact]]
+doc = '`uv.lock`'
+kind = 'exists'
+source = 'uv.lock'
+
+[[exempt]]
+doc = '(`feat(ask)`, `fix(ask)`, `chore: release`)'
+reason = 'examples from the commit history'
+
+[[surface]]
+name = 'modules'
+command = 'ls src/text_wall_breaker'
+extract = '\b[a-z][a-z_]*\.py\b'

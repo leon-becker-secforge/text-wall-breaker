@@ -1,0 +1,55 @@
+# Facts for docs/agents/local-mcp-testing.md, checked by scripts/check-facts.py (see docs/developing.md).
+
+[[fact]]
+doc = '`text-wall-breaker` MCP server'
+kind = 'value'
+source = 'pyproject.toml'
+key = 'project.scripts.text-wall-breaker-mcp'
+expect = 'text_wall_breaker.server:main'
+
+[[fact]]
+doc = '`src/text_wall_breaker/*.py`'
+kind = 'contains'
+source = 'src/text_wall_breaker/**/*.py'
+pattern = '^from __future__'
+
+[[fact]]
+doc = '`ask`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '@server\.tool\(name="ask"'
+
+[[fact]]
+doc = '`show`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '@server\.tool\(name="show"'
+
+[[fact]]
+doc = '''.venv/bin/python -c "
+import sys; sys.path.insert(0, 'src')
+from text_wall_breaker.page import build_page, build_multi_page
+html = build_multi_page(questions=[...], submit_url='http://127.0.0.1:1/submit')
+open('check.html', 'w').write(html)
+"'''
+kind = 'contains'
+source = 'src/text_wall_breaker/page.py'
+pattern = 'def build_page\([\s\S]*def build_multi_page\(\s*\*?,?\s*questions:[\s\S]*?submit_url: str'
+
+[[exempt]]
+doc = '`.py`'
+reason = 'a file suffix'
+
+[[exempt]]
+doc = '`file://`'
+reason = 'a URL scheme'
+
+[[fact]]
+doc = '`ask.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/ask.py'
+
+[[fact]]
+doc = '`show.py`'
+kind = 'exists'
+source = 'src/text_wall_breaker/show.py'

@@ -64,6 +64,11 @@ as behaviour sentences, a regression test for every bug fix, expected values fro
 - README, `docs/`, `CHANGELOG.md` (Keep a Changelog), ADRs in `docs/adr/NNNN-decision.md`,
   `GLOSSARY.md` with `_Avoid_:` synonyms.
 - Plain text everywhere avoids the em dash.
+- A claim a doc makes about the repository is proved by a facts file next to it,
+  `<doc>.md.facts`, which `./check` verifies (`scripts/check-facts.py`). Every code span has a
+  fact, or an exempt entry with a reason. ADRs, the changelog and the glossary need none. A
+  change to a flag, tool argument, result key, limit or step updates its doc and the facts in
+  the same commit.
 - Agent docs: `CLAUDE.md` is a short index into `docs/agents/`.
 
 ## Git
