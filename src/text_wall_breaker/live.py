@@ -21,9 +21,11 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from .diff import DiffLine, parse_unified_diff
+from .gitdiff import pages_from_git
 from .listener import Submission
 from .live_common import (
     LiveBase,
@@ -45,7 +47,7 @@ from .review import (
 )
 from .session import detach_shared_session, forget_live, register_live
 
-__all__ = ["LiveError", "LiveSession", "Reply", "RepoSource"]
+__all__ = ["LiveError", "LiveSession", "Reply", "RepoSource", "load_repo"]
 
 ATTACH_INSTRUCTION = (
     "Live review: call live(session) now and keep calling it until it returns the "
@@ -67,6 +69,16 @@ class RepoSource:
     git_range: str | None
     paths: list[str] | None
     context_lines: int
+
+
+def load_repo(source: RepoSource, *, top: Path | None = None) -> tuple[list[Page], dict[str, str]]:
+    """Return one page per changed file, and by path the new-side texts git could read."""
+    entries = pages_from_git(
+        source.repo, source.git_range, source.paths, source.context_lines, top=top
+    )
+    pages = [Page(path=entry["path"], diff=entry["diff"]) for entry in entries]
+    files = {entry["path"]: entry["text"] for entry in entries if "text" in entry}
+    return pages, files
 
 
 def _new_side(page: Page, files: dict[str, str]) -> list[str]:

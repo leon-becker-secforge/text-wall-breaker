@@ -1,4 +1,4 @@
-"""The server's command-line options, parsed once by `server.main`.
+"""The options the server and the `text-wall-breaker` command share, parsed once at start.
 
 Options are command-line arguments rather than environment variables: an MCP client's
 config names them in the server's `args`, and argparse refuses a misspelled one at
@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 from .page import InvalidAccent, parse_accent
 
-__all__ = ["LOG_LEVELS", "Config", "current", "parse_args"]
+__all__ = ["LOG_LEVELS", "Config", "add_options", "current", "from_namespace", "parse_args"]
 
 LOG_LEVELS = ("off", "debug", "info", "warning", "error", "critical")
 
@@ -40,11 +40,8 @@ def _accent(value: str) -> str:
     return value
 
 
-def parser() -> argparse.ArgumentParser:
-    result = argparse.ArgumentParser(
-        prog="text-wall-breaker-mcp",
-        description="MCP server that shows questions, results and diffs as browser pages.",
-    )
+def add_options(result: argparse._ActionsContainer) -> None:
+    """Add the shared options to a parser or an argument group."""
     result.add_argument(
         "--opener",
         metavar="COMMAND",
@@ -81,12 +78,9 @@ def parser() -> argparse.ArgumentParser:
             "and no page loads the renderer from a CDN"
         ),
     )
-    return result
 
 
-def parse_args(argv: Sequence[str] | None = None) -> Config:
-    """Parse `argv` (default: `sys.argv[1:]`); exits with status 2 on a bad option."""
-    namespace = parser().parse_args(argv)
+def from_namespace(namespace: argparse.Namespace) -> Config:
     return Config(
         opener=namespace.opener,
         accent=namespace.accent,
@@ -94,3 +88,13 @@ def parse_args(argv: Sequence[str] | None = None) -> Config:
         glossary=namespace.glossary,
         mermaid=namespace.mermaid,
     )
+
+
+def parse_args(argv: Sequence[str] | None = None) -> Config:
+    """Parse `argv` (default: `sys.argv[1:]`); exits with status 2 on a bad option."""
+    parser = argparse.ArgumentParser(
+        prog="text-wall-breaker-mcp",
+        description="MCP server that shows questions, results and diffs as browser pages.",
+    )
+    add_options(parser)
+    return from_namespace(parser.parse_args(argv))

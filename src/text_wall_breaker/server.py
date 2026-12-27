@@ -13,7 +13,6 @@ import sys
 import threading
 from collections.abc import Awaitable, Callable
 from functools import partial, wraps
-from pathlib import Path
 from typing import Annotated, Any, Protocol, cast
 
 import anyio
@@ -41,9 +40,9 @@ from .descriptions import (
     SHOW_STATUS_DESCRIPTION,
     twb_review_prompt,
 )
-from .gitdiff import GitDiffError, pages_from_git, repo_root
+from .gitdiff import GitDiffError, repo_root
 from .listener import SessionListener, cancellable
-from .live import ATTACH_INSTRUCTION, LiveSession, RepoSource
+from .live import ATTACH_INSTRUCTION, LiveSession, RepoSource, load_repo
 from .live_common import LiveCall, LiveError, Reply, no_such_session
 from .log import configure as configure_logging
 from .log import log_outcome, logger
@@ -416,7 +415,7 @@ async def review(
         try:
             # Page paths are relative to the work tree's top, which `repo` may be below.
             top = await _blocking(None, partial(repo_root, repo))
-            pages, files = await _blocking(ctx, partial(_load_repo, source, top=top))
+            pages, files = await _blocking(ctx, partial(load_repo, source, top=top))
         except GitDiffError as exc:
             raise ToolError(str(exc)) from exc
         repo = str(top)
@@ -438,7 +437,7 @@ async def review(
             request,
             source,
             build_html=lambda req, generation: build_live_html(req, session, generation),
-            load_repo=_load_repo,
+            load_repo=load_repo,
             generation=generation,
         )
         return {"live": {"session": started.id}, "instruction": ATTACH_INSTRUCTION}
@@ -456,15 +455,6 @@ async def review(
         raise ToolError(f"could not open the review page: {exc}") from exc
     except InvalidReview as exc:
         raise ToolError(str(exc)) from exc
-
-
-def _load_repo(source: RepoSource, *, top: Path | None = None) -> tuple[list[Page], dict[str, str]]:
-    entries = pages_from_git(
-        source.repo, source.git_range, source.paths, source.context_lines, top=top
-    )
-    pages = [Page(path=entry["path"], diff=entry["diff"]) for entry in entries]
-    files = {entry["path"]: entry["text"] for entry in entries if "text" in entry}
-    return pages, files
 
 
 class LiveReply(BaseModel):

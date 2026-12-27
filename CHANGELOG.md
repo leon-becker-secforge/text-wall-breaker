@@ -7,6 +7,10 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
 
 ### Added
 
+- `text-wall-breaker`, a command for `ask`, `show` and `review` without MCP. It takes the
+  tool's JSON or a short form (`--question`, `--option`), prints the result as JSON and
+  says by its exit status whether the user answered. See
+  [The command line](docs/command-line.md).
 - `sample` on an `ask` option: Markdown showing what the option would produce (code,
   wording, JSON, command output), always visible and side by side with the other options'
   samples. The page uses as many columns as fit without cutting a line, three at most.

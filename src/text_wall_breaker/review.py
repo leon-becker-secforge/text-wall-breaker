@@ -489,6 +489,7 @@ def run_review(
     request: ReviewRequest,
     *,
     live: bool = False,
+    own_tab: bool = False,
     start_live: Callable[[SessionListener, int], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Open the page for `request` and block until the user ends it.
@@ -511,9 +512,12 @@ def run_review(
 
     Tries to reuse the process's one shared browser tab first (the same one `ask`/`show`
     use), falling back to a fresh one-off tab if that shared tab is already busy with
-    another call, see `ask.run_ask`'s module docstring for the same split.
+    another call, see `ask.run_ask`'s module docstring for the same split. `own_tab` skips
+    the shared tab, and with it any live session.
     """
     request = request.validated()
+    if own_tab and not live:
+        return _run_review_with_new_tab(request)
 
     session = get_shared_session()
     if session.try_claim():

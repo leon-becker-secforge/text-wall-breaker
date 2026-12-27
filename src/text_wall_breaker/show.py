@@ -211,7 +211,7 @@ def _run_show_with_new_tab(request: ShowRequest) -> dict[str, Any]:
     return _result_from_submission(submission)
 
 
-def run_show(request: ShowRequest) -> dict[str, Any]:
+def run_show(request: ShowRequest, *, own_tab: bool = False) -> dict[str, Any]:
     """Open the page for `request`.
 
     Returns `{"opened": True[, "path": ...]}` unless `wait_for_acknowledge` is set, in
@@ -220,9 +220,12 @@ def run_show(request: ShowRequest) -> dict[str, Any]:
 
     Tries the process's one shared browser tab first, the same one `ask` uses, falling
     back to a fresh one-off tab if that shared tab is already asking something else or
-    still holds an unacknowledged report. See the module docstring.
+    still holds an unacknowledged report. See the module docstring. `own_tab` skips the
+    shared tab, whose page needs this process to keep running.
     """
     request = request.validated()
+    if own_tab:
+        return _run_show_with_new_tab(request)
 
     session = get_shared_session()
     if session.try_claim():

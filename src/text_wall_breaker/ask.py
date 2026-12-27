@@ -899,7 +899,7 @@ def _run_ask_with_new_tab(request: AskRequest, steps: list[Question]) -> dict[st
     )
 
 
-def _run_ask(request: AskRequest) -> dict[str, Any]:
+def _run_ask(request: AskRequest, *, own_tab: bool) -> dict[str, Any]:
     """Open the page for `request` and block until it is answered, cancelled or abandoned.
 
     Returns `{"cancelled": True}` or `{"abandoned": True}` (the tab was closed) either way, or
@@ -918,13 +918,15 @@ def _run_ask(request: AskRequest) -> dict[str, Any]:
 
     Tries to reuse the process's one shared browser tab first, falling back to a fresh
     one-off tab if that shared tab is already answering another call, see the module
-    docstring.
+    docstring. `own_tab` skips the shared tab, and with it any live session.
     """
     request = request.validated()
     if request.resume is not None:
         request = _resumed_request(request).validated()
     steps = request.steps
 
+    if own_tab and not request.live:
+        return _run_ask_with_new_tab(request, steps)
     session = get_shared_session()
     if session.try_claim():
         result: dict[str, Any] = {}
@@ -958,9 +960,9 @@ def _long_question_hint(steps: list[Question]) -> str | None:
     return None
 
 
-def run_ask(request: AskRequest) -> dict[str, Any]:
+def run_ask(request: AskRequest, *, own_tab: bool = False) -> dict[str, Any]:
     """`_run_ask`, plus a `hint` on the result if a question's first paragraph is long."""
-    result = dict(_run_ask(request))
+    result = dict(_run_ask(request, own_tab=own_tab))
     # A resume carries no questions of its own to judge, and a page nobody saw says
     # nothing about its wording.
     if (

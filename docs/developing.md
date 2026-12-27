@@ -1,7 +1,8 @@
 # Developing
 
 text-wall-breaker is an MCP server that asks the user a question, shows them a result,
-or has them review a diff, in a browser page. This document is for the people who work
+or has them review a diff, in a browser page. The `text-wall-breaker` command (`cli.py`)
+does the same without MCP. This document is for the people who work
 on it.
 
 From the repository root:

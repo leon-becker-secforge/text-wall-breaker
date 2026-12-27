@@ -22,6 +22,8 @@ call reusing the same session a live update of the open tab: republish new conte
 progress readout, say, and the page picks it up within about 1.5 seconds, no new tab, no
 action from the user.
 
+The [command line](command-line.md) always takes the one-off path.
+
 1. A loopback socket binds an OS-chosen port on `127.0.0.1`, and a fresh
    `secrets.token_hex(16)` token is generated, both **before** the page is written, so
    they can be baked into its submit URL.

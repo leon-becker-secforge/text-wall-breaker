@@ -1,7 +1,7 @@
 [project]
 name = "text-wall-breaker"
 version = "0.27.0"
-description = "MCP server that asks the user questions, or shows them results, in a browser page"
+description = "MCP server and command that ask the user questions, or show them results, in a browser page"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "NOTICE"]
@@ -11,7 +11,8 @@ dependencies = [
     # 2.0 renamed FastMCP to MCPServer and changed the module path; server.py targets
     # the 2.x API, so the major is pinned rather than left open.
     "mcp>=2.2,<3",
-    "pydantic>=2.7",
+    # 2.12 added `extra=` on validation, which cli.py rejects unknown keys with.
+    "pydantic>=2.12",
     # The rendered view of a Markdown file; its block source lines (token.map) place comments.
     "markdown-it-py>=3",
     # Token spans for the code rows of a review diff.
@@ -19,6 +20,7 @@ dependencies = [
 ]
 
 [project.scripts]
+text-wall-breaker = "text_wall_breaker.cli:main"
 text-wall-breaker-mcp = "text_wall_breaker.server:main"
 
 [build-system]

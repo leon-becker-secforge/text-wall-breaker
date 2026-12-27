@@ -1,6 +1,7 @@
 # text-wall-breaker
 
-An MCP server that shows the user a question, a result or a diff in a browser page.
+An MCP server, and a command, that show the user a question, a result or a diff in a
+browser page.
 Human docs: [README.md](README.md), [docs/developing.md](docs/developing.md).
 
 ## Index

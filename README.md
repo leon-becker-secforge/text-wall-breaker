@@ -1,7 +1,7 @@
 # text-wall-breaker
 
 An MCP server that asks the user a question, shows them a result, or has them review a
-diff, in a browser page.
+diff, in a browser page. A [command](docs/command-line.md) does the same without MCP.
 
 A wall of unformatted text is hard to read, and HTML is the tool for fixing that. But
 hand-writing a page per question doesn't scale, and a model generating HTML inline tends
@@ -33,8 +33,9 @@ started.
 | [`review`](docs/review-tool.md) | the user's comments | line-anchored comments on a diff |
 | [`live`](docs/live-tool.md) | the user's next message | a live session that a `review` or an `ask` started |
 
-Three more documents cover what applies to several tools and to the project:
+More documents cover what applies to several tools and to the project:
 
+- [The command line](docs/command-line.md): `ask`, `show` and `review` from a shell, without MCP.
 - [Markdown subset](docs/markdown-subset.md): what a page renders and how images and links resolve.
 - [How a call works](docs/how-a-call-works.md): the loopback listener, the shared tab and timeouts.
 - [Developing](docs/developing.md): running the tests.
@@ -101,6 +102,20 @@ although interop works; the server then looks for `/mnt/c/Windows/explorer.exe` 
 `file://` images on such a one-shot page still
 point at Linux paths the Windows browser can't read; pages on the shared tab load
 images over the loopback listener and are unaffected.
+
+## Without MCP
+
+The `text-wall-breaker` command makes one call per run and prints the result as JSON:
+
+```bash
+uv tool install /path/to/text-wall-breaker
+text-wall-breaker ask --question "Deploy now?" --option Yes --option No
+text-wall-breaker show report.md
+text-wall-breaker review --range main..HEAD
+```
+
+[The command line](docs/command-line.md) covers the JSON input, the exit status and what
+only the server can do.
 
 ## Options
 
