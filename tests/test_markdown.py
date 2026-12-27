@@ -139,7 +139,9 @@ def test_underscore_emphasis_at_word_boundaries():
 
 
 def test_link_and_image():
-    assert render_inline("[t](https://e.test)") == '<a href="https://e.test">t</a>'
+    assert render_inline("[t](https://e.test)") == (
+        '<a href="https://e.test" target="_blank" rel="noopener noreferrer">t</a>'
+    )
     assert render_inline("![a](file:///tmp/x.png)") == '<img src="file:///tmp/x.png" alt="a">'
 
 
@@ -147,7 +149,9 @@ def test_link_url_keeps_a_parenthesised_segment():
     # `[^)\s]+` used to stop at the first `)`, truncating the href and leaking the rest
     # of the URL (and the markdown's own closing paren) as plain sibling text.
     out = render_inline("[text](http://example.com/a(b)c)")
-    assert out == '<a href="http://example.com/a(b)c">text</a>'
+    assert out == (
+        '<a href="http://example.com/a(b)c" target="_blank" rel="noopener noreferrer">text</a>'
+    )
 
 
 def test_image_url_keeps_a_parenthesised_segment():
@@ -442,7 +446,8 @@ def test_bold_lead_skips_a_terminator_inside_a_markdown_link():
     assert bolded is not None
     assert bolded.startswith("**See [the full write-up. ](https://example.com/a) for context.**")
     assert render_inline(bolded).startswith(
-        '<strong>See <a href="https://example.com/a">the full write-up. </a> for context.</strong>'
+        '<strong>See <a href="https://example.com/a" target="_blank" rel="noopener noreferrer">'
+        "the full write-up. </a> for context.</strong>"
     )
 
 
@@ -477,3 +482,15 @@ def test_fence_with_a_known_language_is_syntax_colored():
 def test_fence_with_an_unknown_language_stays_plain():
     out = render_markdown("```nosuchlang\na < b\n```")
     assert out == '<pre class="code-block" data-language="nosuchlang"><code>a &lt; b</code></pre>'
+
+
+@pytest.mark.parametrize(
+    ("written", "src"),
+    [
+        ("/x/a#1.png", "file:///x/a%231.png"),
+        ("/x/what?.png", "file:///x/what%3F.png"),
+        ("/x/my%20shot.png", "file:///x/my%20shot.png"),
+    ],
+)
+def test_an_image_path_keeps_characters_that_mean_something_in_a_url(written, src):
+    assert f'src="{src}"' in render_inline(f"![x]({written})")

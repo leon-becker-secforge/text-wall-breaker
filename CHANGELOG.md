@@ -32,6 +32,28 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
   [ADR 0010](docs/adr/0010-stop-is-the-one-way-to-end-a-page-early.md).
 - A stopped `ask` with a single question returns `resume` too.
 
+### Security
+
+- Reviewing an untrusted repository no longer runs its `post-index-change` git hook.
+
+### Fixed
+
+- Live `ask`: an answer sent while the agent replaced the question was read as the answer to
+  the new question. It now stays with the question it was given to, and the call returns
+  `refresh_dropped: true`.
+- The history kept a live answer as "closed" when the tab was closed before the agent
+  called `live` again.
+- A `resume` whose page nobody saw can be used again; the answers were gone.
+- A cancelled call no longer opens a second tab.
+- `review` of a repository works with the git settings `diff.mnemonicPrefix` and
+  `diff.noprefix`.
+- Two tabs on one page: the first answer counts, the second tab says it was not sent.
+- An unread `show` report keeps its tab when the browser slows the timers of a hidden tab.
+- A `live` call whose refresh fails posts none of its replies, so repeating it posts no
+  reply twice.
+- Links on `ask` and `show` pages open in a new tab instead of replacing the page.
+- Images with `#`, `?`, spaces or non-ASCII letters in their name, and images in live replies.
+
 ## [0.27.0] - 2026-12-15
 
 ### Added

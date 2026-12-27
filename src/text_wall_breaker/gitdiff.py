@@ -45,6 +45,7 @@ MAX_TOTAL_BYTES = 4 * 1024 * 1024
 # The repo may be untrusted: its config can name commands git runs while it diffs. Each
 # way in is shut separately, since git has no "run nothing from this repo" switch:
 # - core.fsmonitor: off.
+# - hooks: `git diff` refreshes the index, which runs post-index-change. No hooks path.
 # - filter drivers, selected by .gitattributes, $GIT_DIR/info/attributes or
 #   core.attributesFile: in-tree attributes come from the empty tree (--attr-source,
 #   git 2.40), the attributes file is /dev/null, and every filter driver the config
@@ -57,6 +58,8 @@ _EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 _NO_REPO_COMMANDS = (
     "-c",
     "core.fsmonitor=false",
+    "-c",
+    "core.hooksPath=/dev/null",
     "-c",
     "core.attributesFile=/dev/null",
     f"--attr-source={_EMPTY_TREE}",
@@ -315,6 +318,9 @@ def pages_from_git(
             # none of the options here reach.
             "--ignore-submodules=all",
             "--find-renames",
+            # diff.mnemonicPrefix and diff.noprefix would change what `_strip_prefix` strips.
+            "--src-prefix=a/",
+            "--dst-prefix=b/",
             f"-U{context_lines}",
             revision,
             "--",

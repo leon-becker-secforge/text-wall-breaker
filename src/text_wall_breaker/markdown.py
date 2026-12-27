@@ -161,7 +161,8 @@ def _image_url(url: str) -> str:
     if url.startswith("~/"):
         url = str(Path(url).expanduser())
     if url.startswith("/") and not url.startswith("//"):
-        return f"file://{url}"
+        # `%` stays: agents also write a path that is already percent-encoded.
+        return "file://" + quote(url, safe="/%")
     return url
 
 
@@ -258,7 +259,8 @@ def _render_match(match: re.Match[str], asset_base_url: str | None, depth: int) 
         if url is None:
             return _escape(match.group(0))
         link_text = _inline(match.group("link_text"), asset_base_url, depth)
-        return f'<a href="{_escape(url)}">{link_text}</a>'
+        # A new tab: following a link in place would drop what the user has entered.
+        return f'<a href="{_escape(url)}" target="_blank" rel="noopener noreferrer">{link_text}</a>'
 
     bold = match.group("b_text") or match.group("ub_text")
     if bold is not None:

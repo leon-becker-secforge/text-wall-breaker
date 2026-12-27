@@ -46,6 +46,8 @@ class Tab(Protocol):
 
     live: LiveHandler | None
 
+    @property
+    def asset_base_url(self) -> str: ...
     def publish(self, build_html: Callable[[int], str]) -> int: ...
     def idle_seconds(self) -> float: ...
     def end_question(self) -> None: ...
@@ -82,6 +84,9 @@ class LiveBase(ABC):
     def _take_inbox(self) -> list[dict[str, Any]]:
         messages, self._inbox = self._inbox, []
         return messages
+
+    def lock(self) -> threading.Condition:
+        return self._cond
 
     def _wait(self, request: LiveCall, extra: dict[str, Any] | None = None) -> dict[str, Any]:
         """Return the call's answer: what the operator sent, or the session's end; with `extra`."""

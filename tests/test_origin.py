@@ -142,7 +142,7 @@ def test_a_resumed_ask_keeps_the_agent_label():
         agent="Reviewer subagent",
     )
     assert draft is not None
-    assert ask._resumed_request(AskRequest(resume=draft)).agent == "Reviewer subagent"
+    assert ask._resumed_request(ask._take_draft(draft)).agent == "Reviewer subagent"
 
 
 def test_hovering_the_origin_shows_all_of_it(repo):

@@ -199,33 +199,46 @@ class LiveAsk(LiveBase):
             if self._final is not None or self._abandoned:
                 return self._finish(refresh_dropped=update is not None)
             targets = [self._reply_target(reply) for reply in request.replies]
-            for reply, index in zip(request.replies, targets, strict=True):
-                self._post(reply, index)
             self._busy = True
             self._since = time.monotonic()
             self._version += 1
         try:
             extra: dict[str, Any] = {}
             if update is not None:
-                extra["refreshed"] = {"dropped_picks": self._refresh(*update)}
+                dropped = self._refresh(*update)
+                if dropped is None:
+                    extra["refresh_dropped"] = True
+                else:
+                    extra["refreshed"] = {"dropped_picks": dropped}
+            # After the refresh: an agent told that it failed sends its replies again.
+            with self._cond:
+                for reply, index in zip(request.replies, targets, strict=True):
+                    self._post(reply, index)
+                self._version += 1
             return self._wait(request, extra)
         finally:
             with self._cond:
                 self._busy = False
 
-    def _refresh(self, question: str | None, options: list[Any] | None) -> list[str]:
+    def _refresh(self, question: str | None, options: list[Any] | None) -> list[str] | None:
         """Republish the page with a new question or options.
 
-        Return the option ids picked that no longer exist. The page reloads itself and
-        keeps what survives.
+        Return the option ids picked that no longer exist, or None if the operator answered
+        first: that answer belongs to the page as it was. The page reloads itself and keeps
+        what survives.
         """
         if self._prepare_refresh is None:
             raise LiveError("this session cannot be refreshed")
         if question is None and options is None:
             return []
-        builder, questions, dropped = self._prepare_refresh(question, options)
-        generation = self._session.publish(builder)
         with self._cond:
+            if self._final is not None:
+                return None
+            builder, questions, dropped = self._prepare_refresh(question, options)
+            generation = self._session.publish(builder)
+            for message in self._chat:
+                if message["from"] == "agent":
+                    message["html"] = self._render(message["text"])
             self._questions = questions
             self._generation = generation
             self._version += 1
@@ -251,9 +264,11 @@ class LiveAsk(LiveBase):
 
     def _post(self, reply: Reply, index: int) -> None:
         text = reply.text.strip()
-        self._chat.append(
-            {"from": "agent", "text": text, "html": render_markdown(text), "q": index}
-        )
+        self._chat.append({"from": "agent", "text": text, "html": self._render(text), "q": index})
+
+    def _render(self, text: str) -> str:
+        # Also run again after each publish, which forgets the images rendered before it.
+        return render_markdown(text, asset_base_url=self._session.asset_base_url)
 
     def _transcript(self) -> list[dict[str, Any]]:
         """Return every message, without the page's own fields.

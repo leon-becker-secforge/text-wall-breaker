@@ -30,7 +30,7 @@ import stat
 import threading
 import time
 from collections.abc import Callable, Generator
-from contextlib import contextmanager, suppress
+from contextlib import AbstractContextManager, contextmanager, nullcontext, suppress
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -105,6 +105,9 @@ ABANDON_SECONDS = 180.0
 # /status. One that hasn't after this long was closed (or is an unanswered page that
 # stopped polling), so a new tab is opened instead of publishing into nothing.
 REUSE_GRACE_SECONDS = 4.0
+# How long after its last poll an unread report still counts as open. Browsers slow the
+# timers of a tab hidden for minutes to one run per minute.
+REPORT_GRACE_SECONDS = 70.0
 
 
 _call = threading.local()
@@ -588,6 +591,9 @@ class LiveHandler(Protocol):
     def handle(self, data: dict[str, Any]) -> tuple[int, dict[str, Any]]: ...
     def on_progress(self, data: dict[str, Any]) -> None: ...
     def on_submission(self, submission: Submission) -> None: ...
+    def lock(self) -> AbstractContextManager[object]:
+        """Return the lock a refresh holds: an answer is taken wholly before or after one."""
+        ...
 
 
 class SessionListener:
@@ -689,7 +695,7 @@ class SessionListener:
         with self._state_lock:
             if self._report is None or self._report["state"] != "unacknowledged":
                 return False
-            return time.monotonic() - self._last_poll <= REUSE_GRACE_SECONDS
+            return time.monotonic() - self._last_poll <= REPORT_GRACE_SECONDS
 
     def mark_report(self, title: str) -> None:
         """Record that the page just published is a `show` report awaiting Acknowledge."""
@@ -794,10 +800,15 @@ class SessionListener:
         that tab. A tab the browser throttles
         hard in the background may miss the grace and get a second tab beside it, which
         is the cheaper mistake.
+
+        False as well, without opening a tab, when the client cancelled the call.
         """
         if self.tab_opened and self._wait_served(generation, REUSE_GRACE_SECONDS):
             logger.info("generation %s picked up by the open tab", generation)
             return True
+        if call_cancelled():
+            self.end_question()
+            return False
         logger.info("opening %s for generation %s", self.page_url, generation)
         open_tab(self.page_url)
         self.tab_opened = True
@@ -882,20 +893,29 @@ class SessionListener:
 
         False for a page of an older generation (a second tab, or one that has not yet
         noticed the reload) and for a page whose call already ended: either answer
-        would be read as the answer to something else, or by nobody.
+        would be read as the answer to something else, or by nobody. The first answer
+        counts: a second tab on the same page gets False too.
         """
+        live = self.live
+        with live.lock() if live is not None else nullcontext():
+            if not self._store(submission, generation):
+                return False
+            if live is not None:
+                live.on_submission(submission)
+        return True
+
+    def _store(self, submission: Submission, generation: object) -> bool:
         with self._state_lock:
             if generation != self._generation or not self._open:
                 return False
             self._submission = submission
+            # Starting a live session leaves the page waiting for its answer.
+            self._open = submission.kind == "live_start"
             if submission.kind == "acknowledge" and self._report is not None:
                 self._report["state"] = "acknowledged"
             # Inside the lock: a publish between storing and signalling would clear the
             # submission and then wake the new page's wait with nothing to read.
             self._answered.set()
-        live = self.live
-        if live is not None:
-            live.on_submission(submission)
         return True
 
     def wait_for_answer(self) -> Submission | None:

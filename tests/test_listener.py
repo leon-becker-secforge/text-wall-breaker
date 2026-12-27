@@ -226,9 +226,36 @@ def test_acknowledging_the_report_frees_the_session_for_questions(session):
 
 def test_a_report_whose_tab_stopped_polling_no_longer_blocks_questions(session, monkeypatch):
     _published_report(session)
-    monkeypatch.setattr(listener_module, "REUSE_GRACE_SECONDS", -1.0)
+    monkeypatch.setattr(listener_module, "REPORT_GRACE_SECONDS", -1.0)
     assert session.try_claim()
     session.release()
+
+
+def test_only_the_first_answer_to_a_page_counts(session):
+    """Two tabs on one page would otherwise both say "sent", and the later one win."""
+    generation = session.publish(lambda generation: "<html>")
+    assert session.deliver(Submission(kind="submit", data={"n": 1}), generation)
+    assert not session.deliver(Submission(kind="submit", data={"n": 2}), generation)
+    answer = session.wait_for_answer()
+    assert answer is not None and answer.data == {"n": 1}
+
+
+def test_a_page_that_started_a_live_session_still_takes_its_answer(session):
+    generation = session.publish(lambda generation: "<html>")
+    assert session.deliver(Submission(kind="live_start", data={}), generation)
+    assert session.deliver(Submission(kind="submit", data={}), generation)
+
+
+def test_a_cancelled_call_opens_no_second_tab(session):
+    """The client gave up while an open tab was expected to pick the page up."""
+    session.tab_opened = True
+    opened = []
+    cancelled = threading.Event()
+    cancelled.set()
+    generation = session.publish(lambda generation: "<html>")
+    with listener_module.cancellable(cancelled):
+        session.show_in_tab(generation, opened.append)
+    assert opened == []
 
 
 def test_status_polls_keep_an_unread_report_held(session):

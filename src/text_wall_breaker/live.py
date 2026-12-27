@@ -384,17 +384,21 @@ class LiveSession(LiveBase):
                 return self._finish(refresh_dropped=wants_refresh)
             for reply in request.replies:
                 self._check_reply(reply)
-            for reply in request.replies:
-                self._post(reply)
             self._busy = True
             self._since = time.monotonic()
             self._version += 1
         try:
-            if wants_refresh:
-                self._refresh(
-                    git_range=request.git_range, paths=request.paths, pages=pages, notes=notes
-                )
-            return self._wait(request)
+            extra: dict[str, Any] = {}
+            if wants_refresh and not self._refresh(
+                git_range=request.git_range, paths=request.paths, pages=pages, notes=notes
+            ):
+                extra["refresh_dropped"] = True
+            # After the refresh: an agent told that it failed sends its replies again.
+            with self._cond:
+                for reply in request.replies:
+                    self._post(reply)
+                self._version += 1
+            return self._wait(request, extra)
         finally:
             with self._cond:
                 self._busy = False
@@ -407,13 +411,17 @@ class LiveSession(LiveBase):
 
     def _post(self, reply: Reply) -> None:
         text = reply.text.strip()
-        entry = {"from": "agent", "text": text, "html": render_markdown(text)}
+        entry = {"from": "agent", "text": text, "html": self._render(text)}
         if reply.to == "chat":
             self._chat.append(entry)
             return
         thread = self._threads[reply.to]
         thread["messages"].append(entry)
         thread["done"] = reply.done
+
+    def _render(self, text: str) -> str:
+        # Also run again after each publish, which forgets the images rendered before it.
+        return render_markdown(text, asset_base_url=self._session.asset_base_url)
 
     def _refresh(
         self,
@@ -422,7 +430,8 @@ class LiveSession(LiveBase):
         paths: list[str] | None,
         pages: list[Page] | None,
         notes: list[Note] | None,
-    ) -> None:
+    ) -> bool:
+        """Show the new diff; False if the operator ended the review first."""
         old = self._request
         if self._source is not None and not pages:
             source = RepoSource(
@@ -460,7 +469,7 @@ class LiveSession(LiveBase):
         # own requests wait meanwhile; the listener's `/status` does not take `_cond`.
         with self._cond:
             if self._final is not None:
-                return
+                return False
             self._comments = self._reanchor(self._comments_raw(), old, request)
             interdiffs: dict[str, list[dict[str, Any]]] = {}
             for page in request.pages:
@@ -477,7 +486,12 @@ class LiveSession(LiveBase):
             self._requests[generation] = request
             for g in sorted(self._requests)[:-_KEEP_GENERATIONS]:
                 del self._requests[g]
+            for messages in (self._chat, *(t["messages"] for t in self._threads.values())):
+                for message in messages:
+                    if message["from"] == "agent":
+                        message["html"] = self._render(message["text"])
             self._version += 1
+        return True
 
     def _comments_raw(self) -> list[dict[str, Any]]:
         return [dict(c) for c in self._comments]

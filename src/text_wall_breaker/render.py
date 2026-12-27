@@ -21,6 +21,7 @@ from html import escape
 from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple
+from urllib.parse import unquote
 
 from markdown_it import MarkdownIt
 from markdown_it.renderer import RendererHTML
@@ -85,12 +86,13 @@ def _local_image(src: str, path: str, root: str | None) -> str | None:
     if root is None or "://" in src or src.startswith(("/", "~", "data:")):
         return None
     base = Path(root).resolve()
-    candidate = (base / PurePosixPath(path).parent / src.split("#")[0].split("?")[0]).resolve()
+    name = unquote(src.split("#")[0].split("?")[0])
+    candidate = (base / PurePosixPath(path).parent / name).resolve()
     if candidate.suffix.lower() not in _IMAGE_SUFFIXES or not candidate.is_file():
         return None
     if base != candidate and base not in candidate.parents:
         return None
-    return f"file://{candidate}"
+    return candidate.as_uri()
 
 
 def _tidy_inline(token: Token, path: str, root: str | None, asset_base_url: str | None) -> None:

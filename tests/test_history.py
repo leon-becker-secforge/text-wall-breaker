@@ -174,6 +174,30 @@ def test_a_live_page_closed_unwatched_is_recorded_as_closed(answer, monkeypatch)
     wait_until(lambda: history.entries()[0].outcome is Outcome.CLOSED)
 
 
+def test_an_answer_stays_recorded_when_the_tab_closes_before_the_agent_returns(answer, monkeypatch):
+    monkeypatch.setattr(live_common, "ABANDON_SECONDS", 0.1)
+    monkeypatch.setattr(live_common, "REAP_SECONDS", 0.05)
+    session = live_for(
+        answer(AskRequest(question="q", live=True), own_tab=False)["live"]["session"]
+    )
+    assert isinstance(session, LiveAsk)
+    session.on_submission(listener.Submission("submit", {"free_text": "yes"}))
+    wait_until(lambda: session._closed)
+    assert history.entries()[0].outcome is Outcome.ANSWERED
+
+
+def test_a_refresh_after_the_answer_leaves_it_with_its_question(answer):
+    """The operator answers while the agent's new question is on its way."""
+    request = AskRequest(
+        question="Old?", options=[Option.model_validate(o) for o in OPTIONS], live=True
+    )
+    session = live_for(answer(request, own_tab=False)["live"]["session"])
+    assert isinstance(session, LiveAsk)
+    session.on_submission(listener.Submission("submit", {"selected": ["a"]}))
+    assert session._refresh("New?", None) is None
+    assert history.entries()[0].questions[0]["question"] == "Old?"
+
+
 def test_a_live_ask_records_the_question_as_last_refreshed(answer):
     request = AskRequest(
         question="Old?", options=[Option.model_validate(o) for o in OPTIONS], live=True

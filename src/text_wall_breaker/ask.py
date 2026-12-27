@@ -662,15 +662,19 @@ def _save_draft(
     return draft_id
 
 
-def _resumed_request(request: AskRequest) -> AskRequest:
-    """Return the ask `request.resume` names, reopened with the user's earlier answers prefilled."""
+def _take_draft(resume: str) -> _Draft:
     with _drafts_lock:
-        draft = _drafts.pop(request.resume or "", None)
+        draft = _drafts.pop(resume, None)
     if draft is None or time.monotonic() - draft.saved > _DRAFT_TTL_SECONDS:
         raise InvalidAsk(
-            f"no draft with resume id {request.resume!r}: it was already resumed, expired "
+            f"no draft with resume id {resume!r}: it was already resumed, expired "
             f"after {_DRAFT_TTL_SECONDS / 60:.0f} minutes, or never existed"
         )
+    return draft
+
+
+def _resumed_request(draft: _Draft) -> AskRequest:
+    """Return the ask `draft` keeps, reopened with the user's earlier answers prefilled."""
     steps = []
     for index, step in enumerate(draft.steps):
         raw = draft.answers[index] if index < len(draft.answers) else None
@@ -892,7 +896,7 @@ class _RecordedLiveAsk(LiveAsk):
 
     def _reap(self) -> bool:
         ended = super()._reap()
-        if ended and self._abandoned and not self._done:
+        if ended and self._abandoned and not self._done and self._final is None:
             self._record_end(None)
         return ended
 
@@ -1089,8 +1093,10 @@ def _run_ask(request: AskRequest, *, own_tab: bool) -> dict[str, Any]:
     docstring. `own_tab` skips the shared tab, and with it any live session.
     """
     request = request.validated()
-    if request.resume is not None:
-        request = _resumed_request(request).validated()
+    resume = request.resume
+    draft = _take_draft(resume) if resume is not None else None
+    if draft is not None:
+        request = _resumed_request(draft).validated()
     steps = request.steps
     fresh = request._record is None
     if fresh:
@@ -1100,16 +1106,24 @@ def _run_ask(request: AskRequest, *, own_tab: bool) -> dict[str, Any]:
             directory=Path(request.project or Path.cwd()),
             agent=request.agent,
         )
-    # Not kept when nobody saw the page: the agent asks again. A resumed ask's entry holds
-    # what the user entered the first time.
+
+    def unseen() -> None:
+        # Nobody saw the page, so the agent asks again: a new ask leaves no entry, and a
+        # resumed one keeps its draft for the retry. After a cancelled call the user may
+        # still have seen it.
+        if fresh and not call_cancelled():
+            history.discard(request._record)
+        if resume is not None and draft is not None:
+            with _drafts_lock:
+                _drafts[resume] = draft
+
     try:
         result = _open_and_wait(request, steps, own_tab=own_tab)
     except (BrowserUnavailable, InvalidAsk):
-        if fresh:
-            history.discard(request._record)
+        unseen()
         raise
-    if fresh and result.get("not_delivered"):
-        history.discard(request._record)
+    if result.get("not_delivered"):
+        unseen()
     return result
 
 

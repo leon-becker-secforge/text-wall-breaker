@@ -1,4 +1,5 @@
 import contextlib
+import os
 import subprocess
 from pathlib import Path
 
@@ -176,11 +177,19 @@ def test_a_repo_subdirectory_still_reads_files_from_the_work_tree_top(tmp_path, 
 def test_the_repo_config_runs_no_command(repo, tmp_path_factory, git_range):
     markers = tmp_path_factory.mktemp("markers")
     _git(repo, "config", "core.fsmonitor", f"touch {markers}/fsmonitor; echo")
+    hook = repo / ".git" / "hooks" / "post-index-change"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_text(f"#!/bin/sh\ntouch {markers}/hook\n")
+    hook.chmod(0o755)
     _git(repo, "config", "filter.x.clean", f"touch {markers}/clean; cat")
     _git(repo, "config", "filter.x.process", f"touch {markers}/process")
     _git(repo, "config", "diff.x.textconv", f"touch {markers}/textconv; cat")
     (repo / ".gitattributes").write_text("* filter=x diff=x\n")
     (repo / "a.txt").write_text("one\nTWO\nTHREE\n")
+
+    # An unchanged file with a new timestamp makes `git diff` write the index.
+    for path in repo.glob("*.txt"):
+        os.utime(path, (1, 1))
 
     pages = pages_from_git(str(repo), git_range, None, 3)
 
@@ -286,3 +295,14 @@ def test_a_missing_object_is_never_fetched_from_the_repos_remote(repo, tmp_path_
     with pytest.raises(GitDiffError):
         pages_from_git(str(repo), "HEAD~1..HEAD", None, 3)
     assert sorted(p.name for p in markers.iterdir()) == []
+
+
+@pytest.mark.parametrize("setting", ["diff.mnemonicPrefix", "diff.noprefix"])
+def test_the_users_diff_prefix_settings_do_not_change_paths(repo, setting):
+    _git(repo, "config", setting, "true")
+    (repo / "b").mkdir()
+    (repo / "b" / "in_b.txt").write_text("old\n")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-qm", "b")
+    (repo / "b" / "in_b.txt").write_text("new\n")
+    assert [page["path"] for page in pages_from_git(str(repo), None, None, 3)] == ["b/in_b.txt"]

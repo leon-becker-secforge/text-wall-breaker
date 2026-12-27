@@ -756,6 +756,18 @@ def test_a_closed_ask_resumes_with_what_the_page_last_reported(browser, monkeypa
     assert 'data-option-id="b"' in checked
 
 
+def test_a_resume_nobody_saw_can_be_tried_again(browser, monkeypatch):
+    browser(lambda page: _stop_with({"selected": ["b"], "free_text": ""}))
+    resume = run_ask(AskRequest(question="q", options=_a_b()))["resume"]
+    monkeypatch.setattr(listener_module, "DELIVERY_SECONDS", 0.05)
+    monkeypatch.setattr(ask_module, "open_in_browser", lambda _: None)
+    assert run_ask(AskRequest(resume=resume))["not_delivered"] is True
+    monkeypatch.setattr(listener_module, "DELIVERY_SECONDS", 1.0)
+    fake = browser(lambda page: {"kind": "submit", "data": {"selected": ["b"]}})
+    run_ask(AskRequest(resume=resume))
+    assert len(_checked_inputs(fake.page)) == 1
+
+
 def test_a_draft_is_resumed_once(browser):
     browser(lambda page: _stop_with({"selected": ["a"], "free_text": ""}))
     resume = run_ask(AskRequest(question="q", options=_a_b()))["resume"]

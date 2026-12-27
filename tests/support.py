@@ -75,6 +75,7 @@ class FakeSession:
         self.closed = False
         self.ended = False
         self.idle = 0.0
+        self.asset_base_url = "http://127.0.0.1:1/asset?t=tok"
 
     def publish(self, build_html):
         self.generation += 1
