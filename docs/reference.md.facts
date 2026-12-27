@@ -40,25 +40,25 @@ key = 'project.scripts.text-wall-breaker-mcp'
 expect = 'text_wall_breaker.server:main'
 
 [[fact]]
-doc = 'text-wall-breaker.git@v0.28.0 text-wall-breaker-mcp'
+doc = 'text-wall-breaker.git@v0.29.0 text-wall-breaker-mcp'
 kind = 'value'
 source = 'pyproject.toml'
 key = 'project.version'
-expect = '0.28.0'
+expect = '0.29.0'
 
 [[fact]]
-doc = 'releases/tag/v0.28.0'
+doc = 'releases/tag/v0.29.0'
 kind = 'value'
 source = 'pyproject.toml'
 key = 'project.version'
-expect = '0.28.0'
+expect = '0.29.0'
 
 [[fact]]
-doc = 'releases/download/v0.28.0/text_wall_breaker-0.28.0-py3-none-any.whl text-wall-breaker-mcp'
+doc = 'releases/download/v0.29.0/text_wall_breaker-0.29.0-py3-none-any.whl text-wall-breaker-mcp'
 kind = 'value'
 source = 'pyproject.toml'
 key = 'project.version'
-expect = '0.28.0'
+expect = '0.29.0'
 
 [[fact]]
 doc = '| Linux desktop | `webbrowser`, then `xdg-open` | `xdg-open` is missing, or neither `DISPLAY` nor `WAYLAND_DISPLAY` is set |'

@@ -29,7 +29,7 @@ Register the server with Claude Code, here the newest release:
 
 ```bash
 claude mcp add text-wall-breaker \
-  -- uvx --from git+https://github.com/leon-becker-secforge/text-wall-breaker.git@v0.28.0 text-wall-breaker-mcp
+  -- uvx --from git+https://github.com/leon-becker-secforge/text-wall-breaker.git@v0.29.0 text-wall-breaker-mcp
 ```
 
 Then ask the agent to put its next question on a page. The [reference](docs/reference.md) has

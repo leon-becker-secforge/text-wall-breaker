@@ -5,6 +5,12 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-27
+
+Includes everything listed under 0.28.0, which was tagged but has no published release: the
+question history, the `text-wall-breaker` command, and the breaking change from Cancel to
+Stop.
+
 ### Fixed
 
 - Live sessions: sending at the moment the page loaded a new version could drop the notice

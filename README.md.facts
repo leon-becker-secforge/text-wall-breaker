@@ -55,11 +55,11 @@ source = 'src/text_wall_breaker/adoc_lines.rb'
 pattern = "require 'asciidoctor'"
 
 [[fact]]
-doc = 'text-wall-breaker.git@v0.28.0 text-wall-breaker-mcp'
+doc = 'text-wall-breaker.git@v0.29.0 text-wall-breaker-mcp'
 kind = 'value'
 source = 'pyproject.toml'
 key = 'project.version'
-expect = '0.28.0'
+expect = '0.29.0'
 
 [[fact]]
 doc = 'uv tool install ./text-wall-breaker'
