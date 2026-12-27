@@ -4,6 +4,10 @@ How to install the text-wall-breaker MCP server, what each platform needs, the s
 options, and the files it keeps. The tools it provides have documents of their own, listed in
 the [README](../README.md#documentation).
 
+This reference describes the checkout it is in. What the newest release does not have yet, for
+example the question history and `--no-history`, is under "Unreleased" in the
+[changelog](../CHANGELOG.md).
+
 ## Installing
 
 Register the server with Claude Code, from a checkout of this repository:

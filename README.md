@@ -11,16 +11,6 @@ and a long report or a diff is readable, without the agent writing HTML each tim
   <img alt="An ask page with four options, the recommended one expanded" src="docs/images/ask-light.png" width="720">
 </picture>
 
-The server provides these tools:
-
-| Tool | Waits for | Use it for |
-| --- | --- | --- |
-| [`ask`](docs/ask-tool.md) | the user's answer | a question with options, free text, rankings or several steps |
-| [`show`](docs/show-tool.md) (prototype) | nothing, or an Acknowledge click | a report or comparison the user only reads |
-| [`show_status`](docs/show-tool.md#show_status) | nothing | checking whether the last `show` was acknowledged |
-| [`review`](docs/review-tool.md) | the user's comments | line-anchored comments on a diff |
-| [`live`](docs/live-tool.md) | the user's next message | a live session that a `review` or an `ask` started |
-
 ## Requirements
 
 - [uv](https://docs.astral.sh/uv/), which also fetches a fitting Python: 3.13.6 or newer, since
@@ -28,7 +18,9 @@ The server provides these tools:
   AsciiDoc view). A checkout runs on the version in `.python-version`, the newest stable one.
 - A desktop with a browser: Linux, WSL, macOS or Windows. What each needs is in the
   [reference](docs/reference.md#platforms).
-- git 2.40 or newer, for `review` with `repo`.
+- git, to install from the repository; the [reference](docs/reference.md#installing) has a
+  package that needs none. `review` with `repo` needs git 2.40 or newer.
+- Claude Code or another MCP client. The command works without one.
 - Optional: Ruby with the `asciidoctor` gem, for `review`'s rendered view of AsciiDoc files.
 
 ## Quickstart
@@ -43,10 +35,11 @@ claude mcp add text-wall-breaker \
 Then ask the agent to put its next question on a page. The [reference](docs/reference.md) has
 the other ways to install it and the server's options.
 
-The command needs no MCP client. From a checkout of this repository:
+The command needs no MCP client. Install it from a checkout:
 
 ```bash
-uv tool install /path/to/text-wall-breaker
+git clone https://github.com/leon-becker-secforge/text-wall-breaker.git
+uv tool install ./text-wall-breaker
 text-wall-breaker ask --question "Deploy now?" --option Yes --option No
 text-wall-breaker show report.md
 text-wall-breaker review --range main..HEAD
@@ -56,7 +49,7 @@ text-wall-breaker history
 This README describes the checkout it is in. What the newest release does not have yet, for
 example the command, is under "Unreleased" in the [changelog](CHANGELOG.md).
 
-To work on the project:
+To work on the project, in the checkout:
 
 ```bash
 uv sync
@@ -66,20 +59,29 @@ git config core.hooksPath .githooks   # the pre-push hook runs ./check
 
 ## Documentation
 
+The server provides these tools:
+
+| Tool | Waits for | Use it for |
+| --- | --- | --- |
+| [`ask`](docs/ask-tool.md) | the user's answer | a question with options, free text, rankings or several steps |
+| [`show`](docs/show-tool.md) (prototype) | nothing, or an Acknowledge click | a report or comparison the user only reads |
+| [`show_status`](docs/show-tool.md#show_status) | nothing | checking whether the last `show` was acknowledged |
+| [`review`](docs/review-tool.md) | the user's comments | line-anchored comments on a diff |
+| [`live`](docs/live-tool.md) | the user's next message | a live session that a `review` or an `ask` started |
+
 For users:
 
-- [`ask`](docs/ask-tool.md), [`show`](docs/show-tool.md), [`review`](docs/review-tool.md) and
-  [`live`](docs/live-tool.md): each tool's arguments, page and result.
 - [Reference](docs/reference.md): installing, platforms, the server's options, the log file and
   the question history.
 - [The command line](docs/command-line.md): `ask`, `show` and `review` from a shell, without MCP.
 - [Markdown subset](docs/markdown-subset.md): what a page renders and how images and links resolve.
 - [How a call works](docs/how-a-call-works.md): the loopback listener, the shared tab and timeouts.
+- [Reporting a bug](docs/developing.md#reporting-a-bug).
 - [Changelog](CHANGELOG.md) and [security policy](SECURITY.md).
 
 For contributors:
 
-- [Developing](docs/developing.md): reporting a bug, setting up a checkout, running the checks.
+- [Developing](docs/developing.md): setting up a checkout, running the checks.
 - [Testing](docs/testing.md): how the tests are built.
 - [Glossary](GLOSSARY.md) and [design decisions](docs/adr/).
 

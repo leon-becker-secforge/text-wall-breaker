@@ -159,3 +159,9 @@ reason = 'outside the repo: a skill'
 [[exempt]]
 doc = '`INTERACTIVE.md`'
 reason = 'outside the repo: a file of the no-text-wall skill'
+
+[[fact]]
+doc = '[Platforms](reference.md#platforms)'
+kind = 'link'
+source = 'docs/reference.md'
+fragment = 'platforms'

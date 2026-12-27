@@ -43,7 +43,7 @@ kind = 'exists'
 source = '.python-version'
 
 [[fact]]
-doc = 'git 2.40 or newer, for `review` with `repo`'
+doc = '`review` with `repo` needs git 2.40 or newer'
 kind = 'contains'
 source = 'src/text_wall_breaker/gitdiff.py'
 pattern = 'git 2\.40 or newer is needed'
@@ -62,7 +62,7 @@ key = 'project.version'
 expect = '0.27.0'
 
 [[fact]]
-doc = 'uv tool install /path/to/text-wall-breaker'
+doc = 'uv tool install ./text-wall-breaker'
 kind = 'value'
 source = 'pyproject.toml'
 key = 'project.scripts.text-wall-breaker'
@@ -125,3 +125,30 @@ doc = '[reference](docs/reference.md#platforms)'
 kind = 'link'
 source = 'docs/reference.md'
 fragment = 'platforms'
+
+[[exempt]]
+doc = 'git clone https://github.com/leon-becker-secforge/text-wall-breaker.git'
+reason = "third-party tool: git, with this repository's address"
+
+[[fact]]
+doc = 'uv sync'
+kind = 'exists'
+source = 'uv.lock'
+
+[[fact]]
+doc = 'Linux, WSL, macOS or Windows'
+kind = 'contains'
+source = 'src/text_wall_breaker/opener.py'
+pattern = 'Opener\(name="os\.startfile"\)[\s\S]*_on_path\("open"\)[\s\S]*_on_path\("wslview"\)[\s\S]*_on_path\("xdg-open"\)'
+
+[[fact]]
+doc = '[reference](docs/reference.md#installing)'
+kind = 'link'
+source = 'docs/reference.md'
+fragment = 'installing'
+
+[[fact]]
+doc = '[Reporting a bug](docs/developing.md#reporting-a-bug)'
+kind = 'link'
+source = 'docs/developing.md'
+fragment = 'reporting-a-bug'
