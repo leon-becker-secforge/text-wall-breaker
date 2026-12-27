@@ -49,6 +49,7 @@ class Outcome(StrEnum):
 
     ANSWERED = "answered"
     STOPPED = "stopped"
+    # Only from asks before Stop replaced Cancel.
     CANCELLED = "cancelled"
     CLOSED = "closed"
     # Still open, or the agent or its process stopped waiting before the user answered.

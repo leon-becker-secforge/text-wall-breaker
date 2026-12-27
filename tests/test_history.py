@@ -88,28 +88,23 @@ def test_an_answered_ask_is_recorded_with_its_options_and_answer(answer, tmp_pat
     assert question["answer"] == {"selected": ["b"], "free_text": "ripe"}
 
 
-@pytest.mark.parametrize(
-    ("ending", "outcome"),
-    [
-        ({"kind": "cancel", "data": {}}, Outcome.CANCELLED),
-        (
-            {"kind": "interrupt", "data": {"answers": [{"selected": ["a"]}], "interrupted": 1}},
-            Outcome.STOPPED,
-        ),
-    ],
-)
-def test_an_unfinished_ask_keeps_what_was_entered(answer, ending, outcome):
-    progress = {"kind": "progress", "data": {"answers": [{"selected": ["a"]}, {}]}}
-    answer(_two_questions(), progress, ending)
+STOPPED_AT_THE_SECOND = {
+    "kind": "stop",
+    "data": {"answers": [{"selected": ["a"]}, {}], "stopped": 1},
+}
+
+
+def test_a_stopped_ask_keeps_what_was_entered(answer):
+    answer(_two_questions(), STOPPED_AT_THE_SECOND)
     [entry] = history.entries()
-    assert (entry.outcome, entry.header, entry.agent) == (outcome, "What we know", "Test agent")
+    assert (entry.header, entry.agent) == ("What we know", "Test agent")
+    assert entry.outcome is Outcome.STOPPED
     assert [q["answer"] for q in entry.questions] == [{"selected": ["a"]}, {}]
-    assert [q["stopped"] for q in entry.questions] == [False, outcome is Outcome.STOPPED]
+    assert [q["stopped"] for q in entry.questions] == [False, True]
 
 
 def test_a_resumed_ask_stays_one_entry(answer):
-    progress = {"kind": "progress", "data": {"answers": [{"selected": ["a"]}, {}]}}
-    first = answer(_two_questions(), progress, {"kind": "cancel", "data": {}})
+    first = answer(_two_questions(), STOPPED_AT_THE_SECOND)
     second = _submit(answers=[{"selected": ["a"]}, {"free_text": "sweet"}])
     answer(AskRequest(resume=first["resume"]), second)
     [entry] = history.entries()
@@ -377,6 +372,20 @@ def test_import_skips_only_the_call_it_does_not_understand(importing):
     )  # fmt: skip
     assert done == {"imported": 1, "already_known": 0, "skipped": 1}
     assert history.entries()[0].agent == "a?"
+
+
+@pytest.mark.parametrize(
+    ("mark", "outcome"),
+    [
+        ("stopped", Outcome.STOPPED),
+        ("interrupted", Outcome.STOPPED),
+        ("cancelled", Outcome.CANCELLED),
+    ],
+)
+def test_import_knows_the_old_and_new_names_of_an_early_end(importing, mark, outcome):
+    importing(_call("t1", FRUIT), _result("t1", {"selected": ["a"], mark: True}))
+    [entry] = history.entries()
+    assert (entry.outcome, entry.questions[0]["answer"]) == (outcome, {"selected": ["a"]})
 
 
 def test_import_leaves_out_calls_that_showed_no_page(importing):

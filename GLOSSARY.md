@@ -69,12 +69,11 @@ The divider in a ranking question's ordered list. Options below it are left out 
 ranking and come back as excluded. It starts last, so nothing is left out by default.
 _Avoid_: separator, threshold, fold
 
-**Interruption**:
-The operator stopping an ask at one question because the agent should read that answer
-now: the two are misaligned, or the answer matters too much to wait. Ends the ask at once
-and always carries the operator's own words on that question. Distinct from cancelling,
-which ends the ask with nothing to say.
-_Avoid_: escalation, flag, raise, urgent answer
+**Stop**:
+The operator ending an ask or a review early, the only way to do so besides closing the tab.
+The agent gets what was entered so far and, if the operator gave one, the reason, which it
+follows before anything else. Without a reason it asks how to go on.
+_Avoid_: cancel, interruption, escalation, abort
 
 ### Review
 
@@ -88,7 +87,7 @@ question kind in `ask` instead; see
 
 **Outcome** (review):
 How a review ended, named on every result: `approved` (Approve with nothing written),
-`submitted`, `cancelled` or `abandoned`. `approved` never carries comments; see
+`submitted`, `stopped` or `abandoned`. `approved` never carries comments; see
 [ADR 0007](./docs/adr/0007-review-result-names-its-outcome-and-approve-is-a-button.md).
 _Avoid_: verdict, status, decision
 
@@ -158,7 +157,7 @@ can answer and change code while the operator reviews or decides; see
 
 **Live session**:
 A review or an `ask` the operator and the agent work through together, from the attach
-instruction until the operator sends the report or the answer, cancels or closes the tab.
+instruction until the operator sends the report or the answer, stops or closes the tab.
 Only the operator ends it. It owns its tab, so several can run at once.
 _Avoid_: live mode (the page state, not the session), conversation
 

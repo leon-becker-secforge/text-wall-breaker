@@ -24,6 +24,8 @@ _TOOL = re.compile(r"^mcp__(?:\w+_)?(?:text-wall-breaker|pretty-prompt)__(ask|li
 # A call that outlasts the client's limit first returns this; the real result follows in
 # a task notification.
 _MOVED = re.compile(r"moved to the background as task (\w+)")
+# On the answer an ask was stopped at; the second name is the one before 0.28.
+_STOPPED = ("stopped", "interrupted")
 # The user pressed Esc in Claude Code while the page was open.
 _USER_INTERRUPT = "[Request interrupted"
 _NOTIFICATION = re.compile(r"<task-id>(\w+)</task-id>.*?<result>\s*(.*?)\s*</result>", re.DOTALL)
@@ -131,7 +133,7 @@ def _text(content: object) -> str:
 def _outcome(result: dict[str, Any]) -> Outcome:
     answers = result.get("answers")
     entries = [result, *(a for a in answers or [] if isinstance(a, dict))]
-    if any(entry.get("interrupted") for entry in entries):
+    if any(entry.get(key) for entry in entries for key in _STOPPED):
         return Outcome.STOPPED
     if result.get("cancelled"):
         return Outcome.CANCELLED
@@ -170,7 +172,8 @@ def _entry(call: _Call) -> Entry | None:
     raw = result.get("answers") if request.questions is not None else [result]
     raw = raw if isinstance(raw, list) else []
     stopped = next(
-        (i for i, a in enumerate(raw) if isinstance(a, dict) and a.get("interrupted")), None
+        (i for i, a in enumerate(raw) if isinstance(a, dict) and any(a.get(k) for k in _STOPPED)),
+        None,
     )
     return Entry(
         id=call.id,

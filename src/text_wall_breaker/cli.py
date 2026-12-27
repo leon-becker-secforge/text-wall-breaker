@@ -37,7 +37,7 @@ __all__ = ["ExitCode", "InvalidInput", "main"]
 
 class ExitCode(IntEnum):
     ANSWERED = 0
-    # The user ended it without a full answer: cancelled, closed the tab, or stopped it.
+    # The user ended it without a full answer: stopped it or closed the tab.
     NOT_ANSWERED = 1
     # The value argparse exits with on a bad option.
     FAILED = 2
@@ -216,7 +216,7 @@ def _parser() -> argparse.ArgumentParser:
         prog="text-wall-breaker",
         description="Ask a question, show a report or have a diff reviewed in a browser page, "
         "or look through earlier questions. Prints the result as JSON.",
-        epilog="Exit status: 0 answered, 1 cancelled, closed or stopped by the user, "
+        epilog="Exit status: 0 answered, 1 stopped or closed by the user, "
         "2 bad input or another failure, 3 the page never loaded, "
         "130 ended with Ctrl-C (history: 0).",
         allow_abbrev=False,
@@ -317,9 +317,7 @@ def _exit_code(result: dict[str, Any]) -> ExitCode:
         return ExitCode.NOT_DELIVERED
     # With several questions the mark is on the one the user stopped at.
     entries = [result, *result.get("answers", [])]
-    if any(
-        entry.get(key) for entry in entries for key in ("cancelled", "abandoned", "interrupted")
-    ):
+    if any(entry.get(key) for entry in entries for key in ("abandoned", "stopped")):
         return ExitCode.NOT_ANSWERED
     return ExitCode.ANSWERED
 

@@ -60,10 +60,10 @@ def test_abandoned_keeps_the_page_notes_of_the_last_report():
     assert result["page_notes"] == [{"path": "a.py", "text": "wip"}]
 
 
-def test_cancel_keeps_the_comments_and_says_so():
-    submission = Submission(kind="cancel", data={"comments": [COMMENT], "overall_note": ""})
+def test_stop_keeps_the_comments_and_says_so():
+    submission = Submission(kind="stop", data={"comments": [COMMENT], "overall_note": ""})
     result = result_from_submission(PAGES, submission, None)
-    assert result["cancelled"] is True
+    assert result["stopped"] is True
     assert len(result["comments"]) == 1
 
 
@@ -71,7 +71,7 @@ def test_abandoned_returns_the_last_progress_report():
     progress = {"comments": [COMMENT], "overall_note": "half done"}
     result = result_from_submission(PAGES, None, progress)
     assert result["abandoned"] is True
-    assert "cancelled" not in result
+    assert "stopped" not in result
     assert result["overall_note"] == "half done"
     assert [c["text"] for c in result["comments"]] == ["why?"]
 
@@ -431,7 +431,7 @@ def test_approve_without_remarks_is_outcome_approved():
     result = result_from_submission(PAGES, Submission(kind="approve", data={}), None)
     assert result["outcome"] == "approved"
     assert result["comments"] == []
-    assert "cancelled" not in result
+    assert "stopped" not in result
     assert "abandoned" not in result
 
 
@@ -450,12 +450,12 @@ def test_approve_with_remarks_is_outcome_submitted_so_approved_means_no_remarks(
     assert result["outcome"] == "submitted"
 
 
-def test_submit_cancel_and_abandon_name_their_outcome():
+def test_submit_stop_and_abandon_name_their_outcome():
     submit = result_from_submission(PAGES, Submission(kind="submit", data={}), None)
-    cancel = result_from_submission(PAGES, Submission(kind="cancel", data={}), None)
+    stop = result_from_submission(PAGES, Submission(kind="stop", data={}), None)
     abandon = result_from_submission(PAGES, None, None)
-    assert [submit["outcome"], cancel["outcome"], abandon["outcome"]] == [
+    assert [submit["outcome"], stop["outcome"], abandon["outcome"]] == [
         "submitted",
-        "cancelled",
+        "stopped",
         "abandoned",
     ]

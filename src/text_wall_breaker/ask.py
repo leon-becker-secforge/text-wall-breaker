@@ -17,14 +17,12 @@ Two ways a call gets its tab, tried in that order:
      calls safe: the second one can't wait for the first to free the shared tab, so it
      gets its own instead of blocking or colliding with it.
 
-A cancelled or abandoned ask that had answers entered returns a `resume` id: the pages
-report every change as they go, the server keeps the last report as a draft, and a call
-with `resume` reopens the same questions with those answers prefilled.
+A stopped or abandoned ask that had answers entered returns a `resume` id: the server keeps
+them as a draft, and a call with `resume` reopens the same questions with those answers
+prefilled. An abandoned page's answers are those of its last report; it reports every change.
 
-An interrupted ask (the user's "Stop here", see GLOSSARY.md's Interruption) ends the call
-at once with the answers entered so far, the stopped-at one marked, so the agent reads it
-before anything else. On several questions it returns a `resume` id as well, keeping
-every answer, the stopped-at one included.
+A stopped ask (see GLOSSARY.md's Stop) ends the call at once with the answers entered so
+far, the stopped-at one marked, so the agent reads it before anything else.
 """
 
 from __future__ import annotations
@@ -719,7 +717,7 @@ def _resumed_rank_step(step: Question, answer: dict[str, Any]) -> Question:
     return resumed
 
 
-def _unanswered(
+def _with_draft(
     result: dict[str, Any],
     steps: list[Question],
     header: str,
@@ -729,43 +727,30 @@ def _unanswered(
     project: str | None,
     agent: str | None = None,
 ) -> dict[str, Any]:
-    """Return `result` (cancelled or abandoned), plus a `resume` id if a draft can resume."""
+    """Return `result`, plus a `resume` id if there is something to resume."""
     draft_id = _save_draft(
         steps, header, multi=multi, progress=progress, project=project, agent=agent
     )
     return {**result, "resume": draft_id} if draft_id else result
 
 
-def _interrupted(
-    steps: list[Question],
-    data: dict[str, Any],
-    *,
-    multi: bool,
-    header: str,
-    project: str | None,
-    agent: str | None = None,
-) -> dict[str, Any]:
+def _stopped(steps: list[Question], data: dict[str, Any], *, multi: bool) -> dict[str, Any]:
     """Return the answer to an ask the user stopped at one question.
 
     `answers` runs up to the stopped-at question or the last one answered after it,
     whichever is later: the agent matches unnamed questions by position, so entries in
-    between stay, empty. The draft keeps all of it, so `resume` reopens the whole ask.
+    between stay, empty.
     """
     if not multi:
-        return {**_extract_answer(steps[0], data), "interrupted": True}
-    raw = data.get("answers")
-    answers = _extract_answers(steps, raw)
-    stop = data.get("interrupted")
+        return {**_extract_answer(steps[0], data), "stopped": True}
+    answers = _extract_answers(steps, data.get("answers"))
+    stop = data.get("stopped")
     if not isinstance(stop, int) or isinstance(stop, bool) or not 0 <= stop < len(steps):
         stop = 0
     entered = [index for index, answer in enumerate(answers) if _entered(steps[index], answer)]
     answers = answers[: max([stop, *entered]) + 1]
-    answers[stop]["interrupted"] = True
-    result: dict[str, Any] = {"answers": answers}
-    draft_id = _save_draft(steps, header, multi=True, progress=data, project=project, agent=agent)
-    if draft_id:
-        result["resume"] = draft_id
-    return result
+    answers[stop]["stopped"] = True
+    return {"answers": answers}
 
 
 def recorded_questions(
@@ -821,11 +806,10 @@ def _record_end(
     outcome = {
         "given up": history.Outcome.OPEN,
         "abandon": history.Outcome.CLOSED,
-        "cancel": history.Outcome.CANCELLED,
-        "interrupt": history.Outcome.STOPPED,
+        "stop": history.Outcome.STOPPED,
     }.get(kind, history.Outcome.ANSWERED)
-    data = progress or {} if submission is None or submission.kind == "cancel" else submission.data
-    stopped = data.get("interrupted") if kind == "interrupt" and multi else 0
+    data = progress or {} if submission is None else submission.data
+    stopped = data.get("stopped") if multi else 0
     history.finish(
         record,
         outcome=outcome,
@@ -877,14 +861,14 @@ def _result_of(
     project: str | None = None,
     agent: str | None = None,
 ) -> dict[str, Any]:
-    if submission is None or submission.kind == "cancel":
-        outcome = {"abandoned": True} if submission is None else {"cancelled": True}
-        return _unanswered(
-            outcome, steps, header, multi=multi, progress=progress, project=project, agent=agent
-        )
-    if submission.kind == "interrupt":
-        return _interrupted(
-            steps, submission.data, multi=multi, header=header, project=project, agent=agent
+    if submission is None or submission.kind == "stop":
+        if submission is None:
+            result: dict[str, Any] = {"abandoned": True}
+        else:
+            progress = submission.data
+            result = _stopped(steps, progress, multi=multi)
+        return _with_draft(
+            result, steps, header, multi=multi, progress=progress, project=project, agent=agent
         )
     if not multi:
         return _extract_answer(steps[0], submission.data)
@@ -1085,9 +1069,9 @@ def _run_ask_with_new_tab(request: AskRequest, steps: list[Question]) -> dict[st
 
 
 def _run_ask(request: AskRequest, *, own_tab: bool) -> dict[str, Any]:
-    """Open the page for `request` and block until it is answered, cancelled or abandoned.
+    """Open the page for `request` and block until it is answered, stopped or abandoned.
 
-    Returns `{"cancelled": True}` or `{"abandoned": True}` (the tab was closed) either way, or
+    Returns `{"abandoned": True}` if the tab was closed, or
     `{"not_delivered": True}` if the page never loaded in a browser at all. Otherwise, for a
     single question (the `question` shorthand), `{"selected", "free_text", "expanded"}`;
     for `questions`, `{"answers": [{"selected", "free_text", "expanded"}, ...]}`, one
@@ -1097,9 +1081,8 @@ def _run_ask(request: AskRequest, *, own_tab: bool) -> dict[str, Any]:
     SHARE_INTERACTION_SIGNALS on, every answer also has `changed_from` and each entry of
     `answers` also has `visits`.
 
-    An interrupted ask returns the answer or `answers` with `interrupted: True` on the
-    stopped-at question, and `resume` when several questions were asked; see
-    `_interrupted`.
+    A stopped ask returns the answer or `answers` with `stopped: True` on the stopped-at
+    question, and `resume` when anything was entered; see `_stopped`.
 
     Tries to reuse the process's one shared browser tab first, falling back to a fresh
     one-off tab if that shared tab is already answering another call, see the module

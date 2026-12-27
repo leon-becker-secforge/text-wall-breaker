@@ -29,8 +29,7 @@ The [command line](command-line.md) always takes the one-off path.
    they can be baked into its submit URL.
 2. The page is written to a per-call temp directory and handed to the platform's opener
    (see *Installing* in the [README](../README.md#installing)).
-3. The call blocks on that socket until the token-matched POST arrives, a cancel arrives,
-   or the page goes silent (abandoned). The temp directory is removed on every exit path.
+3. The call blocks on that socket until the token-matched POST arrives, or the page goes silent (abandoned). The temp directory is removed on every exit path.
 
 A one-off `show` call that isn't waiting for Acknowledge skips step 1 and 3 entirely: no
 socket, no token, nothing to block on, just a static page, written and opened. Its
@@ -49,10 +48,10 @@ it; anything else (a second tab, a page loaded after its call returned `not_deli
 gets HTTP 409, and the page offers the answer for copying instead.
 
 The page reports the answers entered so far back with a `progress` message that never
-counts as the answer, so a cancelled or timed-out ask can be resumed with them prefilled.
+counts as the answer, so an abandoned ask can be resumed with them prefilled.
 
-The tab title gets a checkmark or cross prefix once its question is answered or
-cancelled, so an answered tab left open (or waiting its turn, with tab reuse) is
+The tab title gets a checkmark or hand prefix once its question is answered or
+stopped, so an answered tab left open (or waiting its turn, with tab reuse) is
 identifiable without switching to it. The last chosen light/dark theme is remembered across processes and
 browser profiles (a small state file, not just the browser's own `localStorage`) and
 baked into the very first paint rather than corrected after the fact by script.

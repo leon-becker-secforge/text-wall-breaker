@@ -1,5 +1,8 @@
 # A `review` result names its outcome, and Approve is its own button
 
+Since [ADR 0010](./0010-stop-is-the-one-way-to-end-a-page-early.md), `cancelled` is `stopped`
+and the Cancel button is Stop.
+
 An empty Submit told the agent nothing: it could mean "all fine", "reviewed nothing" or
 "gave up". Every `review` result now carries `outcome`: `approved`, `submitted`,
 `cancelled` or `abandoned`. The `cancelled` and `abandoned` flags stay, so existing

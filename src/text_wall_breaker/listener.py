@@ -197,12 +197,12 @@ def _handle_submit_payload(
         status, body = live(data)
         respond(status, json.dumps(body).encode("utf-8"))
         return
-    # "submit"/"cancel"/"interrupt" are ask's answer kinds; "approve" is review's Approve
+    # "submit" and "stop" are the answer kinds of ask and review; "approve" is review's Approve
     # button, a submit with no remarks; "acknowledge" is show's (see
     # show.run_show); "live_start" is the Start live session button of ask and review.
     # All are "the one submission this listener exists to collect", handled identically
     # from here on; only the caller distinguishes them by `Submission.kind`.
-    if kind not in ("submit", "approve", "cancel", "interrupt", "acknowledge", "live_start"):
+    if kind not in ("submit", "approve", "stop", "acknowledge", "live_start"):
         respond(400, b'{"error":"unknown kind"}')
         return
 

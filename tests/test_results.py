@@ -28,18 +28,16 @@ def test_ask_answers_use_only_declared_keys():
     raw = {"selected": ["a"], "free_text": "x", "expanded": ["a"], "visits": 2}
     single = ask_module._extract_answer(step, raw)
     multi = ask_module._extract_answer(step, raw, multi=True)
-    interrupted = ask_module._interrupted(
-        [step], {"answers": [raw], "interrupted": 0}, multi=True, header="", project=None
+    stopped = ask_module._stopped([step], {"answers": [raw], "stopped": 0}, multi=True)
+    assert set(single) | set(multi) | set(stopped) | set(ask_module.not_delivered()) <= declared(
+        AskResult
     )
-    assert set(single) | set(multi) | set(interrupted) | set(
-        ask_module.not_delivered()
-    ) <= declared(AskResult)
-    assert set(interrupted["answers"][0]) <= declared(AskResult) | {"interrupted"}
+    assert set(stopped["answers"][0]) <= declared(AskResult)
 
 
 def test_review_results_use_only_declared_keys():
     pages = [Page(path="a.txt", diff="@@ -1 +1 @@\n-a\n+b\n")]
-    result = result_from_submission(pages, Submission(kind="cancel", data={}), None)
+    result = result_from_submission(pages, Submission(kind="stop", data={}), None)
     assert set(result) <= declared(ReviewResult)
 
 

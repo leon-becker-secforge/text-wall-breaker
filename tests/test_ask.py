@@ -180,7 +180,7 @@ class FakeBrowser:
         payload = self.respond(self.page)
         if payload is None:
             return
-        # A list is posted in order: progress reports, then the submission or cancel.
+        # A list is posted in order: progress reports, then the submission or stop.
         payloads = payload if isinstance(payload, list) else [payload]
         payloads = [_from_page(self.page, each) for each in payloads]
         self.thread = threading.Thread(target=lambda: [_post(url, each) for each in payloads])
@@ -259,11 +259,18 @@ def test_unknown_expanded_ids_are_dropped(browser):
     assert result == {"selected": [], "free_text": "", "expanded": ["a"], "changed_from": []}
 
 
-def test_cancel_is_reported_as_cancelled(browser):
-    browser(lambda page: {"kind": "cancel", "data": {}})
-    assert run_ask(AskRequest(question="q", options=[Option(id="a", label="A")])) == {
-        "cancelled": True
-    }
+_BARE_STOP = {
+    "selected": [],
+    "free_text": "",
+    "expanded": [],
+    "changed_from": [],
+    "stopped": True,
+}
+
+
+def test_a_stop_without_a_word_or_an_answer_says_only_that(browser):
+    browser(lambda page: {"kind": "stop", "data": {}})
+    assert run_ask(AskRequest(question="q", options=[Option(id="a", label="A")])) == _BARE_STOP
 
 
 def test_a_page_that_never_loads_is_reported_undelivered(browser, monkeypatch):
@@ -304,24 +311,24 @@ def test_the_page_carries_the_options_and_a_matching_token(browser):
 
 
 def test_multi_select_switches_the_input_type(browser):
-    fake = browser(lambda page: {"kind": "cancel", "data": {}})
+    fake = browser(lambda page: {"kind": "stop", "data": {}})
     run_ask(AskRequest(question="q", options=[Option(id="a", label="A")], multi_select=True))
     assert 'type="checkbox"' in fake.page
 
-    fake = browser(lambda page: {"kind": "cancel", "data": {}})
+    fake = browser(lambda page: {"kind": "stop", "data": {}})
     run_ask(AskRequest(question="q", options=[Option(id="a", label="A")], multi_select=False))
     assert 'type="radio"' in fake.page
 
 
 def test_free_text_box_is_omitted_when_not_allowed(browser):
-    fake = browser(lambda page: {"kind": "cancel", "data": {}})
+    fake = browser(lambda page: {"kind": "stop", "data": {}})
     run_ask(AskRequest(question="q", options=[Option(id="a", label="A")], allow_free_text=False))
     assert 'id="twb-free-text"' not in fake.page
     assert "<textarea" not in fake.page.split("</form>")[0]
 
 
 def test_the_temp_page_does_not_outlive_the_call(browser):
-    fake = browser(lambda page: {"kind": "cancel", "data": {}})
+    fake = browser(lambda page: {"kind": "stop", "data": {}})
     run_ask(AskRequest(question="q"))
     assert fake.path is not None
     assert not fake.path.exists()
@@ -354,7 +361,7 @@ def test_the_header_reaches_the_multi_question_page(browser):
 
     def respond(page):
         pages.append(page)
-        return {"kind": "cancel", "data": {}}
+        return {"kind": "stop", "data": {}}
 
     browser(respond)
     run_ask(AskRequest(header="Settled: **SQLite**.", questions=[Question(question="q")]))
@@ -466,28 +473,22 @@ def test_multi_question_missing_answers_are_padded_empty(browser):
     }
 
 
-def test_multi_question_cancel_is_reported_as_cancelled(browser):
-    browser(lambda page: {"kind": "cancel", "data": {}})
-    result = run_ask(AskRequest(questions=[Question(question="q")]))
-    assert result == {"cancelled": True}
-
-
 def test_run_ask_bakes_in_the_saved_theme(browser, monkeypatch):
     monkeypatch.setattr(ask_module, "read_saved_theme", lambda: "dark")
-    fake = browser(lambda page: {"kind": "cancel", "data": {}})
+    fake = browser(lambda page: {"kind": "stop", "data": {}})
     run_ask(AskRequest(question="q"))
     assert '<html lang="en" data-theme="dark">' in fake.page
 
 
 def test_run_ask_bakes_in_the_saved_theme_for_questions(browser, monkeypatch):
     monkeypatch.setattr(ask_module, "read_saved_theme", lambda: "light")
-    fake = browser(lambda page: {"kind": "cancel", "data": {}})
+    fake = browser(lambda page: {"kind": "stop", "data": {}})
     run_ask(AskRequest(questions=[Question(question="q")]))
     assert '<html lang="en" data-theme="light">' in fake.page
 
 
 def test_the_page_carries_every_question(browser):
-    fake = browser(lambda page: {"kind": "cancel", "data": {}})
+    fake = browser(lambda page: {"kind": "stop", "data": {}})
     run_ask(
         AskRequest(
             questions=[
@@ -530,21 +531,21 @@ def test_run_ask_reuses_the_tab_for_a_second_call(monkeypatch):
     monkeypatch.setattr(ask_module, "open_in_browser", opened.append)
 
     thread = threading.Thread(
-        target=_answer_current_generation, args=(session, 1, {"kind": "cancel", "data": {}})
+        target=_answer_current_generation, args=(session, 1, {"kind": "stop", "data": {}})
     )
     thread.start()
     result = run_ask(AskRequest(question="first"))
     thread.join(timeout=5)
-    assert result == {"cancelled": True}
+    assert result == _BARE_STOP
     assert len(opened) == 1
 
     thread = threading.Thread(
-        target=_answer_current_generation, args=(session, 2, {"kind": "cancel", "data": {}})
+        target=_answer_current_generation, args=(session, 2, {"kind": "stop", "data": {}})
     )
     thread.start()
     result = run_ask(AskRequest(question="second"))
     thread.join(timeout=5)
-    assert result == {"cancelled": True}
+    assert result == _BARE_STOP
     # Still just the one open, the second question was published into the same tab.
     assert len(opened) == 1
 
@@ -564,13 +565,13 @@ def test_run_ask_falls_back_to_a_new_tab_when_the_shared_session_is_busy():
     session = session_module.get_shared_session()
     assert session.try_claim()  # simulate another `ask` call already using the shared tab
     try:
-        fake = FakeBrowser(lambda page: {"kind": "cancel", "data": {}})
+        fake = FakeBrowser(lambda page: {"kind": "stop", "data": {}})
         with pytest.MonkeyPatch.context() as monkeypatch:
             monkeypatch.setattr(ask_module, "open_in_browser", fake)
             result = run_ask(AskRequest(question="q"))
     finally:
         session.release()
-    assert result == {"cancelled": True}
+    assert result == _BARE_STOP
     assert isinstance(fake.path, Path)  # a one-off file:// tab, not the shared session's
 
 
@@ -647,20 +648,20 @@ def test_a_closed_tab_gets_replaced_instead_of_published_into(monkeypatch):
     monkeypatch.setattr(ask_module, "open_in_browser", _loading_opener(opened))
     submit_url = session.page_url.replace("/?", "/submit?")
 
-    def cancel():
-        _post(submit_url, {"kind": "cancel", "data": {}, "generation": session.current_page()[1]})
+    def stop():
+        _post(submit_url, {"kind": "stop", "data": {}, "generation": session.current_page()[1]})
 
     def answer_from_the_new_tab():
         # The closed tab never reloads; only the replacement one loads and answers.
         while len(opened) < 2:
             time.sleep(0.02)
-        cancel()
+        stop()
 
-    threading.Timer(0.1, cancel).start()
-    assert run_ask(AskRequest(question="first")) == {"cancelled": True}
+    threading.Timer(0.1, stop).start()
+    assert run_ask(AskRequest(question="first")) == _BARE_STOP
     thread = threading.Thread(target=answer_from_the_new_tab)
     thread.start()
-    assert run_ask(AskRequest(question="second")) == {"cancelled": True}
+    assert run_ask(AskRequest(question="second")) == _BARE_STOP
     thread.join(timeout=5)
     assert len(opened) == 2
 
@@ -725,24 +726,19 @@ def test_several_selected_options_need_multi_select():
     request.validated()
 
 
-def _cancel_after(*reports: dict[str, Any]) -> list[dict[str, Any]]:
-    return [
-        *({"kind": "progress", "data": report} for report in reports),
-        {"kind": "cancel", "data": {}},
-    ]
+def _stop_with(entered: dict[str, Any]) -> dict[str, Any]:
+    return {"kind": "stop", "data": entered}
 
 
-def test_a_cancelled_ask_with_answers_returns_a_resume_id_that_prefills_the_page(browser):
-    browser(
-        lambda page: _cancel_after({"selected": ["b"], "free_text": "a <note>", "expanded": []})
-    )
+def test_a_stopped_ask_with_answers_returns_a_resume_id_that_prefills_the_page(browser):
+    browser(lambda page: _stop_with({"selected": ["b"], "free_text": "a <note>", "expanded": []}))
     request = AskRequest(question="q", options=_a_b(), multi_select=True)
-    cancelled = run_ask(request)
-    assert cancelled["cancelled"] is True
-    assert set(cancelled) == {"cancelled", "resume"}
+    stopped = run_ask(request)
+    assert stopped["stopped"] is True
+    assert stopped["selected"] == ["b"]
 
     fake = browser(lambda page: {"kind": "submit", "data": {"selected": ["b"], "free_text": "x"}})
-    result = run_ask(AskRequest(resume=cancelled["resume"]))
+    result = run_ask(AskRequest(resume=stopped["resume"]))
     assert result["selected"] == ["b"]
     checked = _checked_inputs(fake.page)
     assert len(checked) == 1
@@ -752,9 +748,9 @@ def test_a_cancelled_ask_with_answers_returns_a_resume_id_that_prefills_the_page
 
 
 def test_a_draft_is_resumed_once(browser):
-    browser(lambda page: _cancel_after({"selected": ["a"], "free_text": ""}))
+    browser(lambda page: _stop_with({"selected": ["a"], "free_text": ""}))
     resume = run_ask(AskRequest(question="q", options=_a_b()))["resume"]
-    browser(lambda page: {"kind": "cancel", "data": {}})
+    browser(lambda page: {"kind": "stop", "data": {}})
     run_ask(AskRequest(resume=resume))
     with pytest.raises(InvalidAsk, match="no draft with resume id"):
         run_ask(AskRequest(resume=resume))
@@ -762,7 +758,7 @@ def test_a_draft_is_resumed_once(browser):
 
 def test_a_multi_question_draft_prefills_each_step_and_keeps_the_header(browser):
     browser(
-        lambda page: _cancel_after(
+        lambda page: _stop_with(
             {"answers": [{"selected": ["a"], "free_text": ""}, {"selected": [], "free_text": "hm"}]}
         )
     )
@@ -772,7 +768,7 @@ def test_a_multi_question_draft_prefills_each_step_and_keeps_the_header(browser)
     ]
     resume = run_ask(AskRequest(questions=questions, header="Settled: X"))["resume"]
 
-    fake = browser(lambda page: {"kind": "cancel", "data": {}})
+    fake = browser(lambda page: {"kind": "stop", "data": {}})
     run_ask(AskRequest(resume=resume))
     assert "Settled: X" in fake.page
     assert len(_checked_inputs(fake.page)) == 1
@@ -780,8 +776,8 @@ def test_a_multi_question_draft_prefills_each_step_and_keeps_the_header(browser)
 
 
 def test_an_ask_with_nothing_entered_has_no_resume_id(browser):
-    browser(lambda page: _cancel_after({"selected": [], "free_text": ""}))
-    assert run_ask(AskRequest(question="q", options=_a_b())) == {"cancelled": True}
+    browser(lambda page: _stop_with({"selected": [], "free_text": ""}))
+    assert run_ask(AskRequest(question="q", options=_a_b())) == _BARE_STOP
 
 
 @pytest.mark.parametrize("extra", [{"question": "q"}, {"live": True}, {"project": "."}])
@@ -792,11 +788,11 @@ def test_resume_takes_nothing_else(extra):
 
 def test_a_resumed_ask_keeps_its_glossary_project(browser, tmp_path):
     (tmp_path / "GLOSSARY.md").write_text("**Widget**: a small part.\n")
-    browser(lambda page: _cancel_after({"selected": ["a"], "free_text": ""}))
+    browser(lambda page: _stop_with({"selected": ["a"], "free_text": ""}))
     resume = run_ask(AskRequest(question="Which Widget?", options=_a_b(), project=str(tmp_path)))[
         "resume"
     ]
-    fake = browser(lambda page: {"kind": "cancel", "data": {}})
+    fake = browser(lambda page: {"kind": "stop", "data": {}})
     run_ask(AskRequest(resume=resume))
     assert "a small part." in fake.page
 
@@ -819,32 +815,15 @@ def test_long_first_paragraph_gets_a_hint():
     assert second is not None and "Question 2 has" in second
 
 
-def test_an_interrupted_single_question_is_marked_and_has_no_resume(browser):
-    browser(
-        lambda page: {
-            "kind": "interrupt",
-            "data": {"selected": ["a"], "free_text": " wrong plan ", "interrupted": True},
-        }
-    )
-    result = run_ask(AskRequest(question="q", options=_a_b()))
-    assert result == {
-        "selected": ["a"],
-        "free_text": "wrong plan",
-        "expanded": [],
-        "changed_from": [],
-        "interrupted": True,
-    }
+def _stop_at(stop: object, *answers: dict[str, Any]) -> dict[str, Any]:
+    return {"kind": "stop", "data": {"answers": list(answers), "stopped": stop}}
 
 
-def _interrupt(stop: object, *answers: dict[str, Any]) -> dict[str, Any]:
-    return {"kind": "interrupt", "data": {"answers": list(answers), "interrupted": stop}}
-
-
-def test_an_interrupted_ask_ends_at_the_last_answer_given_and_marks_the_stop(browser):
+def test_a_stopped_ask_ends_at_the_last_answer_given_and_marks_the_stop(browser):
     # Stopped at the second of four; the fourth was answered before coming back, so the
     # empty third stays as a placeholder and nothing follows the fourth.
     browser(
-        lambda page: _interrupt(
+        lambda page: _stop_at(
             1,
             {"selected": ["a"]},
             {"selected": [], "free_text": "not a cache"},
@@ -855,7 +834,7 @@ def test_an_interrupted_ask_ends_at_the_last_answer_given_and_marks_the_stop(bro
     questions = [Question(id=f"q{n}", question=f"{n}?", options=_a_b()) for n in range(5)]
     result = run_ask(AskRequest(questions=questions))
     assert [answer["id"] for answer in result["answers"]] == ["q0", "q1", "q2", "q3"]
-    assert [answer.get("interrupted") for answer in result["answers"]] == [
+    assert [answer.get("stopped") for answer in result["answers"]] == [
         None,
         True,
         None,
@@ -865,27 +844,27 @@ def test_an_interrupted_ask_ends_at_the_last_answer_given_and_marks_the_stop(bro
     assert set(result) == {"answers", "resume"}
 
 
-def test_an_interrupted_ask_reaches_at_least_the_stopped_at_question(browser):
-    browser(lambda page: _interrupt(2, {}, {}, {"free_text": "why"}))
+def test_a_stopped_ask_reaches_at_least_the_stopped_at_question(browser):
+    browser(lambda page: _stop_at(2, {}, {}, {"free_text": "why"}))
     result = run_ask(AskRequest(questions=[_q("one"), _q("two"), _q("three"), _q("four")]))
     assert len(result["answers"]) == 3
-    assert result["answers"][2]["interrupted"] is True
+    assert result["answers"][2]["stopped"] is True
 
 
-def test_resuming_an_interrupted_ask_reopens_every_question_prefilled(browser):
-    browser(lambda page: _interrupt(0, {"selected": [], "free_text": "stop note"}))
+def test_resuming_a_stopped_ask_reopens_every_question_prefilled(browser):
+    browser(lambda page: _stop_at(0, {"selected": [], "free_text": "stop note"}))
     resume = run_ask(AskRequest(questions=[_q("one"), _q("two")]))["resume"]
 
-    fake = browser(lambda page: {"kind": "cancel", "data": {}})
+    fake = browser(lambda page: {"kind": "stop", "data": {}})
     run_ask(AskRequest(resume=resume))
     assert 'data-step-index="1"' in fake.page
     assert "stop note</textarea>" in fake.page
 
 
 def test_a_bad_stop_index_marks_the_first_question(browser):
-    browser(lambda page: _interrupt("x", {"free_text": "note"}))
+    browser(lambda page: _stop_at("x", {"free_text": "note"}))
     result = run_ask(AskRequest(questions=[_q("one"), _q("two")]))
-    assert result["answers"][0]["interrupted"] is True
+    assert result["answers"][0]["stopped"] is True
 
 
 def test_a_long_question_leaves_no_hint_on_an_undelivered_result(monkeypatch):
@@ -950,9 +929,9 @@ def test_options_below_the_cut_line_come_back_excluded(browser):
 
 
 def test_leaving_an_option_out_counts_as_entered_and_resumes_below_the_cut(browser):
-    browser(lambda page: _cancel_after({"answers": [{"order": ["a", "b"], "excluded": ["c"]}]}))
+    browser(lambda page: _stop_with({"answers": [{"order": ["a", "b"], "excluded": ["c"]}]}))
     resume = run_ask(_rank_ask(True))["resume"]
-    fake = browser(lambda page: {"kind": "cancel", "data": {}})
+    fake = browser(lambda page: {"kind": "stop", "data": {}})
     run_ask(AskRequest(resume=resume))
     below = fake.page.split('class="twb-rank-cut"', 1)[1].split("</ol>", 1)[0]
     assert 'data-option-id="c"' in below
@@ -976,42 +955,42 @@ def test_a_tiers_answer_puts_each_option_in_one_tier_or_unsorted(browser):
 
 
 def test_an_untouched_ranking_is_not_worth_resuming(browser):
-    browser(lambda page: _cancel_after({"answers": [{"order": ["a", "b", "c"], "free_text": ""}]}))
-    assert run_ask(_rank_ask(True)) == {"cancelled": True}
+    browser(lambda page: _stop_with({"answers": [{"order": ["a", "b", "c"], "free_text": ""}]}))
+    assert "resume" not in run_ask(_rank_ask(True))
 
 
 def test_a_resumed_ranking_starts_in_the_users_order(browser):
-    browser(lambda page: _cancel_after({"answers": [{"order": ["c", "b", "a"]}]}))
+    browser(lambda page: _stop_with({"answers": [{"order": ["c", "b", "a"]}]}))
     resume = run_ask(_rank_ask(True))["resume"]
-    fake = browser(lambda page: _cancel_after({"answers": [{"order": ["c", "b", "a"]}]}))
+    fake = browser(lambda page: _stop_with({"answers": [{"order": ["c", "b", "a"]}]}))
     result = run_ask(AskRequest(resume=resume))
     items = re.findall(r'class="twb-rank-item"[^>]*data-option-id="(\w)"', fake.page)
     assert items == ["c", "b", "a"]
     # The resumed order counts as entered (it differs from the agent's), so a second
-    # cancel without further moves still keeps a draft.
+    # stop without further moves still keeps a draft.
     assert "resume" in result
 
 
 def test_a_resumed_tiers_question_starts_with_its_items_sorted(browser):
-    browser(lambda page: _cancel_after({"answers": [{"tiers": {"Now": ["b"], "Later": []}}]}))
+    browser(lambda page: _stop_with({"answers": [{"tiers": {"Now": ["b"], "Later": []}}]}))
     resume = run_ask(_rank_ask(["Now", "Later"]))["resume"]
-    fake = browser(lambda page: {"kind": "cancel", "data": {}})
+    fake = browser(lambda page: {"kind": "stop", "data": {}})
     run_ask(AskRequest(resume=resume))
     now = fake.page.split('data-tier="Now"', 1)[1].split('data-tier="Later"', 1)[0]
     assert 'data-option-id="b"' in now
     assert 'data-option-id="a"' not in now
 
 
-def test_an_interrupted_ask_counts_a_reorder_as_an_answer(browser):
+def test_a_stopped_ask_counts_a_reorder_as_an_answer(browser):
     questions = [
         Question(question="one?", options=_a_b()),
         Question(question="rank?", options=_abc(), rank=True),
     ]
     browser(
         lambda page: {
-            "kind": "interrupt",
+            "kind": "stop",
             "data": {
-                "interrupted": 0,
+                "stopped": 0,
                 "answers": [{"free_text": "stop"}, {"order": ["b", "a", "c"]}],
             },
         }

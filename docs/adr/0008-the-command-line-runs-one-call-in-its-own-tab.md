@@ -8,9 +8,9 @@ The shared tab polls the process that served it, a live session spans several ca
 `resume` reads a draft from memory. All three need a process that outlives the call, so
 the command offers none of them and rejects `live` and `resume` in its input.
 
-The exit status says whether the user gave a full answer: 0 for one, 1 for cancelled,
-closed or stopped. "Stop here" counts as 1 although it carries text, because that text
-says not to go on as planned, and a script that only checks the status would go on.
+The exit status says whether the user gave a full answer: 0 for one, 1 for closed
+or stopped. Stop counts as 1 although it carries the answers, because the user does not want
+to go on as planned, and a script that only checks the status would go on.
 
 Rejected:
 

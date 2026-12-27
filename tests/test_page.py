@@ -621,16 +621,16 @@ def test_multi_page_bakes_in_the_saved_theme_attribute():
     assert '<html lang="en" data-theme="dark">' in _multi_page(theme="dark")
 
 
-def test_page_title_marks_answered_and_cancelled():
+def test_page_title_marks_answered_and_stopped():
     html = _page()
     assert "document.title = '\\u2705 ' + BASE_TITLE;" in html
-    assert "document.title = '\\u2716 ' + BASE_TITLE;" in html
+    assert "document.title = '\\u270b ' + BASE_TITLE;" in html
 
 
-def test_multi_page_title_marks_answered_and_cancelled():
+def test_multi_page_title_marks_answered_and_stopped():
     html = _multi_page()
     assert "document.title = '\\u2705 ' + BASE_TITLE;" in html
-    assert "document.title = '\\u2716 ' + BASE_TITLE;" in html
+    assert "document.title = '\\u270b ' + BASE_TITLE;" in html
 
 
 def test_every_page_carries_a_lightbox_and_zoom_listener():
@@ -837,12 +837,13 @@ def test_a_picked_radio_shows_it_can_be_cleared_on_hover_on_both_pages():
         assert 'content: "click again to clear"' not in html
 
 
-def test_both_pages_offer_stop_here_and_send_it_as_an_interrupt():
-    for html in (_page(), _multi_page()):
+def test_every_page_that_waits_for_an_answer_has_stop_and_no_cancel():
+    from text_wall_breaker.page import build_review_page
+
+    review = build_review_page(pages=[], header=None, title="t", submit_url="u")
+    for html in (_page(), _multi_page(), review):
         assert 'id="twb-stop"' in html
-        assert 'id="twb-stop-send" hidden disabled' in html
-        assert "send('interrupt', data)" in html
-        assert "__STOP__" not in html
+        assert "Cancel</button>" not in html
 
 
 def test_every_page_type_shares_one_action_row_stylesheet():

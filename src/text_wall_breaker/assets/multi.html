@@ -25,12 +25,11 @@ __HEADER__
   <form id="twb-form" novalidate>
 __STEPS__
     <div class="twb-actions">
-      <button type="button" id="twb-cancel">Cancel</button>
-      <button type="button" id="twb-stop">Stop here</button>
+      <button type="button" id="twb-stop">Stop</button>
       <button type="button" id="twb-stop-undo" hidden>never mind</button>
       <div class="twb-actions-end">
         <span id="twb-status" role="status"></span>
-        <button type="button" id="twb-stop-send" hidden disabled>Stop and send</button>
+        <button type="button" id="twb-stop-send" hidden>Stop and send</button>
         <button type="button" id="twb-back" disabled>Back</button>
         <button type="button" id="twb-next" disabled>__INITIAL_NEXT_LABEL__</button>
       </div>
@@ -53,7 +52,7 @@ __STEPS__
   var THEME_KEY = 'no-text-wall:theme';
   // So the tab bar shows whether this question is open or done without switching to the
   // tab, useful once several are open, or once one is answered and left to wait its
-  // turn. The pending mark goes on right away; submit/cancel below replace it.
+  // turn. The pending mark goes on right away; submit/stop below replace it.
   var BASE_TITLE = document.title;
   document.title = '\u2753 ' + BASE_TITLE;
   // Set only when this tab is reused across `ask` calls (see listener.py's
@@ -92,11 +91,10 @@ __STEPS__
   var actions = form.querySelector('.twb-actions');
   var backBtn = document.getElementById('twb-back');
   var nextBtn = document.getElementById('twb-next');
-  var cancelBtn = document.getElementById('twb-cancel');
   var status = document.getElementById('twb-status');
   var progressLabel = document.getElementById('twb-progress-label');
   var segments = Array.prototype.slice.call(document.querySelectorAll('.twb-seg'));
-  // True while "Stop here" is open: the segments, like Back, stop navigating.
+  // True while Stop asks for a reason: the segments, like Back, stop navigating.
   var segmentsLocked = false;
   var steps = [];
   var inputs = [];
@@ -111,7 +109,7 @@ __STEPS__
   // The furthest step shown so far, for the progress report a `resume` draft is built from.
   var furthest = 0;
   var frozen = false;
-  // answered.js's recap once the answer is sent, cancelled or stopped; null before.
+  // answered.js's recap once the answer is sent or stopped; null before.
   var recap = null;
 
   // The rest of a drawer's row selects too, like an option without a body. Only the
@@ -400,7 +398,7 @@ __STEPS__
   // their own way past, and later ones haven't been seen yet.
   function refresh() {
     inputs.forEach(function (i) { i._wasChecked = i.checked; });
-    // After Send or Cancel: a step arriving late must not re-enable anything.
+    // After Send or Stop: a step arriving late must not re-enable anything.
     if (frozen) return;
     var last = current === STEP_COUNT - 1;
     progressLabel.textContent = 'Question ' + (current + 1) + ' of ' + STEP_COUNT;
@@ -448,7 +446,7 @@ __STEPS__
     document.head.appendChild(script);
   }
 
-  // The page's side of the shared Interruption script below.
+  // The page's side of the shared Stop script below.
   function stopTarget() {
     return { root: steps[current], before: null, id: 'twb-free-text-' + current, index: current };
   }
@@ -460,21 +458,18 @@ __STEPS__
   }
   function stopPayload(stop) {
     var data = collect();
-    data.interrupted = stop.index;
+    data.stopped = stop.index;
     return data;
   }
-  // Interruption ("Stop here", see CONTEXT.md): ends the ask at once with the answers so
-  // far and the current question marked, so the agent reads it before anything else. It
-  // needs the user's own words there: the question's text box turns required, and one is
-  // added where the question has none (allow_free_text off). stopTarget, stopMode and
-  // stopPayload above are each page's side of it.
+  // Stop: ends the ask at once with the answers so far and the current question marked, so
+  // the agent reads it before anything else. The first press asks for a reason in the
+  // question's text box, added where the question has none (allow_free_text off); the
+  // second sends, with or without one. stopTarget, stopMode and stopPayload above are each
+  // page's side of it.
   var stopBtn = document.getElementById('twb-stop');
   var stopSend = document.getElementById('twb-stop-send');
   var stopUndo = document.getElementById('twb-stop-undo');
   var stopping = null;
-  function syncStop() {
-    stopSend.disabled = frozen || !stopping || stopping.box.value.trim() === '';
-  }
   stopBtn.addEventListener('click', function () {
     var target = stopTarget();
     var box = document.getElementById(target.id);
@@ -491,22 +486,19 @@ __STEPS__
     }
     var label = box.parentNode;
     stopping = { box: box, made: made, index: target.index, label: label.firstChild.nodeValue };
-    label.firstChild.nodeValue = 'Why stop here? Claude reads this first.';
-    label.classList.add('twb-required');
-    box.addEventListener('input', syncStop);
+    label.firstChild.nodeValue = 'Why stop? Claude reads this first. (optional)';
+    label.classList.add('twb-stop-reason');
     stopBtn.hidden = true;
     stopSend.hidden = false;
     stopUndo.hidden = false;
     stopMode(true);
-    syncStop();
     box.focus();
   });
   stopUndo.addEventListener('click', function () {
     var label = stopping.box.parentNode;
-    stopping.box.removeEventListener('input', syncStop);
     if (stopping.made) label.remove();
     else {
-      label.classList.remove('twb-required');
+      label.classList.remove('twb-stop-reason');
       label.firstChild.nodeValue = stopping.label;
     }
     stopping = null;
@@ -519,13 +511,17 @@ __STEPS__
     if (stopSend.disabled) return;
     var data = stopPayload(stopping);
     freeze('Sending\u2026');
-    if (await send('interrupt', data)) {
-      freeze(doneMessage('Stopped here. Claude reads your note first.'));
+    if (await send('stop', data)) {
+      freeze(doneMessage('Stopped. ' + stopSummary() + '.'));
       document.title = '\u270b ' + BASE_TITLE;
       showAnswered('stopped');
       startReusePolling();
     } else status.textContent = 'Not sent.';
   });
+  function stopSummary() {
+    return stopping.box.value.trim() ? 'Claude reads your note first'
+      : 'Claude will ask you how to go on';
+  }
   function freezeStop() {
     if (stopping) stopping.box.readOnly = true;
     stopBtn.disabled = true;
@@ -544,7 +540,6 @@ __STEPS__
     freezeStop();
     backBtn.disabled = true;
     nextBtn.disabled = true;
-    cancelBtn.disabled = true;
     syncSegments();
     status.hidden = false;
     status.textContent = message;
@@ -585,7 +580,7 @@ __STEPS__
   });
 
   // The call this page answers ended without an answer: Claude Code stopped waiting
-  // (abandoned, interrupted), or the server is gone. Freezing beats taking an answer
+  // (abandoned, or its call was given up), or the server is gone. Freezing beats taking an answer
   // nobody will read. On a reused tab still showing its own generation, the next
   // question can still land here.
   function expire(reusable) {
@@ -640,14 +635,14 @@ __STEPS__
         body: JSON.stringify(payload)
       });
       if (!res.ok) {
-        if (kind === 'submit' || kind === 'cancel' || kind === 'interrupt') {
+        if (kind === 'submit' || kind === 'stop') {
           fallback(payload, 'Claude Code rejected the answer (HTTP ' + res.status + ')');
         }
         return false;
       }
       return true;
     } catch (err) {
-      if (kind === 'submit' || kind === 'cancel' || kind === 'interrupt') {
+      if (kind === 'submit' || kind === 'stop') {
         fallback(payload, 'Claude Code is no longer listening (' + err.message + ')');
       } else expire(false);
       return false;
@@ -716,7 +711,7 @@ __STEPS__
     if (window.twbAsk && window.twbAsk.onStep) window.twbAsk.onStep();
   }
 
-  // After the answer went out (sent, cancelled or stopped), the recap replaces the wizard.
+  // After the answer went out (sent or stopped), the recap replaces the wizard.
   function showAnswered(kind) {
     var stoppedAt = kind === 'stopped' ? stopping.index : STEP_COUNT;
     var answered = 0;
@@ -727,19 +722,15 @@ __STEPS__
       return {
         question: heading ? heading.textContent.trim() : 'Question ' + (i + 1),
         answer: answer,
-        missing: kind === 'cancelled' ? 'no answer' : i > stoppedAt ? 'not reached' : 'skipped'
+        missing: i > stoppedAt ? 'not reached' : 'skipped'
       };
     });
     var skipped = STEP_COUNT - answered;
-    var summary = {
-      sent: answered + ' of ' + STEP_COUNT + ' answered' + (skipped ? ', ' + skipped + ' skipped' : ''),
-      cancelled: 'Nothing was sent',
-      stopped: 'Claude reads your note first'
-    }[kind];
+    var summary = kind === 'stopped' ? stopSummary()
+      : answered + ' of ' + STEP_COUNT + ' answered' + (skipped ? ', ' + skipped + ' skipped' : '');
     var title = {
       sent: STEP_COUNT > 1 ? 'Answers sent' : 'Answer sent',
-      cancelled: 'Cancelled',
-      stopped: 'Stopped at question ' + (stoppedAt + 1)
+      stopped: 'Stopped' + (STEP_COUNT > 1 ? ' at question ' + (stoppedAt + 1) : '')
     }[kind];
     recap = window.twbAnswered({
       kind: kind, title: title, summary: summary, hint: nextHint(), rows: rows,
@@ -762,16 +753,6 @@ __STEPS__
       freeze(doneMessage('Answers sent.'));
       document.title = '\u2705 ' + BASE_TITLE;
       showAnswered('sent');
-      startReusePolling();
-    } else status.textContent = 'Not sent.';
-  });
-
-  cancelBtn.addEventListener('click', async function () {
-    freeze('Cancelling\u2026');
-    if (await send('cancel', {})) {
-      freeze(doneMessage('Cancelled.'));
-      document.title = '\u2716 ' + BASE_TITLE;
-      showAnswered('cancelled');
       startReusePolling();
     } else status.textContent = 'Not sent.';
   });

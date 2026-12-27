@@ -25,11 +25,10 @@ class AskResult(TypedDict, total=False):
     visits: int
     answers: list[dict[str, Any]]
     # Outcomes other than an answer.
-    cancelled: bool
     abandoned: bool
     not_delivered: bool
     reason: str
-    interrupted: bool
+    stopped: bool
     resume: str
     hint: str
     # A live session started instead of an answer.
@@ -42,7 +41,7 @@ class ReviewResult(TypedDict, total=False):
     page_notes: list[dict[str, Any]]
     overall_note: str | None
     outcome: str
-    cancelled: bool
+    stopped: bool
     abandoned: bool
     not_delivered: bool
     reason: str

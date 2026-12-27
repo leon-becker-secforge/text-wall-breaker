@@ -258,7 +258,7 @@ async def showcase_ask(client: Client, images: dict[str, str]) -> None:
     )
 
     # Several questions as a wizard, with header, ids and prefill.
-    # "Stop here" on any step returns `interrupted: true` and a `resume` id.
+    # Stop on any step returns `stopped: true` and, if anything was entered, a `resume` id.
     result = await _call(
         client,
         "questions wizard with header",

@@ -159,21 +159,35 @@ Exactly one of:
 ```json
 {"selected": ["pg"], "free_text": "", "expanded": []}
 {"answers": [{"selected": ["pg"], "free_text": "", "expanded": []}, ...]}
-{"cancelled": true}
 {"abandoned": true}
 {"not_delivered": true, "reason": "..."}
 ```
 
 The first shape answers `question`; the second, one entry per question in order,
-answers `questions`. Cancel is a control of its own on the page, so an answer the user
-declined to give is distinguishable from one that never arrived.
+answers `questions`.
+
+**Stop** ends the ask early. The first press asks why, in the question's text box, and the
+second sends; the reason is optional, and "never mind" goes back. The result has the usual
+shape with the answers entered so far. The question the user stopped at has
+`"stopped": true` and the reason, if any, in `free_text`:
+
+```json
+{"selected": ["pg"], "free_text": "Wrong plan, we keep SQLite.", "expanded": [], "stopped": true, "resume": "..."}
+{"answers": [{"selected": ["pg"], ...}, {"selected": [], "free_text": "", "stopped": true, ...}], "resume": "..."}
+```
+
+`answers` ends at the question stopped at, or at the last one answered after it. With a
+reason, the agent does what it says. Without one, the tool's description tells the agent not
+to act on the answers and to ask in the chat how to go on.
+
+A stopped or abandoned `ask` returns `resume` if anything was entered. Passing it to a new
+`ask` reopens the page with those answers filled in.
 
 There is no deadline for an answer. An open page sends a heartbeat every 15 seconds,
 hidden or not, and the call waits as long as it keeps coming. `abandoned` means the
 page went silent for 3 minutes: the tab was closed, the browser quit or the machine
 slept. Browsers slow a background tab's timers to about once a minute, which is why the
-window is that long. An abandoned `ask` returns `resume` like a cancelled one, when
-answers were entered.
+window is that long.
 
 ## Exporting an answer by hand
 

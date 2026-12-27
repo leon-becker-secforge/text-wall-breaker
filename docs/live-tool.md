@@ -65,7 +65,7 @@ comment whose lines are gone is shown folded as outdated. A refresh that arrives
 the user's comment box is open waits until the box closes.
 
 Only the user ends a session. The call that receives the end returns the `review` result
-(`cancelled` and `abandoned` as above), plus `threads`, one
+(`stopped` and `abandoned` as there), plus `threads`, one
 `{"id", "path", "side", "line", "resolved", "last"}` per thread. Outdated comments come
 back with `"outdated": true` and their old `context`. A refresh sent after the end is not
 applied and the result contains `"refresh_dropped": true`.
@@ -105,9 +105,9 @@ In this example, `chat` is the user's message and `option` is the option it is a
 `option` is absent when the user writes to the chat without naming one. With `questions`,
 every message has `question`: the question's `id`, or its position from 0 when it has none.
 
-Only the user ends a session, by sending the answer, cancelling or closing the tab. The
-call that receives the end returns the `ask` result (`cancelled` and `abandoned` as
-above), plus `chat`: every message of the session, each
+Only the user ends a session, by sending the answer, stopping or closing the tab. The
+call that receives the end returns the `ask` result (`stopped` and `abandoned` as
+there), plus `chat`: every message of the session, each
 `{"from": "operator" | "agent", "text"}`. With `questions`, `chat` is a list of
 `{"question", "messages"}`, one per question that has messages. A call that had to open its own tab cannot be
 live: its page has no bubble, and `live: true` fails.

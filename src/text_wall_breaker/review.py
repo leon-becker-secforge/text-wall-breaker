@@ -5,10 +5,9 @@
 there for the shared-tab/one-off-tab split this mirrors, and the module docstring for why
 `review` is its own tool rather than a mode of `ask` (ADR 0001).
 
-The one deliberate divergence from `ask`: cancelling a review returns whatever comments
-and overall_note the operator already left, instead of discarding them the way `ask`'s
-all-or-nothing cancel does, see ADR 0002. Approve, Submit and Cancel share one payload
-shape; `Submission.kind` tells them apart and the result names the outcome (ADR 0007).
+Stopping a review returns whatever comments and overall_note the operator already left
+(ADR 0002). Approve, Submit and Stop share one payload shape; `Submission.kind` tells them
+apart and the result names the outcome (ADR 0007).
 """
 
 from __future__ import annotations
@@ -403,10 +402,10 @@ def result_from_submission(
     progress: dict[str, Any] | None,
     expansion: dict[str, list[str]] | None = None,
 ) -> dict[str, Any]:
-    """Approve, submit, cancel or abandon, all in one shape, named by `outcome`.
+    """Approve, submit, stop or abandon, all in one shape, named by `outcome`.
 
     An abandoned review (no submission) returns what the page last reported in its
-    heartbeat, the same way cancel keeps its comments (ADR 0002). `expansion` is
+    heartbeat, the same way Stop keeps its comments (ADR 0002). `expansion` is
     `ReviewRequest.expansion()`: the hidden lines a comment may also address.
     """
     data = submission.data if submission is not None else (progress or {})
@@ -420,9 +419,9 @@ def result_from_submission(
     if submission is None:
         result["abandoned"] = True
         result["outcome"] = "abandoned"
-    elif submission.kind == "cancel":
-        result["cancelled"] = True
-        result["outcome"] = "cancelled"
+    elif submission.kind == "stop":
+        result["stopped"] = True
+        result["outcome"] = "stopped"
     else:
         # The page is untrusted input: "approved" holds only when nothing was left, so an
         # agent may proceed on it without reading comments.
@@ -500,7 +499,7 @@ def run_review(
 
     Returns `{"outcome", "comments": [...], "page_notes": [{"path", "text"}],
     "overall_note": "..." | None}`. `outcome` is "approved" (Approve, all three empty) or
-    "submitted" (Submit). Cancel adds `"cancelled": True` and outcome "cancelled"
+    "submitted" (Submit). Stop adds `"stopped": True` and outcome "stopped"
     (comments/overall_note reflect whatever existed at that point, see the module docstring
     and ADR 0002). `"abandoned": True` with outcome "abandoned" means the tab was closed
     first (comments/overall_note from the page's last progress report). Instead of all of

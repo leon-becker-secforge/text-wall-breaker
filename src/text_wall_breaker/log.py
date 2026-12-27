@@ -44,12 +44,11 @@ def active_log() -> Path | None:
 
 
 # First key present decides the label; order matters (a review result has `outcome` and
-# `cancelled` both). Only the label and a comment count are logged, never page content.
+# `stopped` both). Only the label and a comment count are logged, never page content.
 _OUTCOME_KEYS = (
     ("not_delivered", "not_delivered"),
-    ("cancelled", "cancelled"),
     ("abandoned", "abandoned"),
-    ("interrupted", "interrupted"),
+    ("stopped", "stopped"),
     ("live", "live_started"),
     ("acknowledged", "acknowledged"),
     ("opened", "opened"),

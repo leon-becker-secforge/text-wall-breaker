@@ -811,7 +811,7 @@ def build_review_page(
     GLOSSARY.md's "Review" section. `header` is one Markdown block shown above every page.
 
     Submit always succeeds, there is nothing to validate, since an empty review (no
-    comments, no overall note) is itself a valid answer. Cancel sends the same payload
+    comments, no overall note) is itself a valid answer. Stop sends the same payload
     shape as Submit, comments and overall note included, rather than discarding them -
     see `review.run_review`'s docstring and ADR 0002.
 
@@ -927,7 +927,7 @@ def _glossary_assets(glossary: list[dict[str, str]] | None) -> tuple[str, str]:
 # - actions.css: the action row of every page type, one stylesheet so the four cannot
 #   drift. Three looks only: solid accent (the one primary action), outlined (every other
 #   action), dashed and transparent (disabled, never a fill, so it cannot pass for an
-#   outlined button). The row is split: leave actions (Cancel, Stop here) left, forward
+#   outlined button). The row is split: the leave action (Stop) left, forward
 #   actions (Back, primary) in `.twb-actions-end` right.
 # - ask.css: ask's own components, sized for one short question rather than a long report;
 #   see the module docstring for why this stopped composing onto base.css's `.card` and

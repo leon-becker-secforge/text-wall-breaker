@@ -64,13 +64,13 @@ def test_accepts_a_token_matched_submission():
     assert result[0].data == {"selected": ["a"]}
 
 
-def test_cancel_is_distinguishable_from_a_submission():
+def test_stop_is_distinguishable_from_a_submission():
     with LoopbackListener("tok") as listener:
         thread, result = wait_in_thread(listener)
-        post(listener.port, "?t=tok", {"kind": "cancel", "data": {}})
+        post(listener.port, "?t=tok", {"kind": "stop", "data": {}})
         thread.join(timeout=5)
 
-    assert result[0].kind == "cancel"
+    assert result[0].kind == "stop"
 
 
 def test_a_silent_page_is_abandoned():

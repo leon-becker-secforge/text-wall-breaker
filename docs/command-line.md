@@ -105,8 +105,8 @@ command ends about 12 seconds after you close the tab, or with Ctrl-C, and exits
 either way.
 
 **What is recorded.** The questions with their options, the context above them, your answer,
-how the ask ended, the project, branch, agent label and time. An ask you cancelled, closed or
-stopped keeps what you had entered, as does one the agent gave up; that one reads "no answer". An ask whose page never loaded is not recorded, and
+how the ask ended, the project, branch, agent label and time. An ask you stopped or closed
+keeps what you had entered, as does one the agent gave up; that one reads "no answer". An ask whose page never loaded is not recorded, and
 neither is the chat of a live session. Images show as their description. `show` and `review`
 are not recorded.
 
@@ -144,13 +144,13 @@ agent stops slow commands. If no browser loads the page within 30 seconds, the c
 | Status | Meaning | Output |
 | --- | --- | --- |
 | 0 | Answered, shown, acknowledged or reviewed; `history` done | the result |
-| 1 | The user cancelled, closed the page, or pressed "Stop here" | the result |
+| 1 | The user pressed Stop or closed the page | the result |
 | 2 | Bad input, no way to open a page on this host, or another failure | a message on stderr |
 | 3 | The page never loaded (`not_delivered`) | the result, with `reason` |
 | 130 | Ended with Ctrl-C; not `history`, which ends with 0 | none |
 
-A cancelled or abandoned `ask` returns no answers; what was entered until then is only in the
-[question history](#history).
+A stopped `ask` returns the answers entered so far, with `stopped`. An abandoned one returns
+none; what was entered is only in the [question history](#history).
 
 An answer of only free text also exits with 0 and leaves `selected` empty. A script that
 needs a pick checks for one; here `jq -e` fails without it:

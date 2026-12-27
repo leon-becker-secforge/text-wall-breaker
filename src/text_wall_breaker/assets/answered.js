@@ -1,9 +1,9 @@
-// The answered state of an ask page (sent, cancelled or stopped): a recap head that says
+// The answered state of an ask page (sent or stopped): a recap head that says
 // so in large type. On the wizard it heads a recap of every answer, and each row opens
 // its question read-only, so the page stays browsable once nothing on it can change.
 // The page script calls window.twbAnswered once it has frozen; see ask.html and multi.html.
 (function () {
-  var ICONS = { sent: '✓', cancelled: '✖', stopped: '✋' };
+  var ICONS = { sent: '✓', stopped: '✋' };
 
   function el(tag, cls, text) {
     var node = document.createElement(tag);
@@ -21,7 +21,7 @@
     return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   }
 
-  // `o`: kind ('sent' | 'cancelled' | 'stopped'), title, summary, hint (what happens to
+  // `o`: kind ('sent' | 'stopped'), title, summary, hint (what happens to
   // the tab next), before (the node the recap goes in front of). The wizard adds `rows`
   // ([{question, answer, missing}], `missing` saying why a row has no answer) and go(i),
   // which shows question i; the returned handle's moved(i) tells the recap it did.

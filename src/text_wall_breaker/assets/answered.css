@@ -1,7 +1,6 @@
 /* The answered state of ask and the wizard (answered.js): a recap head in the outcome's
    colour, and on the wizard a recap list in place of the questions until a row is opened. */
 .twb-answered-sent { --twb-outcome: var(--ntw-success); }
-.twb-answered-cancelled { --twb-outcome: var(--ntw-fg-muted); }
 .twb-answered-stopped { --twb-outcome: var(--ntw-warning); }
 
 .twb-answered .twb-actions { display: none; }

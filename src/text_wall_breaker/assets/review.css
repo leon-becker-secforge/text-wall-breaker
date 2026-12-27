@@ -121,7 +121,7 @@ main { max-width: min(1760px, 98vw); margin: 0 auto; position: relative; }
    bubble glyph below is purely decorative, not itself a click target
    (`pointer-events: none`). Selecting rows or text opens the comment dock below. */
 .twb-review-row-wrap { position: relative; cursor: pointer; }
-/* Once Submit/Cancel has been sent (body.twb-review-frozen, set by the script's freeze())
+/* Once Submit/Stop has been sent (body.twb-review-frozen, set by the script's freeze())
    a row no longer looks clickable, the comments it would collect have already left. */
 body.twb-review-frozen .twb-review-row-wrap { cursor: default; }
 .twb-review-diff ::selection { background: color-mix(in srgb, var(--ntw-accent) 45%, transparent); }
@@ -444,3 +444,7 @@ body.twb-has-files { padding-left: 296px; }
   :root:not([data-theme="light"]) #twb-fallback { background: #3f1d1d; }
 }
 :root[data-theme="dark"] #twb-fallback { background: #3f1d1d; }
+
+/* Stop asks for its reason in the overall note, see ask.css. */
+#twb-overall-note.twb-stop-reason { border-color: var(--ntw-warning);
+  box-shadow: 0 0 0 1px var(--ntw-warning); }

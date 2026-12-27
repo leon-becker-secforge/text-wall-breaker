@@ -208,7 +208,7 @@ async def ask(
     resume: Annotated[
         str | None,
         Field(
-            description="The `resume` id a cancelled, abandoned or interrupted ask "
+            description="The `resume` id a stopped or abandoned ask "
             "returned: reopens that ask with the user's earlier answers prefilled. "
             "Takes no other argument. Used once."
         ),

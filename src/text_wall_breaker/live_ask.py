@@ -5,7 +5,7 @@ See ADR 0005 and GLOSSARY.md's "Live session". The page talks to this through it
 `SessionListener` (`POST /submit` with kind "live", `GET /live`), the agent through `live`
 calls, each running `LiveAsk.call` in a worker thread. The chat is the only exchange: one
 per question, each message optionally about one option. The operator ends the session by
-sending the answer, cancelling or closing the tab, and the call that sees the end returns
+sending the answer, stopping or closing the tab, and the call that sees the end returns
 the result a plain `ask` returns.
 """
 
@@ -165,7 +165,7 @@ class LiveAsk(LiveBase):
         """Do nothing: the listener keeps the answers so far for `resume`."""
 
     def on_submission(self, submission: Submission) -> None:
-        if submission.kind not in ("submit", "cancel", "interrupt"):
+        if submission.kind not in ("submit", "stop"):
             return
         with self._cond:
             self._final = submission

@@ -19,7 +19,7 @@ It does not cover the live session that can start from a review. That is describ
 
 Unlike `ask` and `show`, a `review` call's reaction doesn't reduce to a discrete choice
 or a plain acknowledgement, it attaches to specific lines of a diff. It blocks the same
-way `ask` does, with no deadline: it waits for the user to submit or cancel, or for the
+way `ask` does, with no deadline: it waits for the user to submit or stop, or for the
 tab to be closed.
 
 Each entry of `pages` is one file's diff, raw unified diff text (e.g. straight `git diff`
@@ -113,7 +113,7 @@ revealed by expansion cannot hold a note.
 
 Each page has a "Note on this file" box below its diff for a remark about the whole file,
 and an "Overall note" box below the pages holds one for the whole call; neither is tied to
-a line. Once Submit or Cancel is sent, nothing accepts further input.
+a line. Once Submit or Stop is sent, nothing accepts further input.
 
 `agent` (optional) says which agent is asking; see
 [The origin line](how-a-call-works.md#the-origin-line). The project and branch come from
@@ -134,7 +134,7 @@ the argument.
 {"comments": [{"path": "src/foo.py", "side": "new", "line": 2, "text": "why 2?", "context": "    return 2"}],
  "page_notes": [{"path": "src/foo.py", "text": "Split this file."}],
  "overall_note": "Looks fine overall."}
-{"cancelled": true, "comments": [...], "page_notes": [...], "overall_note": null}
+{"stopped": true, "comments": [...], "page_notes": [...], "overall_note": null}
 {"abandoned": true, "comments": [...], "page_notes": [...], "overall_note": null}
 {"not_delivered": true}
 ```
@@ -160,10 +160,10 @@ since 0.9.0:
  "text": "why both?", "context": "+    return 2\n+    # twice", "quote": "return 2\n    # tw"}
 ```
 
-Cancel returns the same shape as Submit, plus `"cancelled": true`, whatever comments and
-overall note already existed are kept, not discarded, since the user may cancel
-deliberately after a partial pass, intending the agent to act on what's already flagged.
-This is the one deliberate difference from `ask`'s all-or-nothing cancel.
+Stop returns the same shape as Submit, plus `"stopped": true`, with everything written so far.
+The first press asks why, in the overall note, and the second sends; the reason is optional.
+The agent does what the overall note says. Without one, the tool's description tells the
+agent not to act on the comments and to ask in the chat how to go on.
 
 Abandoned (the tab was closed) returns the same shape plus `"abandoned": true`. The
 page reports its comments with every heartbeat and shortly after typing, so the result

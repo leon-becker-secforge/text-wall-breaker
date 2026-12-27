@@ -22,9 +22,11 @@ __CONTENT__
     placeholder="Anything for the whole call, beyond the per-line comments above"></textarea>
 
   <div class="twb-actions">
-    <button type="button" id="twb-cancel">Cancel</button>
+    <button type="button" id="twb-stop">Stop</button>
+    <button type="button" id="twb-stop-undo" hidden>never mind</button>
     <div class="twb-actions-end">
       <span id="twb-status" role="status"></span>
+      <button type="button" id="twb-stop-send" hidden>Stop and send</button>
       <button type="button" id="twb-submit">Approve</button>
     </div>
   </div>
@@ -80,7 +82,7 @@ __CONTENT__
   // dock under the last selected row takes the text. Every page stays in the DOM the
   // whole time (the file list only toggles which .deck-slide is visible), so a comment
   // survives navigating away from its page and back. `frozen` (set by freeze() below,
-  // once Submit/Cancel has been sent) stops any further change: editing then would
+  // once Submit/Stop has been sent) stops any further change: editing then would
   // silently go nowhere, the comments having already left.
   var frozen = false;
   // Rows are tracked as elements, never as positions: revealing hidden lines inserts rows
@@ -644,7 +646,9 @@ __CONTENT__
   }
 
   var submitBtn = document.getElementById('twb-submit');
-  var cancelBtn = document.getElementById('twb-cancel');
+  var stopBtn = document.getElementById('twb-stop');
+  var stopSend = document.getElementById('twb-stop-send');
+  var stopUndo = document.getElementById('twb-stop-undo');
   var status = document.getElementById('twb-status');
   var overallNote = document.getElementById('twb-overall-note');
 
@@ -666,7 +670,9 @@ __CONTENT__
 
   function freeze(message) {
     submitBtn.disabled = true;
-    cancelBtn.disabled = true;
+    stopBtn.disabled = true;
+    stopSend.disabled = true;
+    stopUndo.hidden = true;
     overallNote.readOnly = true;
     pageNotes.forEach(function (t) { t.readOnly = true; });
     frozen = true;
@@ -788,15 +794,28 @@ __CONTENT__
     } else status.textContent = 'Not sent.';
   });
 
-  cancelBtn.addEventListener('click', async function () {
-    // Cancel still sends whatever comments/overall note already exist, see
-    // review.run_review's docstring and ADR 0002. Same payload shape as Submit; only
-    // `kind` differs.
+  // Stop, as on an ask page: the first press asks for a reason, in the overall note, the
+  // second sends everything written so far, with or without one (ADR 0010).
+  var noteLabel = document.getElementById('twb-overall-note-label');
+  var noteLabelText = noteLabel.textContent;
+  function stopMode(on) {
+    noteLabel.textContent = on ? 'Why stop? Claude reads this first. (optional)' : noteLabelText;
+    overallNote.classList.toggle('twb-stop-reason', on);
+    stopBtn.hidden = on;
+    submitBtn.hidden = on;
+    stopSend.hidden = !on;
+    stopUndo.hidden = !on;
+    if (on) overallNote.focus();
+  }
+  stopBtn.addEventListener('click', function () { stopMode(true); });
+  stopUndo.addEventListener('click', function () { stopMode(false); });
+  stopSend.addEventListener('click', async function () {
     var data = collect();
-    freeze('Cancelling\u2026');
-    if (await send('cancel', data)) {
-      freeze(doneMessage('Cancelled.'));
-      document.title = '\u2716 ' + BASE_TITLE;
+    freeze('Sending\u2026');
+    if (await send('stop', data)) {
+      freeze(doneMessage(data.overall_note ? 'Stopped. Claude reads your note first.'
+        : 'Stopped. Claude will ask you how to go on.'));
+      document.title = '\u270b ' + BASE_TITLE;
       startReusePolling();
     } else status.textContent = 'Not sent.';
   });
@@ -804,7 +823,7 @@ __CONTENT__
   document.addEventListener('keydown', function (event) {
     if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
       event.preventDefault();
-      submitBtn.click();
+      (stopSend.hidden ? submitBtn : stopSend).click();
     }
   });
 

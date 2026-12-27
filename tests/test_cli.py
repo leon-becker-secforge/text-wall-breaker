@@ -96,25 +96,19 @@ def test_ask_shorthand_returns_the_label(run):
     assert result["selected"] == ["Yes"]
 
 
-@pytest.mark.parametrize(
-    "message",
-    [
-        {"kind": "cancel", "data": {}},
-        {"kind": "interrupt", "data": {"free_text": "wait", "interrupted": True}},
-    ],
-)
-def test_an_ask_the_user_did_not_finish_exits_with_1(run, message):
+def test_a_stopped_ask_exits_with_1(run):
+    message = {"kind": "stop", "data": {"free_text": "wait", "stopped": True}}
     status, result, _, _ = run("ask", "--question", "Deploy?", message=message)
     assert status == ExitCode.NOT_ANSWERED
-    assert result.get("cancelled") or result.get("interrupted")
+    assert (result["stopped"], result["free_text"]) == (True, "wait")
 
 
 def test_a_stopped_wizard_exits_with_1_and_offers_no_resume(run, tmp_path):
     (tmp_path / "q.json").write_text('{"questions": [{"question": "One"}, {"question": "Two"}]}')
-    message = {"kind": "interrupt", "data": {"answers": [{"free_text": "no"}], "interrupted": 0}}
+    message = {"kind": "stop", "data": {"answers": [{"free_text": "no"}], "stopped": 0}}
     status, result, _, _ = run("ask", "q.json", message=message)
     assert status == ExitCode.NOT_ANSWERED
-    assert result["answers"][0]["interrupted"] is True
+    assert result["answers"][0]["stopped"] is True
     assert "resume" not in result
 
 

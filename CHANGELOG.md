@@ -21,6 +21,15 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
   samples. The page uses as many columns as fit without cutting a line, three at most.
   Not available on a ranking question.
 
+### Changed
+
+- **Breaking:** Stop replaces Cancel on `ask` and `review` pages. It always sends what was
+  entered, and the reason it asks for is optional. Results say `stopped: true` where `ask`
+  said `interrupted` or `cancelled` and `review` said `cancelled`, and a review's `outcome`
+  is `stopped`. After a stop without a reason the agent asks in the chat how to go on. See
+  [ADR 0010](docs/adr/0010-stop-is-the-one-way-to-end-a-page-early.md).
+- A stopped `ask` with a single question returns `resume` too.
+
 ## [0.27.0] - 2026-12-15
 
 ### Added
