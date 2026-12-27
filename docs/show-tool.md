@@ -31,10 +31,10 @@ slide; both need `slides`.
 
 The page carries two buttons, on by default, either can be turned off:
 
-- **Save report**, downloads the content, as the original Markdown or as a static
+- **Save report** (`save_button`), downloads the content, as the original Markdown or as a static
   snapshot of the rendered page (no buttons, no scripts). Purely client-side; never
   reported back here.
-- **Acknowledge**, marks the report seen. Set `wait_for_acknowledge` to block on it,
+- **Acknowledge** (`acknowledge_button`), marks the report seen. Set `wait_for_acknowledge` to block on it,
   the way `ask` blocks on an answer. Otherwise the click is remembered and readable
   through `show_status` (below).
 
@@ -62,13 +62,13 @@ the shared tab's report.
 {"opened": true, "path": "..."}
 {"acknowledged": true}
 {"abandoned": true}
-{"not_delivered": true}
+{"not_delivered": true, "reason": "..."}
 ```
 
 Without `wait_for_acknowledge`, always `{"opened": true}`, plus `path` when the call
 didn't reuse an already-open tab (tab reuse is described in
-[How a call works](how-a-call-works.md)). With it, `{"acknowledged": true}` once
-Acknowledge is clicked, or `{"abandoned": true}` if the tab is closed first. Either
-way, `{"not_delivered": true}` means the page never loaded (see *Result* in [The `ask` tool](ask-tool.md)). A
+[How a call works](how-a-call-works.md)). With it, `acknowledged` once
+Acknowledge is clicked, or `abandoned` if the tab is closed first. Either
+way, `not_delivered` means the page never loaded (see *Result* in [The `ask` tool](ask-tool.md)). A
 one-off page without `wait_for_acknowledge` has no listener to tell, so it always
-reports `opened`. `not_delivered` comes with a `reason` that names the log file.
+reports `opened`. `not_delivered` comes with a `reason` that names the log file, if one is kept.

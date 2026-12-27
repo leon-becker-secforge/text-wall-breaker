@@ -13,10 +13,6 @@ kind = 'contains'
 source = 'src/text_wall_breaker/markdown.py'
 pattern = 'if language == "diff":'
 
-[[exempt]]
-doc = '`+`/`-` markers per line'
-reason = 'diff syntax'
-
 [[fact]]
 doc = '` ```mermaid `'
 kind = 'contains'
@@ -66,26 +62,43 @@ kind = 'contains'
 source = 'src/text_wall_breaker/adoc_lines.rb'
 pattern = "node\\.style == 'mermaid' \\|\\| \\(node\\.style == 'source' && node\\.attr\\('language'\\) == 'mermaid'\\)"
 
-[[exempt]]
-doc = '`<script>`'
-reason = 'an HTML tag in an example'
-
-[[exempt]]
-doc = '''`file://` URL or
-bare (`/...` or `~/...`)'''
-reason = 'path forms, shown by the example below'
-
-[[exempt]]
-doc = '''![the current layout](file:///home/you/shot.png)
-![the current layout](/home/you/shot.png)'''
-reason = 'an example'
-
 [[fact]]
 doc = '''`http`, `https`, `file`, `mailto`
 and `data:image/`'''
 kind = 'contains'
 source = 'src/text_wall_breaker/markdown.py'
 pattern = '^_SAFE_SCHEMES = \("http://", "https://", "file://", "mailto:", "data:image/"\)$'
+
+[[fact]]
+doc = '`file:` or `data:`'
+kind = 'contains'
+source = 'src/text_wall_breaker/page.py'
+pattern = "img-src 'self' data: blob: file:"
+
+[[fact]]
+doc = '` ```diff `/` ```code ` fence'
+kind = 'contains'
+source = 'src/text_wall_breaker/page.py'
+pattern = "'class=\"twb-diff\"' in fragment or 'class=\"code-block\"' in fragment or \"<table\" in fragment"
+
+[[fact]]
+doc = '`sample`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '^    sample: '
+
+[[exempt]]
+doc = '`+`/`-` markers per line'
+reason = 'diff syntax'
+
+[[exempt]]
+doc = '`<script>`'
+reason = 'an HTML tag in an example'
+
+[[exempt]]
+doc = '''![the current layout](file:///home/you/shot.png)
+![the current layout](/home/you/shot.png)'''
+reason = 'an example'
 
 [[exempt]]
 doc = '(`http`/`https`)'
@@ -100,19 +113,8 @@ doc = '`javascript:`'
 reason = 'a URL scheme'
 
 [[fact]]
-doc = '`file:` or `data:`'
+doc = '''`file://` URL or
+bare (`/...` or `~/...`)'''
 kind = 'contains'
-source = 'src/text_wall_breaker/page.py'
-pattern = "img-src 'self' data: blob: file:"
-
-[[fact]]
-doc = '` ```diff `/` ```code ` fence'
-kind = 'contains'
-source = 'src/text_wall_breaker/page.py'
-pattern = 'def _needs_wide_layout\([\s\S]*?"""Return True if any rendered fragment carries a ```diff/code fence or a table'
-
-[[fact]]
-doc = '`sample`'
-kind = 'contains'
-source = 'src/text_wall_breaker/ask.py'
-pattern = '^    sample: '
+source = 'src/text_wall_breaker/markdown.py'
+pattern = 'if url\.startswith\("~/"\):[\s\S]*if url\.startswith\("/"\) and not url\.startswith\("//"\):[\s\S]*return "file://" \+ quote'

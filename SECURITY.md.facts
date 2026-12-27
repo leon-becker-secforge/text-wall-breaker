@@ -6,11 +6,6 @@ kind = 'contains'
 source = 'src/text_wall_breaker/listener.py'
 pattern = 'self\.headers\.get\("Host"\) == f"127\.0\.0\.1:'
 
-[[exempt]]
-doc = '''(mount `/proc`
-  with `hidepid=2`)'''
-reason = 'third-party tool: Linux'
-
 [[fact]]
 doc = '`sessionStorage`'
 kind = 'contains'
@@ -34,3 +29,8 @@ doc = '`--no-mermaid`'
 kind = 'contains'
 source = 'src/text_wall_breaker/config.py'
 pattern = '"--no-mermaid"'
+
+[[exempt]]
+doc = '''(mount `/proc`
+  with `hidepid=2`)'''
+reason = 'third-party tool: Linux'

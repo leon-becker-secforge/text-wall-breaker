@@ -25,46 +25,6 @@ kind = 'contains'
 source = 'src/text_wall_breaker/server.py'
 pattern = '@server\.tool\(name="review"'
 
-[[exempt]]
-doc = '| `page` |'
-reason = 'a label, a convention of the commit history'
-
-[[exempt]]
-doc = '| `cli` |'
-reason = 'a label, a convention of the commit history'
-
-[[exempt]]
-doc = '| `history` |'
-reason = 'a label, a convention of the commit history'
-
-[[exempt]]
-doc = '| `server` |'
-reason = 'a label, a convention of the commit history'
-
-[[exempt]]
-doc = '| `listener` |'
-reason = 'a label, a convention of the commit history'
-
-[[exempt]]
-doc = '| `log` |'
-reason = 'a label, a convention of the commit history'
-
-[[exempt]]
-doc = '| `docs` |'
-reason = 'a label, a convention of the commit history'
-
-[[exempt]]
-doc = '| `build` |'
-reason = 'a label, a convention of the commit history'
-
-[[exempt]]
-doc = '| `deps` |'
-reason = 'a label, a convention of the commit history'
-
-[[exempt]]
-doc = '| `release` |'
-reason = 'a label, a convention of the commit history'
-
 [[fact]]
 doc = '`ask.py`'
 kind = 'exists'
@@ -224,6 +184,46 @@ source = 'pyproject.toml'
 doc = '`uv.lock`'
 kind = 'exists'
 source = 'uv.lock'
+
+[[exempt]]
+doc = '| `page` |'
+reason = 'a label, a convention of the commit history'
+
+[[exempt]]
+doc = '| `cli` |'
+reason = 'a label, a convention of the commit history'
+
+[[exempt]]
+doc = '| `history` |'
+reason = 'a label, a convention of the commit history'
+
+[[exempt]]
+doc = '| `server` |'
+reason = 'a label, a convention of the commit history'
+
+[[exempt]]
+doc = '| `listener` |'
+reason = 'a label, a convention of the commit history'
+
+[[exempt]]
+doc = '| `log` |'
+reason = 'a label, a convention of the commit history'
+
+[[exempt]]
+doc = '| `docs` |'
+reason = 'a label, a convention of the commit history'
+
+[[exempt]]
+doc = '| `build` |'
+reason = 'a label, a convention of the commit history'
+
+[[exempt]]
+doc = '| `deps` |'
+reason = 'a label, a convention of the commit history'
+
+[[exempt]]
+doc = '| `release` |'
+reason = 'a label, a convention of the commit history'
 
 [[exempt]]
 doc = '(`feat(ask)`, `fix(ask)`, `chore: release`)'

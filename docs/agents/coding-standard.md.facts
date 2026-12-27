@@ -28,7 +28,7 @@ doc = '''`Any`, `cast(`,
   `# type: ignore`, `# ty: ignore`, `# noqa`'''
 kind = 'contains'
 source = 'scripts/check-common.sh'
-pattern = 'Checked: Python `# type: ignore`, `# ty: ignore`, `# noqa`, `Any`'
+pattern = "_scan '#\\[\\[:space:\\]\\]\\*\\(type\\|ty\\):\\[\\[:space:\\]\\]\\*ignore\\|#\\[\\[:space:\\]\\]\\*noqa'"
 
 [[fact]]
 doc = '`scripts/check-common.sh`'
@@ -41,10 +41,6 @@ doc = '''Python `Any` may be justified once per file with a
 kind = 'contains'
 source = 'scripts/check-common.sh'
 pattern = 'head -n 15 "\$f"'
-
-[[exempt]]
-doc = '`from exc` or `from None`'
-reason = 'Python syntax'
 
 [[fact]]
 doc = '`main`'
@@ -103,16 +99,12 @@ pattern = '"ruff==[\s\S]*"ty=='
 doc = '`# ty: ignore[rule] - reason`'
 kind = 'contains'
 source = 'scripts/check-common.sh'
-pattern = '# ty: ignore\[[a-z-]+\] - '
+pattern = 'noqa\(:\[\[:space:\]\]\*\[A-Z0-9, \]\+\)\?\)\[\[:space:\]\]\+-\[\[:space:\]\]\+'
 
 [[fact]]
 doc = '`pyproject.toml`'
 kind = 'exists'
 source = 'pyproject.toml'
-
-[[exempt]]
-doc = '`git blame`'
-reason = 'third-party tool: git'
 
 [[fact]]
 doc = '`docs/testing.md`'
@@ -149,15 +141,34 @@ doc = '`scripts/check-facts.py`'
 kind = 'exists'
 source = 'scripts/check-facts.py'
 
-[[exempt]]
-doc = '`docs/adr/NNNN-decision.md`'
-reason = 'placeholder: the naming pattern of an ADR'
-
 [[fact]]
 doc = '`_Avoid_:`'
 kind = 'contains'
 source = 'GLOSSARY.md'
 pattern = '^_Avoid_:'
+
+[[fact]]
+doc = '`./check`'
+kind = 'exists'
+source = 'check'
+
+[[fact]]
+doc = '`Any`, `cast(`'
+kind = 'contains'
+source = 'scripts/check-common.sh'
+pattern = '^  local ANY=.*\n  local CAST='
+
+[[exempt]]
+doc = '`from exc` or `from None`'
+reason = 'Python syntax'
+
+[[exempt]]
+doc = '`git blame`'
+reason = 'third-party tool: git'
+
+[[exempt]]
+doc = '`docs/adr/NNNN-decision.md`'
+reason = 'placeholder: the naming pattern of an ADR'
 
 [[exempt]]
 doc = '`<doc>.md.facts`'
@@ -170,8 +181,3 @@ reason = 'a convention for branch names'
 [[exempt]]
 doc = '`Co-Authored-By:`'
 reason = 'a git trailer, a convention of the commit history'
-
-[[fact]]
-doc = '`./check`'
-kind = 'exists'
-source = 'check'

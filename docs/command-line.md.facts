@@ -46,20 +46,6 @@ source = 'README.md'
 fragment = 'installing'
 
 [[fact]]
-doc = '''$ text-wall-breaker ask --question "Deploy now?" --option Yes --option No
-{
-  "selected": [
-    "Yes"
-  ],
-  "free_text": "",
-  "expanded": [],
-  "changed_from": []
-}'''
-kind = 'run'
-command = 'uv run text-wall-breaker ask --help'
-pattern = '--question TEXT[\s\S]*--option LABEL[\s\S]*returned\s+by\s+its\s+label'
-
-[[fact]]
 doc = '`--multi-select`'
 kind = 'run'
 command = 'uv run text-wall-breaker ask --help'
@@ -98,9 +84,9 @@ pattern = '"resume": "works only in the MCP server",\n    "live": "works only in
 
 [[fact]]
 doc = '`--agent` replaces an `agent` in the file'
-kind = 'run'
-command = 'uv run text-wall-breaker ask --help'
-pattern = '--agent NAME'
+kind = 'contains'
+pattern = 'request\.agent = args\.agent'
+source = 'src/text_wall_breaker/cli.py'
 
 [[fact]]
 doc = '''text-wall-breaker show report.md
@@ -119,7 +105,7 @@ pattern = '--wait\s+wait until Acknowledge is clicked'
 doc = '`path`'
 kind = 'contains'
 source = 'src/text_wall_breaker/results.py'
-pattern = 'class ShowResult\([\s\S]*^    path: '
+pattern = '^class ShowResult\(.*\n(?:(?: .*)?\n)*?    path: '
 
 [[fact]]
 doc = 'removes it once it is a day old'
@@ -168,7 +154,7 @@ pattern = '--header TEXT'
 doc = '`outcome`'
 kind = 'contains'
 source = 'src/text_wall_breaker/results.py'
-pattern = 'class ReviewResult\([\s\S]*^    outcome: '
+pattern = '^class ReviewResult\(.*\n(?:(?: .*)?\n)*?    outcome: '
 
 [[fact]]
 doc = '`approved` from `submitted`'
@@ -310,13 +296,13 @@ pattern = '^DELIVERY_SECONDS = 30\.0$'
 doc = '`not_delivered`'
 kind = 'contains'
 source = 'src/text_wall_breaker/results.py'
-pattern = 'class AskResult\([\s\S]*^    not_delivered: '
+pattern = '^class AskResult\(.*\n(?:(?: .*)?\n)*?    not_delivered: '
 
 [[fact]]
 doc = '| 0 | Answered'
 kind = 'contains'
 source = 'src/text_wall_breaker/cli.py'
-pattern = '= 0$'
+pattern = '^    ANSWERED = 0$'
 
 [[fact]]
 doc = '| 1 | The user pressed Stop'
@@ -346,29 +332,25 @@ pattern = 'INTERRUPTED = 130$'
 doc = '`reason`'
 kind = 'contains'
 source = 'src/text_wall_breaker/results.py'
-pattern = 'class AskResult\([\s\S]*^    reason: '
+pattern = '^class AskResult\(.*\n(?:(?: .*)?\n)*?    reason: '
 
 [[fact]]
 doc = '`stopped`'
 kind = 'contains'
 source = 'src/text_wall_breaker/results.py'
-pattern = 'class AskResult\([\s\S]*^    stopped: '
+pattern = '^class AskResult\(.*\n(?:(?: .*)?\n)*?    stopped: '
 
 [[fact]]
 doc = '`selected`'
 kind = 'contains'
 source = 'src/text_wall_breaker/results.py'
-pattern = 'class AskResult\([\s\S]*^    selected: '
+pattern = '^class AskResult\(.*\n(?:(?: .*)?\n)*?    selected: '
 
 [[fact]]
 doc = '`resume`'
 kind = 'contains'
 source = 'src/text_wall_breaker/results.py'
-pattern = 'class AskResult\([\s\S]*^    resume: '
-
-[[exempt]]
-doc = '`jq -e`'
-reason = 'third-party tool: jq'
+pattern = '^class AskResult\(.*\n(?:(?: .*)?\n)*?    resume: '
 
 [[fact]]
 doc = '''if answer=$(text-wall-breaker ask --question "Which environment?" --option staging --option live) &&
@@ -384,6 +366,22 @@ doc = '`"allow_free_text": false`'
 kind = 'contains'
 source = 'src/text_wall_breaker/ask.py'
 pattern = '^    allow_free_text: '
+
+[[exempt]]
+doc = '`jq -e`'
+reason = 'third-party tool: jq'
+
+[[exempt]]
+doc = '''$ text-wall-breaker ask --question "Deploy now?" --option Yes --option No
+{
+  "selected": [
+    "Yes"
+  ],
+  "free_text": "",
+  "expanded": [],
+  "changed_from": []
+}'''
+reason = 'example output'
 
 [[surface]]
 name = 'ask options'

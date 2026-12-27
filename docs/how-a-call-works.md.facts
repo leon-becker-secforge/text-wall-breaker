@@ -58,13 +58,13 @@ pattern = '^DELIVERY_SECONDS = 30\.0$'
 doc = '`not_delivered`'
 kind = 'contains'
 source = 'src/text_wall_breaker/results.py'
-pattern = 'class AskResult\([\s\S]*^    not_delivered: '
+pattern = '^class AskResult\(.*\n(?:(?: .*)?\n)*?    not_delivered: '
 
 [[fact]]
 doc = 'gets HTTP 409'
 kind = 'contains'
 source = 'src/text_wall_breaker/listener.py'
-pattern = 'respond\(409, '
+pattern = "respond\\(409, b'\\{\"error\":\"no call waits on this page\"\\}'\\)"
 
 [[fact]]
 doc = '`progress`'
@@ -83,23 +83,6 @@ doc = '`localStorage`'
 kind = 'contains'
 source = 'src/text_wall_breaker/assets/show.html'
 pattern = 'localStorage\.setItem\(THEME_KEY'
-
-[[exempt]]
-doc = '`file://`'
-reason = 'a URL scheme'
-
-[[exempt]]
-doc = '''origin as
-`null`, so an `Origin` check'''
-reason = 'browser behaviour'
-
-[[exempt]]
-doc = '`no-text-wall`'
-reason = 'outside the repo: a skill'
-
-[[exempt]]
-doc = '`INTERACTIVE.md`'
-reason = 'outside the repo: a file of the no-text-wall skill'
 
 [[fact]]
 doc = '`assets/base.css`'
@@ -124,15 +107,11 @@ kind = 'contains'
 source = 'src/text_wall_breaker/server.py'
 pattern = '^    repo: Annotated'
 
-[[exempt]]
-doc = '`<project>/.claude/worktrees/<name>`'
-reason = 'third-party tool: the folder Claude Code puts worktrees in'
-
 [[fact]]
-doc = '`(worktree)`'
+doc = '`(worktree)`, or `(worktree <name>)`'
 kind = 'contains'
 source = 'src/text_wall_breaker/origin.py'
-pattern = '" \(worktree\)"'
+pattern = '" \(worktree\)" if worktree == branch else f" \(worktree \{worktree\}\)"'
 
 [[fact]]
 doc = '`agent`'
@@ -157,3 +136,26 @@ doc = 'The tab icon is a brick wall that shows where the page stands'
 kind = 'contains'
 source = 'src/text_wall_breaker/page.py'
 pattern = '^_STAGES = \("plain", "waiting", "sent", "stopped", "expired"\)$'
+
+[[fact]]
+doc = '`<project>/.claude/worktrees/<name>`'
+kind = 'contains'
+source = 'src/text_wall_breaker/gitdiff.py'
+pattern = 'parts\[index\] == "\.claude" and parts\[index \+ 1\] == "worktrees"'
+
+[[exempt]]
+doc = '`file://`'
+reason = 'a URL scheme'
+
+[[exempt]]
+doc = '''origin as
+`null`, so an `Origin` check'''
+reason = 'browser behaviour'
+
+[[exempt]]
+doc = '`no-text-wall`'
+reason = 'outside the repo: a skill'
+
+[[exempt]]
+doc = '`INTERACTIVE.md`'
+reason = 'outside the repo: a file of the no-text-wall skill'

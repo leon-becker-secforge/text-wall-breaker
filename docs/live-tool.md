@@ -41,11 +41,10 @@ optional refresh, then blocks until the user sends something:
 In this example, `t1` is the thread the reply goes to (`"chat"` addresses the chat),
 `done` asks the user to resolve the thread, and `refresh` diffs the repository again. A
 session opened with `pages` sends replacement `pages` instead. `git_range` and `paths`
-replace the ones the session was opened with, and imply `refresh`. With a refresh, `notes`
-replaces the agent's notes on the pages they name. All of these mean what they mean in
-[`review`](review-tool.md). `wait: false`
-posts and returns `{"posted": true, "messages": [...]}` at once, for acknowledging a request
-before long work.
+replace the ones the session was opened with, and `notes` the agent's notes on the pages they
+name. Each of these four implies `refresh` and means what it means in
+[`review`](review-tool.md). With `wait` set to `false` the call returns `posted` and any
+`messages` at once, for acknowledging a request before long work.
 
 A call returns what the user sent since the last one:
 
@@ -72,7 +71,7 @@ Only the user ends a session. The call that receives the end returns the `review
 (`stopped` and `abandoned` as there), plus `threads`, one
 `{"id", "path", "side", "line", "resolved", "last"}` per thread. Outdated comments come
 back with `"outdated": true` and their old `context`. A refresh sent after the end is not
-applied and the result contains `"refresh_dropped": true`. If the user wrote something the
+applied and the result contains `refresh_dropped`. If the user wrote something the
 agent had not received yet, the result has it as `messages`, in the shape shown above.
 
 If the user sends just as a refresh arrives, the page loads the new version with everything
@@ -124,7 +123,7 @@ An ask with one question can change its options while the session runs. A `live`
 with `options` (all of them, replacing the old ones) and optionally a new `question`
 reloads the page. The options take the same keys as in [`ask`](ask-tool.md). The user's pick and
 typed text stay where the option id still exists. The
-call returns `"refreshed": {"dropped_picks": ["a"]}`, in this example the option id `a`
+call returns `refreshed`. In `{"dropped_picks": ["a"]}`, for example, the option id `a`
 was picked and no longer exists. The chat stays; a message about an option that no longer
 exists shows it as quoted and struck through. `question` and `options` fail for an ask with
 `questions`.
@@ -136,5 +135,5 @@ under the form. A page whose options have a `sample` is wider, so there the limi
 When a call replaces the options, the user's pick stays on the option with the same `id`.
 An option without an `id` of its own counts as the same only if its label is unchanged. A
 pick that did not survive is listed in `refreshed.dropped_picks`. If the user answered
-before the new options were shown, the result has `"refresh_dropped": true`, and the answer
+before the new options were shown, the result has `refresh_dropped`, and the answer
 is to the question as it was.

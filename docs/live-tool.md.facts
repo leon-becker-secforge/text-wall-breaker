@@ -18,23 +18,6 @@ kind = 'contains'
 source = 'src/text_wall_breaker/server.py'
 pattern = '@server\.tool\(name="ask"'
 
-[[exempt]]
-doc = '''{"session": "ls-1a2b3c4d", "replies": [{"to": "t1", "text": "Fixed.", "done": true}],
- "refresh": true}'''
-reason = 'example input: its keys are proved by the arguments surface'
-
-[[exempt]]
-doc = '''{"messages": [
-  {"thread": "t2", "path": "src/foo.py", "side": "new", "line": 2, "text": "why 2?", "context": "    return 2"},
-  {"thread": "t1", "text": "Not quite."},
-  {"chat": "Also rename foo to bar."},
-  {"resolved": "t1"}]}'''
-reason = 'example result: its keys are proved by the result surface'
-
-[[exempt]]
-doc = '{"messages": [{"chat": "Does B survive a crash?", "option": "b"}]}'
-reason = 'example result: its keys are proved by the result surface'
-
 [[fact]]
 doc = '`{"live": {"session": "ls-..."}, "instruction": "..."}`'
 kind = 'contains'
@@ -51,85 +34,85 @@ pattern = 'self\.id = "la-"'
 doc = '`live: true`'
 kind = 'contains'
 source = 'src/text_wall_breaker/server.py'
-pattern = '^    live: Annotated'
+pattern = '^async def review\([\s\S]*?^    live: Annotated'
 
 [[fact]]
 doc = '`session`'
 kind = 'contains'
 source = 'src/text_wall_breaker/server.py'
-pattern = '^    session: Annotated'
+pattern = '^async def live\([\s\S]*?^    session: Annotated'
 
 [[fact]]
 doc = '`replies`'
 kind = 'contains'
 source = 'src/text_wall_breaker/server.py'
-pattern = '^    replies: Annotated'
+pattern = '^async def live\([\s\S]*?^    replies: Annotated'
 
 [[fact]]
 doc = '`done`'
 kind = 'contains'
 source = 'src/text_wall_breaker/server.py'
-pattern = '^    done: Annotated'
+pattern = '^class LiveReply\([\s\S]*?^    done: Annotated'
 
 [[fact]]
 doc = '`refresh`'
 kind = 'contains'
 source = 'src/text_wall_breaker/server.py'
-pattern = '^    refresh: Annotated'
+pattern = '^async def live\([\s\S]*?^    refresh: Annotated'
 
 [[fact]]
 doc = '`pages`'
 kind = 'contains'
 source = 'src/text_wall_breaker/server.py'
-pattern = '^    pages: Annotated'
+pattern = '^async def live\([\s\S]*?^    pages: Annotated'
 
 [[fact]]
 doc = '`git_range`'
 kind = 'contains'
 source = 'src/text_wall_breaker/server.py'
-pattern = '^    git_range: Annotated'
+pattern = '^async def live\([\s\S]*?^    git_range: Annotated'
 
 [[fact]]
 doc = '`paths`'
 kind = 'contains'
 source = 'src/text_wall_breaker/server.py'
-pattern = '^    paths: Annotated'
+pattern = '^async def live\([\s\S]*?^    paths: Annotated'
 
 [[fact]]
 doc = '`notes`'
 kind = 'contains'
 source = 'src/text_wall_breaker/server.py'
-pattern = '^    notes: Annotated'
+pattern = '^async def live\([\s\S]*?^    notes: Annotated'
 
 [[fact]]
 doc = '`question`'
 kind = 'contains'
 source = 'src/text_wall_breaker/server.py'
-pattern = '^    question: Annotated'
+pattern = '^async def live\([\s\S]*?^    question: Annotated'
 
 [[fact]]
 doc = '`options`'
 kind = 'contains'
 source = 'src/text_wall_breaker/server.py'
-pattern = '^    options: Annotated'
+pattern = '^async def live\([\s\S]*?^    options: Annotated'
 
 [[fact]]
 doc = '`questions`'
 kind = 'contains'
 source = 'src/text_wall_breaker/server.py'
-pattern = '^    questions: Annotated'
+pattern = '^async def ask\([\s\S]*?^    questions: Annotated'
 
 [[fact]]
 doc = '`to`'
 kind = 'contains'
 source = 'src/text_wall_breaker/server.py'
-pattern = '^    to: Annotated'
+pattern = '^class LiveReply\([\s\S]*?^    to: Annotated'
 
 [[fact]]
 doc = '`instruction`'
 kind = 'contains'
 source = 'src/text_wall_breaker/results.py'
-pattern = 'class AskResult\([\s\S]*^    instruction: '
+pattern = '^class AskResult\(.*\n(?:(?: .*)?\n)*?    instruction: '
 
 [[fact]]
 doc = 'The `review_live` tool of earlier versions'
@@ -137,31 +120,11 @@ kind = 'contains'
 source = 'CHANGELOG.md'
 pattern = '^- `review_live` is now `live`'
 
-[[exempt]]
-doc = '`t1`'
-reason = 'a value in the example'
-
-[[exempt]]
-doc = '`t2`'
-reason = 'a value in the example'
-
 [[fact]]
 doc = '`"chat"`'
 kind = 'contains'
 source = 'src/text_wall_breaker/live.py'
 pattern = 'reply\.to != "chat"'
-
-[[fact]]
-doc = '`wait: false`'
-kind = 'contains'
-source = 'src/text_wall_breaker/server.py'
-pattern = '^    wait: Annotated'
-
-[[fact]]
-doc = '`{"posted": true, "messages": [...]}`'
-kind = 'contains'
-source = 'src/text_wall_breaker/live_common.py'
-pattern = '\{"posted": True, "messages": '
 
 [[fact]]
 doc = '`chat`'
@@ -179,25 +142,25 @@ pattern = '"resolved" if kind == "resolve" else "reopened"'
 doc = '`stopped`'
 kind = 'contains'
 source = 'src/text_wall_breaker/results.py'
-pattern = 'class AskResult\([\s\S]*^    stopped: '
+pattern = '^class AskResult\(.*\n(?:(?: .*)?\n)*?    stopped: '
 
 [[fact]]
 doc = '`abandoned`'
 kind = 'contains'
 source = 'src/text_wall_breaker/results.py'
-pattern = 'class AskResult\([\s\S]*^    abandoned: '
+pattern = '^class AskResult\(.*\n(?:(?: .*)?\n)*?    abandoned: '
 
 [[fact]]
 doc = '`threads`'
 kind = 'contains'
 source = 'src/text_wall_breaker/results.py'
-pattern = 'class LiveResult\([\s\S]*^    threads: '
+pattern = '^class LiveResult\(.*\n(?:(?: .*)?\n)*?    threads: '
 
 [[fact]]
 doc = '`messages`'
 kind = 'contains'
 source = 'src/text_wall_breaker/results.py'
-pattern = 'class LiveResult\([\s\S]*^    messages: '
+pattern = '^class LiveResult\(.*\n(?:(?: .*)?\n)*?    messages: '
 
 [[fact]]
 doc = '`{"id", "path", "side", "line", "resolved", "last"}`'
@@ -216,12 +179,6 @@ doc = '`context`'
 kind = 'contains'
 source = 'src/text_wall_breaker/review.py'
 pattern = '"context"'
-
-[[fact]]
-doc = '`"refresh_dropped": true`'
-kind = 'contains'
-source = 'src/text_wall_breaker/live.py'
-pattern = '"refresh_dropped"\] = True'
 
 [[fact]]
 doc = '''`Tell me about “<label>”.` (or `Tell me about this
@@ -246,23 +203,13 @@ pattern = 'inbox\["option"\]'
 doc = '`{"from": "operator" | "agent", "text"}`'
 kind = 'contains'
 source = 'src/text_wall_breaker/live_ask.py'
-pattern = '"from": "agent", "text"[\s\S]*'
+pattern = '"from": "operator", "text": text[\s\S]*"from": "agent", "text": text'
 
 [[fact]]
 doc = '`{"question", "messages"}`'
 kind = 'contains'
 source = 'src/text_wall_breaker/live_ask.py'
 pattern = '\{"question": question_id or index, "messages": messages\}'
-
-[[fact]]
-doc = '`"refreshed": {"dropped_picks": ["a"]}`'
-kind = 'contains'
-source = 'src/text_wall_breaker/live_ask.py'
-pattern = 'extra\["refreshed"\] = \{"dropped_picks": dropped\}'
-
-[[exempt]]
-doc = 'the option id `a`'
-reason = 'a value in the example'
 
 [[fact]]
 doc = '`refreshed.dropped_picks`'
@@ -294,88 +241,193 @@ kind = 'link'
 source = 'docs/live-tool.md'
 fragment = 'live-ask'
 
+[[fact]]
+doc = '''{"session": "ls-1a2b3c4d", "replies": [{"to": "t1", "text": "Fixed.", "done": true}],
+ "refresh": true}'''
+kind = 'run'
+command = 'uv run python scripts/tool_surface.py examples live docs/live-tool.md'
+pattern = '^every example in .* uses known names$'
+
+[[fact]]
+doc = '`wait` set to `false`'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '^async def live\([\s\S]*?^    wait: Annotated'
+
+[[fact]]
+doc = '`posted`'
+kind = 'contains'
+source = 'src/text_wall_breaker/live_common.py'
+pattern = '\{"posted": True, "messages": '
+
+[[fact]]
+doc = '`refresh_dropped`'
+kind = 'contains'
+source = 'src/text_wall_breaker/live.py'
+pattern = '"refresh_dropped"\] = True'
+
+[[fact]]
+doc = '`refresh_dropped`'
+kind = 'contains'
+source = 'src/text_wall_breaker/live_ask.py'
+pattern = '"refresh_dropped"\] = True'
+
+[[fact]]
+doc = '`refreshed`'
+kind = 'contains'
+source = 'src/text_wall_breaker/live_ask.py'
+pattern = 'extra\["refreshed"\] = \{"dropped_picks": dropped\}'
+
+[[fact]]
+doc = '`{"dropped_picks": ["a"]}`'
+kind = 'contains'
+source = 'src/text_wall_breaker/live_ask.py'
+pattern = '\{"dropped_picks": dropped\}'
+
+[[fact]]
+doc = 'Each of these four implies `refresh`'
+kind = 'contains'
+source = 'src/text_wall_breaker/live.py'
+pattern = 'wants_refresh = \(\n\s+request\.refresh\n\s+or bool\(pages\)\n\s+or notes is not None\n\s+or request\.git_range is not None\n\s+or request\.paths is not None'
+
+[[exempt]]
+doc = '''{"messages": [
+  {"thread": "t2", "path": "src/foo.py", "side": "new", "line": 2, "text": "why 2?", "context": "    return 2"},
+  {"thread": "t1", "text": "Not quite."},
+  {"chat": "Also rename foo to bar."},
+  {"resolved": "t1"}]}'''
+reason = 'example: its top-level keys are checked by the run of tool_surface.py examples live'
+
+[[exempt]]
+doc = '{"messages": [{"chat": "Does B survive a crash?", "option": "b"}]}'
+reason = 'example: its top-level keys are checked by the run of tool_surface.py examples live'
+
+[[exempt]]
+doc = '`t1`'
+reason = 'a value in the example'
+
+[[exempt]]
+doc = '`t2`'
+reason = 'a value in the example'
+
+[[exempt]]
+doc = 'the option id `a`'
+reason = 'a value in the example'
+
 [[surface]]
 name = 'live result keys'
-command = 'uv run python scripts/tool_surface.py live result'
-extract = '\w+'
+command = 'uv run python scripts/tool_surface.py result live'
+extract = '`\w+`'
 
 [[surface.ignore]]
-item = 'changed_from'
+item = '`changed_from`'
 reason = 'documented with the `ask` and `review` results, which the end of a session returns'
 
 [[surface.ignore]]
-item = 'expanded'
+item = '`expanded`'
 reason = 'documented with the `ask` and `review` results, which the end of a session returns'
 
 [[surface.ignore]]
-item = 'free_text'
+item = '`free_text`'
 reason = 'documented with the `ask` and `review` results, which the end of a session returns'
 
 [[surface.ignore]]
-item = 'hint'
+item = '`hint`'
 reason = 'documented with the `ask` and `review` results, which the end of a session returns'
 
 [[surface.ignore]]
-item = 'not_delivered'
+item = '`not_delivered`'
 reason = 'documented with the `ask` and `review` results, which the end of a session returns'
 
 [[surface.ignore]]
-item = 'outcome'
+item = '`outcome`'
 reason = 'documented with the `ask` and `review` results, which the end of a session returns'
 
 [[surface.ignore]]
-item = 'overall_note'
+item = '`overall_note`'
 reason = 'documented with the `ask` and `review` results, which the end of a session returns'
 
 [[surface.ignore]]
-item = 'page_notes'
+item = '`page_notes`'
 reason = 'documented with the `ask` and `review` results, which the end of a session returns'
 
 [[surface.ignore]]
-item = 'reason'
+item = '`reason`'
 reason = 'documented with the `ask` and `review` results, which the end of a session returns'
 
 [[surface.ignore]]
-item = 'resume'
+item = '`resume`'
 reason = 'documented with the `ask` and `review` results, which the end of a session returns'
 
 [[surface.ignore]]
-item = 'selected'
+item = '`selected`'
 reason = 'documented with the `ask` and `review` results, which the end of a session returns'
 
 [[surface.ignore]]
-item = 'visits'
+item = '`visits`'
+reason = 'documented with the `ask` and `review` results, which the end of a session returns'
+
+[[surface.ignore]]
+item = '`answers`'
+reason = 'documented with the `ask` and `review` results, which the end of a session returns'
+
+[[surface.ignore]]
+item = '`comments`'
 reason = 'documented with the `ask` and `review` results, which the end of a session returns'
 
 [[surface]]
 name = 'live arguments'
-command = 'uv run python scripts/tool_surface.py live arguments'
-extract = '\w+'
+command = 'uv run python scripts/tool_surface.py arguments live'
+extract = '`\w+`'
 
 [[surface.ignore]]
-item = 'blurb'
+item = '`blurb`'
 reason = 'a key of an option, page or note, documented with `ask` and `review`'
 
 [[surface.ignore]]
-item = 'body'
+item = '`body`'
 reason = 'a key of an option, page or note, documented with `ask` and `review`'
 
 [[surface.ignore]]
-item = 'caveat'
+item = '`caveat`'
 reason = 'a key of an option, page or note, documented with `ask` and `review`'
 
 [[surface.ignore]]
-item = 'end_line'
+item = '`end_line`'
 reason = 'a key of an option, page or note, documented with `ask` and `review`'
 
 [[surface.ignore]]
-item = 'end_side'
+item = '`end_side`'
 reason = 'a key of an option, page or note, documented with `ask` and `review`'
 
 [[surface.ignore]]
-item = 'recommended'
+item = '`recommended`'
 reason = 'a key of an option, page or note, documented with `ask` and `review`'
 
 [[surface.ignore]]
-item = 'selected'
+item = '`selected`'
+reason = 'a key of an option, page or note, documented with `ask` and `review`'
+
+[[surface.ignore]]
+item = '`diff`'
+reason = 'a key of an option, page or note, documented with `ask` and `review`'
+
+[[surface.ignore]]
+item = '`label`'
+reason = 'a key of an option, page or note, documented with `ask` and `review`'
+
+[[surface.ignore]]
+item = '`line`'
+reason = 'a key of an option, page or note, documented with `ask` and `review`'
+
+[[surface.ignore]]
+item = '`path`'
+reason = 'a key of an option, page or note, documented with `ask` and `review`'
+
+[[surface.ignore]]
+item = '`side`'
+reason = 'a key of an option, page or note, documented with `ask` and `review`'
+
+[[surface.ignore]]
+item = '`text`'
 reason = 'a key of an option, page or note, documented with `ask` and `review`'

@@ -96,8 +96,8 @@ webshop › fix_login · Reviewer subagent, login fix
   repository the call works in (`ask`'s `project`, `review`'s `repo`, else the server's
   working directory) and its checked-out branch. In a worktree under
   `<project>/.claude/worktrees/<name>`, the project is the main repository's folder and the
-  line says `(worktree)`. Outside git only the folder name shows; a detached HEAD shows no
-  branch.
+  line says `(worktree)`, or `(worktree <name>)` if the branch is named differently. Outside git
+  only the folder name shows. A detached HEAD shows no branch, only the worktree if it is in one.
 - **The label** is the optional `agent` argument: one line of at most 80 characters, such
   as `Reviewer subagent, login fix`. A longer or multi-line value is rejected with a
   message saying so; an empty one counts as omitted. A resumed `ask` keeps its label.

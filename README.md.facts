@@ -75,10 +75,6 @@ source = 'pyproject.toml'
 key = 'project.scripts.text-wall-breaker-mcp'
 expect = 'text_wall_breaker.server:main'
 
-[[exempt]]
-doc = 'Use `--project`, not `--directory`: `--directory` moves the server into the checkout'
-reason = 'third-party tool: uv'
-
 [[fact]]
 doc = 'text-wall-breaker.git@v0.27.0 text-wall-breaker-mcp'
 kind = 'value'
@@ -99,21 +95,6 @@ kind = 'value'
 source = 'pyproject.toml'
 key = 'project.version'
 expect = '0.27.0'
-
-[[exempt]]
-doc = '''claude mcp add text-wall-breaker \
-  -- uvx --from git+https://github.com/leon-becker-secforge/'''
-reason = "third-party tool: Claude Code and uvx, with this repository's address"
-
-[[exempt]]
-doc = '''claude mcp add text-wall-breaker \
-  -- uvx --from https://github.com/leon-becker-secforge/text-wall-breaker/'''
-reason = "third-party tool: Claude Code and uvx, with this repository's address"
-
-[[exempt]]
-doc = '''`git+ssh://git@github.com/leon-becker-secforge/text-wall-breaker.git` works in
-place of the `git+https` address'''
-reason = 'third-party tool: uv'
 
 [[fact]]
 doc = '| Linux desktop | `webbrowser`, then `xdg-open` | `xdg-open` is missing, or neither `DISPLAY` nor `WAYLAND_DISPLAY` is set |'
@@ -151,10 +132,6 @@ kind = 'contains'
 source = 'src/text_wall_breaker/opener.py'
 pattern = 'WINDOWS_EXPLORER = "/mnt/c/Windows/explorer\.exe"'
 
-[[exempt]]
-doc = '`\\wsl.localhost\...`'
-reason = 'third-party tool: the path form wslpath prints'
-
 [[fact]]
 doc = '`wslpath -w`'
 kind = 'contains'
@@ -166,15 +143,6 @@ doc = '`not_delivered`'
 kind = 'contains'
 source = 'src/text_wall_breaker/ask.py'
 pattern = '"not_delivered": True'
-
-[[exempt]]
-doc = '''With
-`appendWindowsPath = false` in `/etc/wsl.conf` the Windows directories are not on `PATH`'''
-reason = 'third-party tool: WSL'
-
-[[exempt]]
-doc = '`file://`'
-reason = 'a URL scheme'
 
 [[fact]]
 doc = 'uv tool install /path/to/text-wall-breaker'
@@ -261,23 +229,11 @@ kind = 'link'
 source = 'docs/command-line.md'
 fragment = 'history'
 
-[[exempt]]
-doc = '`claude mcp add`, everything after `--`'
-reason = 'third-party tool: Claude Code'
-
 [[fact]]
 doc = "--accent '#2563eb' --no-glossary"
 kind = 'contains'
 source = 'src/text_wall_breaker/config.py'
 pattern = '"--accent"[\s\S]*"--no-glossary"'
-
-[[exempt]]
-doc = '`.mcp.json`'
-reason = 'third-party tool: Claude Code'
-
-[[exempt]]
-doc = '`args`'
-reason = 'third-party tool: a key of .mcp.json'
 
 [[fact]]
 doc = '''{
@@ -309,10 +265,6 @@ kind = 'run'
 command = 'uv run text-wall-breaker-mcp --help'
 pattern = 'Skips\s+the\s+display\s+check'
 
-[[exempt]]
-doc = '`PATH`'
-reason = 'an environment variable of the operating system'
-
 [[fact]]
 doc = '--opener "firefox --new-tab"'
 kind = 'contains'
@@ -323,8 +275,8 @@ pattern = '"--opener"'
 doc = '''`--accent` takes a
 `#rrggbb` hex colour'''
 kind = 'contains'
-source = 'src/text_wall_breaker/config.py'
-pattern = '"--accent"'
+source = 'src/text_wall_breaker/page.py'
+pattern = 'if len\(stripped\) != 6 or not all'
 
 [[fact]]
 doc = "--accent '#2563eb'"
@@ -332,16 +284,12 @@ kind = 'contains'
 source = 'src/text_wall_breaker/config.py'
 pattern = '"--accent"'
 
-[[exempt]]
-doc = 'an unquoted `#` can start a comment'
-reason = 'shell syntax'
-
 [[fact]]
 doc = '''`text-wall-breaker.log` under `$XDG_STATE_HOME/text-wall-breaker/`
 (default `~/.local/state/text-wall-breaker/`)'''
 kind = 'contains'
 source = 'src/text_wall_breaker/log.py'
-pattern = 'environ\.get\("XDG_STATE_HOME"\)[\s\S]*text-wall-breaker\.log'
+pattern = 'environ\.get\("XDG_STATE_HOME"\)\n.*Path\.home\(\) / "\.local" / "state"\n\s*return base / "text-wall-breaker" / "text-wall-breaker\.log"'
 
 [[fact]]
 doc = 'once past 1 MB, keeping two backups'
@@ -359,7 +307,7 @@ pattern = '"--log-level"'
 doc = '`--log-level off`'
 kind = 'contains'
 source = 'src/text_wall_breaker/config.py'
-pattern = '"--log-level"'
+pattern = '^LOG_LEVELS = \("off",'
 
 [[fact]]
 doc = '`history.db`'
@@ -373,6 +321,79 @@ kind = 'run'
 command = 'uv run text-wall-breaker history --help'
 pattern = 'usage: text-wall-breaker history'
 
+[[fact]]
+doc = '`not_delivered` result names it'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = 'details = f"Details: \{path\}" if path else "No log is kept'
+
+[[fact]]
+doc = '`uv sync`'
+kind = 'exists'
+source = 'uv.lock'
+
+[[fact]]
+doc = '`git config core.hooksPath .githooks`'
+kind = 'exists'
+source = '.githooks/pre-push'
+
+[[fact]]
+doc = '`./check`'
+kind = 'exists'
+source = 'check'
+
+[[exempt]]
+doc = 'Use `--project`, not `--directory`: `--directory` moves the server into the checkout'
+reason = 'third-party tool: uv'
+
+[[exempt]]
+doc = '''claude mcp add text-wall-breaker \
+  -- uvx --from git+https://github.com/leon-becker-secforge/'''
+reason = "third-party tool: Claude Code and uvx, with this repository's address"
+
+[[exempt]]
+doc = '''claude mcp add text-wall-breaker \
+  -- uvx --from https://github.com/leon-becker-secforge/text-wall-breaker/'''
+reason = "third-party tool: Claude Code and uvx, with this repository's address"
+
+[[exempt]]
+doc = '''`git+ssh://git@github.com/leon-becker-secforge/text-wall-breaker.git` works in
+place of the `git+https` address'''
+reason = 'third-party tool: uv'
+
+[[exempt]]
+doc = '`\\wsl.localhost\...`'
+reason = 'third-party tool: the path form wslpath prints'
+
+[[exempt]]
+doc = '''With
+`appendWindowsPath = false` in `/etc/wsl.conf` the Windows directories are not on `PATH`'''
+reason = 'third-party tool: WSL'
+
+[[exempt]]
+doc = '`file://`'
+reason = 'a URL scheme'
+
+[[exempt]]
+doc = '`claude mcp add`, everything after `--`'
+reason = 'third-party tool: Claude Code'
+
+[[exempt]]
+doc = '`.mcp.json`'
+reason = 'third-party tool: Claude Code'
+
+[[exempt]]
+doc = '`args`'
+reason = 'third-party tool: a key of .mcp.json'
+
+[[exempt]]
+doc = '`PATH`'
+reason = 'an environment variable of the operating system'
+
+[[exempt]]
+doc = 'an unquoted `#` can start a comment'
+reason = 'shell syntax'
+
 [[surface]]
 name = 'human docs'
 command = 'ls docs'
@@ -382,3 +403,8 @@ extract = '[a-z][a-z-]*\.md'
 name = 'server options'
 command = 'uv run text-wall-breaker-mcp --help'
 extract = '--[a-z][a-z-]+'
+
+[[surface]]
+name = 'tools'
+command = 'uv run python scripts/tool_surface.py names'
+extract = '`\w+`'

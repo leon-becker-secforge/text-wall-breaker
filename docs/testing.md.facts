@@ -154,14 +154,6 @@ doc = '`CLAUDE.md`'
 kind = 'exists'
 source = 'CLAUDE.md'
 
-[[exempt]]
-doc = '`geckodriver`'
-reason = 'third-party tool: Selenium'
-
-[[exempt]]
-doc = '`PATH`'
-reason = 'an environment variable of the operating system'
-
 [[fact]]
 doc = '`asciidoctor`'
 kind = 'contains'
@@ -189,10 +181,6 @@ doc = '`tests/conftest.py`'
 kind = 'exists'
 source = 'tests/conftest.py'
 
-[[exempt]]
-doc = '`tmp_path`'
-reason = 'third-party tool: pytest'
-
 [[fact]]
 doc = '| `slow` | Slow or needs an external service | plain `./check`, before releases; skipped by `--fast` |'
 kind = 'contains'
@@ -209,3 +197,15 @@ pattern = '"slow: '
 doc = '`docs/agents/local-mcp-testing.md`'
 kind = 'exists'
 source = 'docs/agents/local-mcp-testing.md'
+
+[[exempt]]
+doc = '`geckodriver`'
+reason = 'third-party tool: Selenium'
+
+[[exempt]]
+doc = '`PATH`'
+reason = 'an environment variable of the operating system'
+
+[[exempt]]
+doc = '`tmp_path`'
+reason = 'third-party tool: pytest'

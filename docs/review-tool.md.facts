@@ -24,32 +24,6 @@ kind = 'contains'
 source = 'src/text_wall_breaker/server.py'
 pattern = '@server\.tool\(name="live"'
 
-[[exempt]]
-doc = '''{
-  "pages": [
-    {"path": "src/foo.py", "diff": "--- a/src/foo.py\n+++ b/src/foo.py\n@@ -1,3 +1,3 @@\n def foo():\n-    return 1\n+    return 2\n",
-     "blurb": "Why this file changed."}
-  ],
-  "header": "Reviewing PR #42, focus on the error-handling path."
-}'''
-reason = 'example input: its keys are proved by the arguments surface'
-
-[[exempt]]
-doc = '''{"outcome": "submitted",
- "comments": [{"path": "src/foo.py", "side": "new", "line": 2, "text": "why 2?", "context": "    return 2"}],
- "page_notes": [{"path": "src/foo.py", "text": "Split this file."}],
- "overall_note": "Looks fine overall."}
-{"outcome": "approved", "comments": [], "page_notes": [], "overall_note": null}
-{"outcome": "stopped", "stopped": true, "comments": [...], "page_notes": [...], "overall_note": null}
-{"outcome": "abandoned", "abandoned": true, "comments": [...], "page_notes": [...], "overall_note": null}
-{"not_delivered": true, "reason": "..."}'''
-reason = 'example result: its keys are proved by the result surface'
-
-[[exempt]]
-doc = '''{"path": "src/foo.py", "side": "new", "line": 2, "end_side": "new", "end_line": 3,
- "text": "why both?", "context": "+    return 2\n+    # twice", "quote": "return 2\n    # tw"}'''
-reason = 'example result: its keys are proved by the result surface'
-
 [[fact]]
 doc = '`pages`'
 kind = 'contains'
@@ -126,7 +100,7 @@ pattern = '^    path: '
 doc = '(default `Claude Code`)'
 kind = 'contains'
 source = 'src/text_wall_breaker/server.py'
-pattern = 'title: Annotated\[[^\n]*\] = "Claude Code"'
+pattern = '^async def review\([\s\S]*?title: Annotated\[[^\n]*\] = "Claude Code"'
 
 [[fact]]
 doc = '`repo`'
@@ -182,11 +156,6 @@ kind = 'contains'
 source = 'src/text_wall_breaker/intraline.py'
 pattern = '^_MAX_CHARS = 2000$'
 
-[[exempt]]
-doc = '''(`main..HEAD`,
-`abc123^!`'''
-reason = 'examples of a git range'
-
 [[fact]]
 doc = 'default `HEAD`'
 kind = 'contains'
@@ -225,19 +194,11 @@ kind = 'contains'
 source = 'src/text_wall_breaker/page.py'
 pattern = '^_STATUS_WORDS = \{"A": "added", "M": "modified", "D": "deleted", "R": "renamed"\}'
 
-[[exempt]]
-doc = '`diff --git` header lines when it has them, else its `---`/`+++` lines'
-reason = 'diff syntax'
-
 [[fact]]
 doc = '`↓ 10` / `↑ 10` show ten lines'
 kind = 'contains'
 source = 'src/text_wall_breaker/page.py'
 pattern = '^_GAP_STEP = 10$'
-
-[[exempt]]
-doc = '(`B` in `A..B`, `X` in `X^!`)'
-reason = 'examples of a git range'
 
 [[fact]]
 doc = 'over 512 KB, past 4 MB over all files'
@@ -274,10 +235,6 @@ doc = '`quote`'
 kind = 'contains'
 source = 'src/text_wall_breaker/review.py'
 pattern = '"quote"'
-
-[[exempt]]
-doc = '(`**bold**`,'
-reason = 'Markdown syntax'
 
 [[fact]]
 doc = '`markdown-it-py`'
@@ -325,7 +282,7 @@ pattern = '^    live: Annotated'
 doc = '`instruction`'
 kind = 'contains'
 source = 'src/text_wall_breaker/results.py'
-pattern = 'class ReviewResult\([\s\S]*^    instruction: '
+pattern = '^class ReviewResult\(.*\n(?:(?: .*)?\n)*?    instruction: '
 
 [[fact]]
 doc = '`twb-review`'
@@ -345,21 +302,17 @@ kind = 'contains'
 source = 'src/text_wall_breaker/descriptions.py'
 pattern = '`<merge-base>\.\.HEAD`'
 
-[[exempt]]
-doc = '`/mcp__text-wall-breaker__twb-review`'
-reason = 'third-party tool: how Claude Code names a prompt'
-
 [[fact]]
 doc = '`outcome`'
 kind = 'contains'
 source = 'src/text_wall_breaker/results.py'
-pattern = 'class ReviewResult\([\s\S]*^    outcome: '
+pattern = '^class ReviewResult\(.*\n(?:(?: .*)?\n)*?    outcome: '
 
 [[fact]]
 doc = '`page_notes`'
 kind = 'contains'
 source = 'src/text_wall_breaker/results.py'
-pattern = 'class ReviewResult\([\s\S]*^    page_notes: '
+pattern = '^class ReviewResult\(.*\n(?:(?: .*)?\n)*?    page_notes: '
 
 [[fact]]
 doc = '`approved`'
@@ -377,7 +330,7 @@ pattern = '"submitted"'
 doc = '`{"path", "text"}`, and is `[]` otherwise'
 kind = 'contains'
 source = 'src/text_wall_breaker/review.py'
-pattern = 'def _extract_page_notes'
+pattern = 'notes\.append\(\{"path": path, "text": text\.strip\(\)\}\)'
 
 [[fact]]
 doc = '''`side` is `"old"`
@@ -400,23 +353,115 @@ source = 'src/text_wall_breaker/review.py'
 pattern = '^_MARKERS = \{"add": "\+", "del": "-", "ctx": " "\}$'
 
 [[fact]]
-doc = '`"stopped": true`'
-kind = 'contains'
-source = 'src/text_wall_breaker/review.py'
-pattern = '"stopped"\] = True'
+doc = '''{
+  "pages": [
+    {"path": "src/foo.py", "diff": "--- a/src/foo.py\n+++ b/src/foo.py\n@@ -1,3 +1,3 @@\n def foo():\n-    return 1\n+    return 2\n",
+     "blurb": "Why this file changed."}
+  ],
+  "header": "Reviewing PR #42, focus on the error-handling path."
+}'''
+kind = 'run'
+command = 'uv run python scripts/tool_surface.py examples review docs/review-tool.md'
+pattern = '^every example in .* uses known names$'
 
 [[fact]]
-doc = '`"abandoned": true`'
+doc = '`stopped`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = '^class ReviewResult\(.*\n(?:(?: .*)?\n)*?    stopped: '
+
+[[fact]]
+doc = '`abandoned`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = '^class ReviewResult\(.*\n(?:(?: .*)?\n)*?    abandoned: '
+
+[[fact]]
+doc = '`overall_note`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = '^class ReviewResult\(.*\n(?:(?: .*)?\n)*?    overall_note: '
+
+[[fact]]
+doc = '`comments`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = '^class ReviewResult\(.*\n(?:(?: .*)?\n)*?    comments: '
+
+[[fact]]
+doc = '`not_delivered`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = '^class ReviewResult\(.*\n(?:(?: .*)?\n)*?    not_delivered: '
+
+[[fact]]
+doc = '`reason`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = '^class ReviewResult\(.*\n(?:(?: .*)?\n)*?    reason: '
+
+[[fact]]
+doc = '`diff`'
 kind = 'contains'
 source = 'src/text_wall_breaker/review.py'
-pattern = '"abandoned"\] = True'
+pattern = '^    diff: Annotated'
+
+[[fact]]
+doc = '`null`'
+kind = 'contains'
+source = 'src/text_wall_breaker/review.py'
+pattern = '"overall_note": note\.strip\(\) if .* else None,'
+
+[[fact]]
+doc = '[`ask`](ask-tool.md#result)'
+kind = 'link'
+source = 'docs/ask-tool.md'
+fragment = 'result'
+
+[[exempt]]
+doc = '''{"outcome": "submitted",
+ "comments": [{"path": "src/foo.py", "side": "new", "line": 2, "text": "why 2?", "context": "    return 2"}],
+ "page_notes": [{"path": "src/foo.py", "text": "Split this file."}],
+ "overall_note": "Looks fine overall."}
+{"outcome": "approved", "comments": [], "page_notes": [], "overall_note": null}
+{"outcome": "stopped", "stopped": true, "comments": [...], "page_notes": [...], "overall_note": null}
+{"outcome": "abandoned", "abandoned": true, "comments": [...], "page_notes": [...], "overall_note": null}
+{"not_delivered": true, "reason": "..."}'''
+reason = 'example: its top-level keys are checked by the run of tool_surface.py examples review'
+
+[[exempt]]
+doc = '''{"comments": [
+  {"path": "src/foo.py", "side": "new", "line": 2, "end_side": "new", "end_line": 3,
+   "text": "why both?", "context": "+    return 2\n+    # twice", "quote": "return 2\n    # tw"}]}'''
+reason = 'example: its top-level keys are checked by the run of tool_surface.py examples review'
+
+[[exempt]]
+doc = '''(`main..HEAD`,
+`abc123^!`'''
+reason = 'examples of a git range'
+
+[[exempt]]
+doc = '`diff --git` header lines when it has them, else its `---`/`+++` lines'
+reason = 'diff syntax'
+
+[[exempt]]
+doc = '(`B` in `A..B`, `X` in `X^!`)'
+reason = 'examples of a git range'
+
+[[exempt]]
+doc = '(`**bold**`,'
+reason = 'Markdown syntax'
+
+[[exempt]]
+doc = '`/mcp__text-wall-breaker__twb-review`'
+reason = 'third-party tool: how Claude Code names a prompt'
 
 [[surface]]
 name = 'review arguments'
-command = 'uv run python scripts/tool_surface.py review arguments'
-extract = '\w+'
+command = 'uv run python scripts/tool_surface.py arguments review'
+extract = '`\w+`'
 
 [[surface]]
 name = 'review result keys'
-command = 'uv run python scripts/tool_surface.py review result'
-extract = '\w+'
+command = 'uv run python scripts/tool_surface.py result review'
+extract = '`\w+`'

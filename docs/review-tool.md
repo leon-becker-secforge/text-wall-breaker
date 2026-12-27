@@ -22,7 +22,7 @@ or a plain acknowledgement, it attaches to specific lines of a diff. It blocks t
 way `ask` does, with no deadline: it waits for the user to submit or stop, or for the
 tab to be closed.
 
-Each entry of `pages` is one file's diff, raw unified diff text (e.g. straight `git diff`
+Each entry of `pages` is one file, its `diff` being raw unified diff text (e.g. straight `git diff`
 output), a `@@ -a,b +c,d @@` hunk header is required so a line's coordinate can be
 resolved; a diff with none is rejected before anything opens. `blurb` is optional
 Markdown shown at the top of that page only, e.g. why that file changed. `header` is one
@@ -154,7 +154,8 @@ the argument.
 without remarks, so the agent may go on without reading further.
 
 `page_notes` lists only the files the user
-wrote a note for, each as `{"path", "text"}`, and is `[]` otherwise. Each comment is
+wrote a note for, each as `{"path", "text"}`, and is `[]` otherwise. `overall_note` is
+`null` when empty. Each entry of `comments` is
 resolved server-side from the diff you gave, not trusted from the page: `side` is `"old"`
 or `"new"`, `line` is that side's 1-based line number in the file at `path` (not its
 position in the diff text), and `context` is that line's own source text, so the agent
@@ -169,16 +170,18 @@ selected part, only when it is shorter than the rows. A single-line comment is u
 since 0.9.0:
 
 ```json
-{"path": "src/foo.py", "side": "new", "line": 2, "end_side": "new", "end_line": 3,
- "text": "why both?", "context": "+    return 2\n+    # twice", "quote": "return 2\n    # tw"}
+{"comments": [
+  {"path": "src/foo.py", "side": "new", "line": 2, "end_side": "new", "end_line": 3,
+   "text": "why both?", "context": "+    return 2\n+    # twice", "quote": "return 2\n    # tw"}]}
 ```
 
-Stop returns the same shape as Submit, plus `"stopped": true`, with everything written so far.
+Stop returns the same shape as Submit, plus `stopped`, with everything written so far.
 The first press asks why, in the overall note, and the second sends; the reason is optional.
 The agent does what the overall note says. Without one, the tool's description tells the
 agent not to act on the comments and to ask in the chat how to go on.
 
-Abandoned (the tab was closed) returns the same shape plus `"abandoned": true`. The
+Abandoned (the tab was closed) returns the same shape plus `abandoned`. The
 page reports its comments with every heartbeat and shortly after typing, so the result
-holds what was entered up to the last report, not an empty review.
+holds what was entered up to the last report, not an empty review. `not_delivered` comes with a `reason`, as in
+[`ask`](ask-tool.md#result).
 

@@ -38,7 +38,7 @@ source = 'check'
 doc = '`./check --fast`'
 kind = 'contains'
 source = 'check'
-pattern = 'pytest_args\+=\(-m "not slow"\)'
+pattern = '-m "not slow"[\s\S]*run_common_checks --fast'
 
 [[fact]]
 doc = '`slow`'
@@ -53,10 +53,6 @@ kind = 'contains'
 source = 'scripts/check-common.sh'
 pattern = '^GITLEAKS_IMAGE=.*\nSHELLCHECK_IMAGE=.*\nOSV_IMAGE='
 
-[[exempt]]
-doc = '`<doc>.md.facts`'
-reason = 'placeholder: the naming pattern of a facts file'
-
 [[fact]]
 doc = '`FAIL`'
 kind = 'contains'
@@ -70,6 +66,11 @@ source = 'scripts/check-common.sh'
 pattern = 'run_group "doc facts" check_facts'
 
 [[fact]]
-doc = '`python3 scripts/check-facts.py`'
-kind = 'exists'
-source = 'scripts/check-facts.py'
+doc = '`python3 scripts/check-facts.py --require-facts`'
+kind = 'contains'
+source = 'scripts/check-common.sh'
+pattern = 'args\+=\(--require-facts\)'
+
+[[exempt]]
+doc = '`<doc>.md.facts`'
+reason = 'placeholder: the naming pattern of a facts file'

@@ -166,7 +166,7 @@ answers `questions`.
 **Stop** ends the ask early. The first press asks why, in the question's text box, and the
 second sends; the reason is optional, and "never mind" goes back. The result has the usual
 shape with the answers entered so far. The question the user stopped at has
-`"stopped": true` and the reason, if any, in `free_text`:
+`stopped` set to `true` and the reason, if any, in `free_text`:
 
 ```json
 {"selected": ["pg"], "free_text": "Wrong plan, we keep SQLite.", "expanded": [], "stopped": true, "resume": "..."}
@@ -179,9 +179,10 @@ to act on the answers and to ask in the chat how to go on.
 
 A stopped or abandoned `ask` returns `resume` if anything was entered. Passing it to a new
 `ask` reopens the page with those answers filled in. The server keeps them for an hour, for
-the last 20 such asks, and only while it runs. Each `resume` works once.
+the last 20 such asks, and only while it runs. Each `resume` works once, unless its page never reached a browser.
 
-Three more keys can appear. `id` is in an answer whose question was given an `id`. `hint`
+More keys can appear. In `answers`, an entry the user moved past without entering anything has
+`"skipped": true`. `id` is in an answer whose question was given an `id`. `hint`
 asks the agent to open its next question with a shorter first paragraph, when this one's was
 over 240 characters. `live` and `instruction` come instead of an answer when a
 [live session](live-tool.md#live-ask) started.
@@ -228,7 +229,7 @@ when the page stays open for hours. A progress notification does not extend a
 wall-clock limit: `MCP_TOOL_TIMEOUT` (default about 28 hours) or a per-server `timeout`
 in `.mcp.json` ends the call when its time elapses.
 
-`not_delivered` means the page never loaded in a browser, so the user never saw the
+`not_delivered` comes with a `reason` and means the page never loaded in a browser, so the user never saw the
 question. It comes back within about 30 seconds of opening the tab, so the agent can
 fall back to asking in the terminal. A page that loaded and was then closed ends in
 `abandoned`.

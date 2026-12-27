@@ -36,14 +36,6 @@ kind = 'contains'
 source = 'src/text_wall_breaker/page.py'
 pattern = 'def build_page\([\s\S]*def build_multi_page\(\s*\*?,?\s*questions:[\s\S]*?submit_url: str'
 
-[[exempt]]
-doc = '`.py`'
-reason = 'a file suffix'
-
-[[exempt]]
-doc = '`file://`'
-reason = 'a URL scheme'
-
 [[fact]]
 doc = '`ask.py`'
 kind = 'exists'
@@ -53,3 +45,11 @@ source = 'src/text_wall_breaker/ask.py'
 doc = '`show.py`'
 kind = 'exists'
 source = 'src/text_wall_breaker/show.py'
+
+[[exempt]]
+doc = '`.py`'
+reason = 'a file suffix'
+
+[[exempt]]
+doc = '`file://`'
+reason = 'a URL scheme'

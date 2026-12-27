@@ -7,6 +7,11 @@ kind = 'contains'
 source = '.gitignore'
 pattern = '^\.scratch/$'
 
+[[fact]]
+doc = '`docs/agents/triage-labels.md`'
+kind = 'exists'
+source = 'docs/agents/triage-labels.md'
+
 [[exempt]]
 doc = '`.scratch/<effort-slug>/`'
 reason = 'placeholder: a ticket folder'
@@ -18,11 +23,6 @@ reason = 'placeholder: a ticket path'
 [[exempt]]
 doc = '`Status:`'
 reason = 'outside the repo: the tickets are not committed'
-
-[[fact]]
-doc = '`docs/agents/triage-labels.md`'
-kind = 'exists'
-source = 'docs/agents/triage-labels.md'
 
 [[exempt]]
 doc = '`Type:` line and a `Blocked by:`'

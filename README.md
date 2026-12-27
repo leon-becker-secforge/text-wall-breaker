@@ -21,7 +21,7 @@ images.
 
 ## Tools
 
-The server provides five tools. The table gives what each waits for and what it is for.
+The server provides these tools. The table gives what each waits for and what it is for.
 The agent calls `live` in a loop during a live session that a `review` or an `ask`
 started.
 
@@ -32,16 +32,6 @@ started.
 | [`show_status`](docs/show-tool.md#show_status) | nothing | checking whether the last `show` was acknowledged |
 | [`review`](docs/review-tool.md) | the user's comments | line-anchored comments on a diff |
 | [`live`](docs/live-tool.md) | the user's next message | a live session that a `review` or an `ask` started |
-
-More documents cover what applies to several tools and to the project:
-
-- [The command line](docs/command-line.md): `ask`, `show` and `review` from a shell, without MCP.
-- [Markdown subset](docs/markdown-subset.md): what a page renders and how images and links resolve.
-- [How a call works](docs/how-a-call-works.md): the loopback listener, the shared tab and timeouts.
-- [Developing](docs/developing.md): setting up a checkout and running the checks.
-- [Testing](docs/testing.md): how the tests are built.
-- [Glossary](GLOSSARY.md), [changelog](CHANGELOG.md), [design decisions](docs/adr/) and the
-  [security policy](SECURITY.md).
 
 ## Requirements
 
@@ -216,6 +206,18 @@ readable only by the user and not encrypted, until the user deletes it.
 `text-wall-breaker history` opens a page to search it. No tool gives agents access to it.
 `--no-history` records nothing. See [the command line](docs/command-line.md#history).
 
+## Documentation
+
+The page of each tool is linked under [Tools](#tools). More documents cover what applies to several tools and to the project:
+
+- [The command line](docs/command-line.md): `ask`, `show` and `review` from a shell, without MCP.
+- [Markdown subset](docs/markdown-subset.md): what a page renders and how images and links resolve.
+- [How a call works](docs/how-a-call-works.md): the loopback listener, the shared tab and timeouts.
+- [Developing](docs/developing.md): setting up a checkout and running the checks.
+- [Testing](docs/testing.md): how the tests are built.
+- [Glossary](GLOSSARY.md), [changelog](CHANGELOG.md), [design decisions](docs/adr/) and the
+  [security policy](SECURITY.md).
+
 ## Contributing
 
 The project welcomes bug reports and ideas as
@@ -223,6 +225,9 @@ The project welcomes bug reports and ideas as
 should name the text-wall-breaker version, the operating system and the browser.
 The repository has pull requests turned off. Report a security issue privately, as
 described in [SECURITY.md](SECURITY.md).
+
+To work on a checkout, run `uv sync`, then `git config core.hooksPath .githooks` so that a push
+runs the same checks as CI. `./check` runs them by hand.
 
 ## License and credits
 

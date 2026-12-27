@@ -96,6 +96,30 @@ doc = '`uv`'
 kind = 'exists'
 source = 'uv.lock'
 
+[[fact]]
+doc = '`page.py`'
+kind = 'contains'
+source = 'src/text_wall_breaker/page.py'
+pattern = '\A(?:.*\n){600}'
+
+[[fact]]
+doc = '`ask.py`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '\A(?:.*\n){600}'
+
+[[fact]]
+doc = '`listener.py`'
+kind = 'contains'
+source = 'src/text_wall_breaker/listener.py'
+pattern = '\A(?:.*\n){600}'
+
+[[fact]]
+doc = '`markdown.py`'
+kind = 'contains'
+source = 'src/text_wall_breaker/markdown.py'
+pattern = '\A(?:.*\n){600}'
+
 [[exempt]]
 doc = '`docs/operations.md`'
 reason = 'absence, not provable'
@@ -103,26 +127,6 @@ reason = 'absence, not provable'
 [[exempt]]
 doc = '`pytest-xdist`'
 reason = 'absence, not provable'
-
-[[fact]]
-doc = '`page.py`'
-kind = 'exists'
-source = 'src/text_wall_breaker/page.py'
-
-[[fact]]
-doc = '`ask.py`'
-kind = 'exists'
-source = 'src/text_wall_breaker/ask.py'
-
-[[fact]]
-doc = '`listener.py`'
-kind = 'exists'
-source = 'src/text_wall_breaker/listener.py'
-
-[[fact]]
-doc = '`markdown.py`'
-kind = 'exists'
-source = 'src/text_wall_breaker/markdown.py'
 
 [[surface]]
 name = 'agent docs'

@@ -18,58 +18,6 @@ kind = 'contains'
 source = 'src/text_wall_breaker/server.py'
 pattern = '@server\.tool\(name="show"'
 
-[[exempt]]
-doc = '''{
-  "question": "Which backend?\n\n![diagram](file:///tmp/arch.png)",
-  "options": [
-    {"id": "pg", "label": "PostgreSQL", "caveat": "Needs the `pg` operator installed.",
-     "body": "Ships with the **operator**, so no extra service."},
-    {"id": "sqlite", "label": "SQLite"}
-  ],
-  "multi_select": false,
-  "allow_free_text": true
-}'''
-reason = 'example input: its keys are proved by the arguments surface'
-
-[[exempt]]
-doc = '{"label": "Early return", "sample": "```python\nif not user:\n    return None\n```"}'
-reason = 'example input: its keys are proved by the arguments surface'
-
-[[exempt]]
-doc = '''{
-  "questions": [
-    {"question": "Which backend?", "options": [{"id": "pg", "label": "PostgreSQL"}]},
-    {"question": "Which region?", "allow_free_text": true}
-  ]
-}'''
-reason = 'example input: its keys are proved by the arguments surface'
-
-[[exempt]]
-doc = '''{
-  "questions": [
-    {"question": "Which approach?", "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]},
-    {"question": "Sort the follow-ups.", "rank": ["Now", "Later"],
-     "options": [{"id": "tests", "label": "Tests"}, {"id": "docs", "label": "Docs"}]}
-  ]
-}'''
-reason = 'example input: its keys are proved by the arguments surface'
-
-[[exempt]]
-doc = '''{"selected": ["pg"], "free_text": "", "expanded": []}
-{"answers": [{"selected": ["pg"], "free_text": "", "expanded": []}, ...]}
-{"abandoned": true}
-{"not_delivered": true, "reason": "..."}'''
-reason = 'example result: its keys are proved by the result surface'
-
-[[exempt]]
-doc = '''{"selected": ["pg"], "free_text": "Wrong plan, we keep SQLite.", "expanded": [], "stopped": true, "resume": "..."}
-{"answers": [{"selected": ["pg"], ...}, {"selected": [], "free_text": "", "stopped": true, ...}], "resume": "..."}'''
-reason = 'example result: its keys are proved by the result surface'
-
-[[exempt]]
-doc = '{"answers": [{"selected": ["b"], "free_text": "", "expanded": [], "changed_from": ["a"], "visits": 2}]}'
-reason = 'example result: its keys are proved by the result surface'
-
 [[fact]]
 doc = '`question`'
 kind = 'contains'
@@ -116,7 +64,7 @@ pattern = '^    caveat: '
 doc = '`agent`'
 kind = 'contains'
 source = 'src/text_wall_breaker/ask.py'
-pattern = '^    agent: '
+pattern = '^class AskRequest\([\s\S]*?^    agent: Annotated'
 
 [[fact]]
 doc = '`allow_free_text`'
@@ -134,7 +82,7 @@ pattern = '^    multi_select: '
 doc = '`header`'
 kind = 'contains'
 source = 'src/text_wall_breaker/ask.py'
-pattern = '^    header: '
+pattern = '^class AskRequest\([\s\S]*?^    header: Annotated'
 
 [[fact]]
 doc = '`live`'
@@ -157,8 +105,8 @@ pattern = '^    rank: '
 [[fact]]
 doc = '`selected`'
 kind = 'contains'
-source = 'src/text_wall_breaker/ask.py'
-pattern = '^    selected: '
+source = 'src/text_wall_breaker/results.py'
+pattern = '^class AskResult\(.*\n(?:(?: .*)?\n)*?    selected: '
 
 [[fact]]
 doc = '`recommended`'
@@ -170,7 +118,7 @@ pattern = '^    recommended: '
 doc = '`project`'
 kind = 'contains'
 source = 'src/text_wall_breaker/ask.py'
-pattern = '^    project: '
+pattern = '^class AskRequest\([\s\S]*?^    project: Annotated'
 
 [[fact]]
 doc = '(`"1"`, `"2"`)'
@@ -226,7 +174,7 @@ pattern = '`question`/`options`/`multi_select`/`allow_free_text`'
 doc = '`answers`'
 kind = 'contains'
 source = 'src/text_wall_breaker/results.py'
-pattern = 'class AskResult\([\s\S]*^    answers: '
+pattern = '^class AskResult\(.*\n(?:(?: .*)?\n)*?    answers: '
 
 [[fact]]
 doc = '`"rank": true`'
@@ -244,13 +192,13 @@ pattern = 'def tiers\(self\) -> list\[str\] \| None'
 doc = '`order`'
 kind = 'contains'
 source = 'src/text_wall_breaker/ask.py'
-pattern = '"order"'
+pattern = 'return \{"order": order, "excluded": excluded\}'
 
 [[fact]]
 doc = '`excluded`'
 kind = 'contains'
 source = 'src/text_wall_breaker/ask.py'
-pattern = '"excluded"'
+pattern = 'return \{"order": order, "excluded": excluded\}'
 
 [[fact]]
 doc = '`tiers`'
@@ -274,43 +222,43 @@ pattern = 'return \{"tiers": out, "unsorted": '
 doc = '`changed_from`'
 kind = 'contains'
 source = 'src/text_wall_breaker/results.py'
-pattern = 'class AskResult\([\s\S]*^    changed_from: '
+pattern = '^class AskResult\(.*\n(?:(?: .*)?\n)*?    changed_from: '
 
 [[fact]]
 doc = '`expanded`'
 kind = 'contains'
 source = 'src/text_wall_breaker/results.py'
-pattern = 'class AskResult\([\s\S]*^    expanded: '
+pattern = '^class AskResult\(.*\n(?:(?: .*)?\n)*?    expanded: '
 
 [[fact]]
 doc = '`visits`'
 kind = 'contains'
 source = 'src/text_wall_breaker/results.py'
-pattern = 'class AskResult\([\s\S]*^    visits: '
+pattern = '^class AskResult\(.*\n(?:(?: .*)?\n)*?    visits: '
 
 [[fact]]
 doc = '`free_text`'
 kind = 'contains'
 source = 'src/text_wall_breaker/results.py'
-pattern = 'class AskResult\([\s\S]*^    free_text: '
+pattern = '^class AskResult\(.*\n(?:(?: .*)?\n)*?    free_text: '
 
 [[fact]]
 doc = '`resume`'
 kind = 'contains'
 source = 'src/text_wall_breaker/results.py'
-pattern = 'class AskResult\([\s\S]*^    resume: '
+pattern = '^class AskResult\(.*\n(?:(?: .*)?\n)*?    resume: '
 
 [[fact]]
 doc = '`hint`'
 kind = 'contains'
 source = 'src/text_wall_breaker/results.py'
-pattern = 'class AskResult\([\s\S]*^    hint: '
+pattern = '^class AskResult\(.*\n(?:(?: .*)?\n)*?    hint: '
 
 [[fact]]
 doc = '`instruction`'
 kind = 'contains'
 source = 'src/text_wall_breaker/results.py'
-pattern = 'class AskResult\([\s\S]*^    instruction: '
+pattern = '^class AskResult\(.*\n(?:(?: .*)?\n)*?    instruction: '
 
 [[fact]]
 doc = '`GLOSSARY.md` (else a `CONTEXT.md`)'
@@ -318,15 +266,11 @@ kind = 'contains'
 source = 'src/text_wall_breaker/glossary.py'
 pattern = 'FILE_NAMES = \("GLOSSARY\.md", "CONTEXT\.md"\)'
 
-[[exempt]]
-doc = '`domain-modeling`'
-reason = 'third-party tool: a skill'
-
 [[fact]]
 doc = '`**Term**:`'
 kind = 'contains'
 source = 'src/text_wall_breaker/glossary.py'
-pattern = '_TERM_LINE = '
+pattern = '^_TERM_LINE = re\.compile\(r"\^\\\*\\\*'
 
 [[fact]]
 doc = '`--no-glossary`'
@@ -341,7 +285,7 @@ source = 'README.md'
 fragment = 'options'
 
 [[fact]]
-doc = '`"stopped": true`'
+doc = '`stopped` set to `true`'
 kind = 'contains'
 source = 'src/text_wall_breaker/ask.py'
 pattern = '"stopped"\] = True'
@@ -382,7 +326,132 @@ pattern = '^ABANDON_SECONDS = 180\.0$'
 doc = '`abandoned`'
 kind = 'contains'
 source = 'src/text_wall_breaker/results.py'
-pattern = 'class AskResult\([\s\S]*^    abandoned: '
+pattern = '^class AskResult\(.*\n(?:(?: .*)?\n)*?    abandoned: '
+
+[[fact]]
+doc = 'a progress notification every 60 seconds'
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '^KEEPALIVE_SECONDS = 60\.0$'
+
+[[fact]]
+doc = '`wait_for_acknowledge`'
+kind = 'contains'
+source = 'src/text_wall_breaker/show.py'
+pattern = '^    wait_for_acknowledge: '
+
+[[fact]]
+doc = '`not_delivered`'
+kind = 'contains'
+source = 'src/text_wall_breaker/results.py'
+pattern = '^class AskResult\(.*\n(?:(?: .*)?\n)*?    not_delivered: '
+
+[[fact]]
+doc = 'within about 30 seconds of opening the tab'
+kind = 'contains'
+source = 'src/text_wall_breaker/listener.py'
+pattern = '^DELIVERY_SECONDS = 30\.0$'
+
+[[fact]]
+doc = '''`SHARE_INTERACTION_SIGNALS = False` in
+> `src/text_wall_breaker/ask.py`'''
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '^SHARE_INTERACTION_SIGNALS = True$'
+
+[[fact]]
+doc = 'a heartbeat every 15 seconds'
+kind = 'contains'
+source = 'src/text_wall_breaker/assets/multi.html'
+pattern = 'HEARTBEAT_MS = 15000;'
+
+[[fact]]
+doc = 'a heartbeat every 15 seconds'
+kind = 'contains'
+source = 'src/text_wall_breaker/assets/review.html'
+pattern = 'HEARTBEAT_MS = 15000;'
+
+[[fact]]
+doc = 'a heartbeat every 15 seconds'
+kind = 'contains'
+source = 'src/text_wall_breaker/assets/show.html'
+pattern = 'HEARTBEAT_MS = 15000;'
+
+[[fact]]
+doc = '''{
+  "question": "Which backend?\n\n![diagram](file:///tmp/arch.png)",
+  "options": [
+    {"id": "pg", "label": "PostgreSQL", "caveat": "Needs the `pg` operator installed.",
+     "body": "Ships with the **operator**, so no extra service."},
+    {"id": "sqlite", "label": "SQLite"}
+  ],
+  "multi_select": false,
+  "allow_free_text": true
+}'''
+kind = 'run'
+command = 'uv run python scripts/tool_surface.py examples ask docs/ask-tool.md'
+pattern = '^every example in .* uses known names$'
+
+[[fact]]
+doc = '`"skipped": true`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = 'answer\["skipped"\] = True'
+
+[[fact]]
+doc = '`reason`'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '"not_delivered": True,\n        "reason": '
+
+[[fact]]
+doc = 'works once, unless its page never reached a browser'
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = 'def unseen\(\)'
+
+[[exempt]]
+doc = '{"label": "Early return", "sample": "```python\nif not user:\n    return None\n```"}'
+reason = 'example: its top-level keys are checked by the run of tool_surface.py examples ask'
+
+[[exempt]]
+doc = '''{
+  "questions": [
+    {"question": "Which backend?", "options": [{"id": "pg", "label": "PostgreSQL"}]},
+    {"question": "Which region?", "allow_free_text": true}
+  ]
+}'''
+reason = 'example: its top-level keys are checked by the run of tool_surface.py examples ask'
+
+[[exempt]]
+doc = '''{
+  "questions": [
+    {"question": "Which approach?", "options": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}]},
+    {"question": "Sort the follow-ups.", "rank": ["Now", "Later"],
+     "options": [{"id": "tests", "label": "Tests"}, {"id": "docs", "label": "Docs"}]}
+  ]
+}'''
+reason = 'example: its top-level keys are checked by the run of tool_surface.py examples ask'
+
+[[exempt]]
+doc = '''{"selected": ["pg"], "free_text": "", "expanded": []}
+{"answers": [{"selected": ["pg"], "free_text": "", "expanded": []}, ...]}
+{"abandoned": true}
+{"not_delivered": true, "reason": "..."}'''
+reason = 'example: its top-level keys are checked by the run of tool_surface.py examples ask'
+
+[[exempt]]
+doc = '''{"selected": ["pg"], "free_text": "Wrong plan, we keep SQLite.", "expanded": [], "stopped": true, "resume": "..."}
+{"answers": [{"selected": ["pg"], ...}, {"selected": [], "free_text": "", "stopped": true, ...}], "resume": "..."}'''
+reason = 'example: its top-level keys are checked by the run of tool_surface.py examples ask'
+
+[[exempt]]
+doc = '{"answers": [{"selected": ["b"], "free_text": "", "expanded": [], "changed_from": ["a"], "visits": 2}]}'
+reason = 'example: its top-level keys are checked by the run of tool_surface.py examples ask'
+
+[[exempt]]
+doc = '`domain-modeling`'
+reason = 'third-party tool: a skill'
 
 [[exempt]]
 doc = '`CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS`'
@@ -421,43 +490,12 @@ doc = '''(default `120000`) for all
   servers; `0` disables'''
 reason = 'third-party tool: Claude Code'
 
-[[fact]]
-doc = 'a progress notification every 60 seconds'
-kind = 'contains'
-source = 'src/text_wall_breaker/server.py'
-pattern = '^KEEPALIVE_SECONDS = 60\.0$'
-
-[[fact]]
-doc = '`wait_for_acknowledge`'
-kind = 'contains'
-source = 'src/text_wall_breaker/show.py'
-pattern = '^    wait_for_acknowledge: '
-
-[[fact]]
-doc = '`not_delivered`'
-kind = 'contains'
-source = 'src/text_wall_breaker/results.py'
-pattern = 'class AskResult\([\s\S]*^    not_delivered: '
-
-[[fact]]
-doc = 'within about 30 seconds of opening the tab'
-kind = 'contains'
-source = 'src/text_wall_breaker/listener.py'
-pattern = '^DELIVERY_SECONDS = 30\.0$'
-
-[[fact]]
-doc = '''`SHARE_INTERACTION_SIGNALS = False` in
-> `src/text_wall_breaker/ask.py`'''
-kind = 'contains'
-source = 'src/text_wall_breaker/ask.py'
-pattern = '^SHARE_INTERACTION_SIGNALS = True$'
-
 [[surface]]
 name = 'ask arguments'
-command = 'uv run python scripts/tool_surface.py ask arguments'
-extract = '\w+'
+command = 'uv run python scripts/tool_surface.py arguments ask'
+extract = '`\w+`'
 
 [[surface]]
 name = 'ask result keys'
-command = 'uv run python scripts/tool_surface.py ask result'
-extract = '\w+'
+command = 'uv run python scripts/tool_surface.py result ask'
+extract = '`\w+`'
