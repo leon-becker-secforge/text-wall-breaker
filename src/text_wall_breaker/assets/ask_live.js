@@ -259,10 +259,24 @@
   // does a Stop still waiting for its reason.
   var DRAFT_KEY = 'twb-ask-live-draft';
   var notice = false;
+  var sent = false;
+  var reloading = false;
   function reloadForRefresh() {
     stop();
-    // A poll can bring the new version before the refusal of an answer does.
-    if (A.isFrozen()) notice = true;
+    reloading = true;
+    // A poll can bring the new version before the refusal of an answer does. Not isFrozen():
+    // a page that lost its connection is frozen too, without anything sent.
+    if (sent) notice = true;
+    saveDraft();
+    location.reload();
+  }
+  // The page stays usable until the new one arrives, and the refusal of an answer sent in
+  // between may come too late to be read here.
+  A.onSend = function () {
+    sent = true;
+    if (reloading) { notice = true; saveDraft(); }
+  };
+  function saveDraft() {
     try {
       var answer = A.collect();
       // Not answer.free_text: a box that Stop added is not part of the answer.
@@ -272,7 +286,6 @@
         stopping: !document.getElementById('twb-stop-send').hidden
       }));
     } catch (e) { /* storage refused: the reload still shows the new page */ }
-    location.reload();
   }
   // An answer sent while the agent was changing the page: true if that was why it failed.
   A.stale = async function () {

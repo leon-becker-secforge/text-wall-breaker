@@ -382,6 +382,7 @@ __FREE_TEXT__
 
   async function send(kind, data) {
     var payload = { kind: kind, data: data, generation: GENERATION };
+    if ((kind === 'submit' || kind === 'stop') && window.twbAsk.onSend) window.twbAsk.onSend();
     try {
       var res = await fetch(SUBMIT_URL, {
         method: 'POST',

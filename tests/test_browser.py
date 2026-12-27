@@ -16,7 +16,11 @@ from typing import Any
 
 import pytest
 from selenium import webdriver
-from selenium.common.exceptions import StaleElementReferenceException, WebDriverException
+from selenium.common.exceptions import (
+    ElementNotInteractableException,
+    StaleElementReferenceException,
+    WebDriverException,
+)
 from selenium.webdriver import ActionChains, Keys
 from selenium.webdriver.common.by import By
 from selenium.webdriver.remote.webelement import WebElement
@@ -121,12 +125,12 @@ class Tab:
         wait_until(gone)
 
     def click(self, selector: str) -> None:
-        """Click the element, again if a reload replaced it before the click reached it."""
+        """Click the element, again if a reload kept the click from reaching it."""
 
         def clicked() -> bool:
             try:
                 self.find(selector).click()
-            except StaleElementReferenceException:
+            except (StaleElementReferenceException, ElementNotInteractableException):
                 return False
             return True
 
@@ -148,49 +152,44 @@ class Tab:
     def stop_noticing_updates(self) -> None:
         """Keep a new version from the page until Send is clicked, however slow the machine.
 
-        The answers are held, not the requests: one may already be on its way.
+        The responses are held, not the requests: one may already be on its way.
         """
         self._driver.execute_script(
-            "const real = Response.prototype.json; let sent = false;"
+            "const real = Response.prototype.json; let send;"
+            "const sent = new Promise(done => { send = done; });"
             "document.addEventListener('click',"
-            " e => { if (e.target.closest('#twb-submit')) sent = true; }, true);"
-            "Response.prototype.json = function () {"
-            " const held = !sent && this.url.includes('/live?');"
-            " return held ? new Promise(() => {}) : real.call(this);"
+            " e => { if (e.target.closest('#twb-submit')) send(); }, true);"
+            "Response.prototype.json = async function () {"
+            " const body = await real.call(this);"
+            " if (!this.url.includes('/live?')) return body;"
+            " const page = window.twbReview || window.twbAsk;"
+            " if (body.generation !== page.generation) window.newVersionHeld = true;"
+            " await sent;"
+            " return body;"
             "};"
         )
 
-    def delay_sending(self) -> None:
-        """Hold an answer back for longer than the page takes to ask for updates."""
+    def wait_until_a_new_version_is_held(self) -> None:
+        wait_until(lambda: self._driver.execute_script("return !!window.newVersionHeld"))
+
+    def never_hear_back_from_sending(self) -> None:
+        """Send without a response, as when it comes after the page is gone."""
         self._driver.execute_script(
             "const real = window.fetch;"
-            "window.fetch = async (url, options) => {"
-            " if (String((options && options.body) || '').includes('\"submit\"'))"
-            "  await new Promise(done => setTimeout(done, 4000));"
-            " return real(url, options);"
-            "};"
+            "window.fetch = (url, options) =>"
+            " String((options && options.body) || '').includes('\"submit\"')"
+            " ? new Promise(() => {}) : real(url, options);"
         )
 
-    def send_while_it_reloads(self) -> None:
-        """Click Send once the page starts to leave for a new version; the refusal comes late."""
+    def send_as_the_page_leaves(self) -> None:
+        """Click Send right after the page saved its state to reload for a new version."""
         self._driver.execute_script(
-            "const real = window.fetch; let changed = false, leaving = false;"
-            "const wait = ms => new Promise(done => setTimeout(done, ms));"
-            "window.fetch = async (url, options) => {"
-            " const body = String((options && options.body) || '');"
-            " if (String(url).includes('/live?')) {"
-            "  const answer = await real(url, options);"
-            "  const now = (await answer.clone().json()).generation;"
-            "  changed = now !== window.twbReview.generation;"
-            "  return answer;"
-            " }"
-            " if (changed && !leaving && body.includes('\"progress\"')) {"
-            "  leaving = true;"
-            "  setTimeout(() => document.getElementById('twb-submit').click(), 0);"
-            "  await wait(100);"
-            " }"
-            " if (body.includes('\"submit\"')) await wait(3000);"
-            " return real(url, options);"
+            "const real = Storage.prototype.setItem; let clicked = false;"
+            "Storage.prototype.setItem = function (key, value) {"
+            " real.call(this, key, value);"
+            " if (clicked || !['twb-live:view', 'twb-ask-live-draft'].includes(key)) return;"
+            " clicked = true;"
+            " document.getElementById('twb-submit').click();"
             "};"
         )
 
@@ -406,20 +405,43 @@ def test_a_reload_keeps_an_item_taken_out_of_a_tier_of_the_resumed_ask(tab):
 
 @pytest.mark.parametrize("refused_late", [False, True])
 def test_sending_an_answer_the_agent_just_changed_loads_the_new_version_first(tab, refused_late):
+    """The answer is refused, and the page says so after it reloaded.
+
+    With `refused_late` an update request brings the new version while the refusal is still
+    under way. Takes over a second then: the page asks for changes on a timer.
+    """
     request = AskRequest(question="Store?", options=_options("Postgres", "SQLite"), live=True)
     page = tab(lambda: run_ask(request))
     session = _session(page)
     page.click('input[data-option-id="1"]')
     wait_until(lambda: bool((_listener(session).progress() or {}).get("selected")))
     page.stop_noticing_updates()
-    if refused_late:
-        page.delay_sending()
     replaced = _options("Postgres", "Files")
     session.call(LiveCall(session_id=session.id, options=replaced, wait=False))
+    if refused_late:
+        page.never_hear_back_from_sending()
+        page.wait_until_a_new_version_is_held()
     page.click("#twb-submit")
     page.wait_for_text(".twb-live-notice", "send again")
     page.click("#twb-submit")
     assert session.call(LiveCall(session_id=session.id))["selected"] == ["1"]
+
+
+def test_an_answer_sent_while_the_page_reloads_itself_says_to_send_again(tab):
+    """The old page can be clicked until the new one arrives.
+
+    Takes over a second: the page asks for changes on a timer.
+    """
+    request = AskRequest(question="Store?", options=_options("Postgres", "SQLite"), live=True)
+    page = tab(lambda: run_ask(request))
+    session = _session(page)
+    page.click('input[data-option-id="1"]')
+    page.never_hear_back_from_sending()
+    page.send_as_the_page_leaves()
+    replaced = _options("Postgres", "Files")
+    session.call(LiveCall(session_id=session.id, options=replaced, wait=False))
+    page.wait_for_text(".twb-live-notice", "send again")
+    assert page.checked() == ["1"]
 
 
 # ---- review
@@ -516,14 +538,27 @@ def test_sending_a_review_the_agent_just_changed_loads_the_new_version_first(tab
     assert [c["text"] for c in result["comments"]] == ["keep me"]
 
 
-def test_a_review_sent_while_the_page_reloads_itself_says_to_send_again(tab):
+@pytest.mark.parametrize("already_leaving", [False, True])
+def test_a_review_sent_while_the_page_reloads_itself_says_to_send_again(tab, already_leaving):
+    """Send is clicked after the page began to leave, or just before an update makes it leave.
+
+    The refusal never reaches the old page. Takes over a second: the page asks for changes on
+    a timer.
+    """
     page, session = _live_review(tab)
     _row(page, 3).click()
     page.type("#twb-dock-text", "keep me" + Keys.CONTROL + Keys.ENTER)
     page.wait_for_text("#twb-submit", "Send 1 comment")
-    page.send_while_it_reloads()
+    page.never_hear_back_from_sending()
+    if already_leaving:
+        page.send_as_the_page_leaves()
+    else:
+        page.stop_noticing_updates()
     changed = [Page(path="a.txt", diff=DIFF.replace("+TWO", "+2"))]
     session.call(LiveCall(session_id=session.id, pages=changed, wait=False))
+    if not already_leaving:
+        page.wait_until_a_new_version_is_held()
+        page.click("#twb-submit")
     page.wait_for_text(".twb-live-notice", "send again")
     page.wait_for_text("#twb-submit", "Send 1 comment")
 
