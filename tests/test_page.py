@@ -621,16 +621,16 @@ def test_multi_page_bakes_in_the_saved_theme_attribute():
     assert '<html lang="en" data-theme="dark">' in _multi_page(theme="dark")
 
 
-def test_page_title_marks_answered_and_stopped():
-    html = _page()
-    assert "document.title = '\\u2705 ' + BASE_TITLE;" in html
-    assert "document.title = '\\u270b ' + BASE_TITLE;" in html
-
-
-def test_multi_page_title_marks_answered_and_stopped():
-    html = _multi_page()
-    assert "document.title = '\\u2705 ' + BASE_TITLE;" in html
-    assert "document.title = '\\u270b ' + BASE_TITLE;" in html
+def test_every_stage_a_page_can_reach_has_an_icon():
+    """A page naming a stage without an icon would keep showing the stage before it."""
+    for html in (_page(), _multi_page()):
+        reached = set(re.findall(r"twbStage\('(\w+)'\)", html))
+        assert reached == {"waiting", "sent", "stopped", "expired"}
+        found = re.search(r"\.href = (\{.*?\})\[stage\]", html)
+        assert found
+        icons = json.loads(found[1])
+        assert reached < set(icons)
+        assert len(set(icons.values())) == 5
 
 
 def test_every_page_carries_a_lightbox_and_zoom_listener():
@@ -1163,7 +1163,7 @@ def test_a_script_tag_that_slipped_in_gets_no_nonce():
     nonce = re.search(r"'nonce-([^']+)'", html)
     assert nonce
     assert "<script>steal()</script>" in html
-    assert html.count(f'nonce="{nonce.group(1)}"') == 1
+    assert f'<script nonce="{nonce.group(1)}"></script>' in html
 
 
 def test_pages_build_from_templates_read_at_import(monkeypatch):

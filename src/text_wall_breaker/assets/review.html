@@ -58,8 +58,7 @@ __CONTENT__
   var GENERATION = __GENERATION__;
   var THEME_KEY = 'no-text-wall:theme';
   // Same reasoning as ask's page, see there.
-  var BASE_TITLE = document.title;
-  document.title = '\u2753 ' + BASE_TITLE;
+  window.twbStage('waiting');
 
   if (!document.documentElement.dataset.theme) {
     try {
@@ -789,7 +788,7 @@ __CONTENT__
     freeze(approving ? 'Approving\u2026' : 'Sending\u2026');
     if (await send(approving ? 'approve' : 'submit', data)) {
       freeze(doneMessage(approving ? 'Approved.' : 'Review sent.'));
-      document.title = '\u2705 ' + BASE_TITLE;
+      window.twbStage('sent');
       startReusePolling();
     } else status.textContent = 'Not sent.';
   });
@@ -815,7 +814,7 @@ __CONTENT__
     if (await send('stop', data)) {
       freeze(doneMessage(data.overall_note ? 'Stopped. Claude reads your note first.'
         : 'Stopped. Claude will ask you how to go on.'));
-      document.title = '\u270b ' + BASE_TITLE;
+      window.twbStage('stopped');
       startReusePolling();
     } else status.textContent = 'Not sent.';
   });

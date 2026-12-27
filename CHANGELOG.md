@@ -20,6 +20,8 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
   wording, JSON, command output), always visible and side by side with the other options'
   samples. The page uses as many columns as fit without cutting a line, three at most.
   Not available on a ranking question.
+- A tab icon that shows whether a page is waiting, sent, stopped or given up. It replaces the
+  emoji in the tab title.
 
 ### Changed
 

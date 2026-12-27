@@ -51,11 +51,13 @@ gets HTTP 409, and the page offers the answer for copying instead.
 The page reports the answers entered so far back with a `progress` message that never
 counts as the answer, so an abandoned ask can be resumed with them prefilled.
 
-The tab title gets a checkmark or hand prefix once its question is answered or
-stopped, so an answered tab left open (or waiting its turn, with tab reuse) is
-identifiable without switching to it. The last chosen light/dark theme is remembered across processes and
-browser profiles (a small state file, not just the browser's own `localStorage`) and
-baked into the very first paint rather than corrected after the fact by script.
+The tab icon is a brick wall that shows where the page stands, so a tab is identifiable
+without switching to it: a brick flying off (waiting for an answer), a check mark (sent), a
+blocked wall (stopped), rubble (the call ended without an answer), and a whole wall for a
+page that waits for nothing.
+
+The last chosen light/dark theme is remembered across processes and browser profiles (a
+small state file, not just the browser's own `localStorage`) and baked into the very first paint rather than corrected after the fact by script.
 
 The token is the whole of the authentication: a `file://` page reports its origin as
 `null`, so an `Origin` check cannot tell our page from any other local page that guessed

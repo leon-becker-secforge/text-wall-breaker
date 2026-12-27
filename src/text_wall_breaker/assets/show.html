@@ -40,7 +40,6 @@ __ACK_BUTTON__
   var RAW_CONTENT = __RAW_CONTENT__;
   var FILENAME_BASE = __FILENAME_BASE__;
   var THEME_KEY = 'no-text-wall:theme';
-  var BASE_TITLE = document.title;
 
   var lightbox = document.getElementById('twb-lightbox');
   var lightboxImg = document.getElementById('twb-lightbox-img');
@@ -232,7 +231,7 @@ __ACK_BUTTON__
       status.textContent = 'Sending\u2026';
       if (await send('acknowledge', {})) {
         status.textContent = doneMessage('Acknowledged.');
-        document.title = '\u2705 ' + BASE_TITLE;
+        window.twbStage('sent');
         stopHeartbeat();
       } else {
         ackBtn.disabled = false;

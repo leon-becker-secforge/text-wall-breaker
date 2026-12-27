@@ -34,7 +34,7 @@ from contextvars import ContextVar
 from importlib import resources
 from pathlib import Path
 from typing import NotRequired, TypedDict
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from .diff import DiffLine, Gap, gaps_of, parse_unified_diff, rows_with_context
 from .intraline import decorated_rows
@@ -876,6 +876,18 @@ def _fill(template: str, values: dict[str, str]) -> str:
     return _PLACEHOLDER.sub(lambda m: values.get(m.group(0), m.group(0)), template)
 
 
+# Where a page stands, each with its tab icon (assets/icon-<stage>.svg). `plain` is a page
+# that waits for nothing, `expired` one whose call ended before the user answered.
+_STAGES = ("plain", "waiting", "sent", "stopped", "expired")
+
+
+def _tab_icon() -> str:
+    """Return the page's icon, plain at first, and the script that changes its stage."""
+    icons = {s: "data:image/svg+xml," + quote(_load_asset(f"icon-{s}.svg")) for s in _STAGES}
+    script = _load_asset("icon.js").replace("__ICONS__[", _js_string(icons) + "[")
+    return f'<link rel="icon" id="twb-icon" href="{icons["plain"]}">\n' + _script(script)
+
+
 def _document(template: str, values: dict[str, str]) -> str:
     """Return a page's final HTML: `template` filled, then locked down by a CSP.
 
@@ -905,7 +917,7 @@ def _document(template: str, values: dict[str, str]) -> str:
     )
     head = (
         f'<head>\n<meta http-equiv="Content-Security-Policy" content="{policy}">\n'
-        '<meta name="referrer" content="no-referrer">'
+        '<meta name="referrer" content="no-referrer">\n' + _tab_icon()
     )
     return _fill(template, {**values, "__NONCE__": nonce}).replace("<head>", head, 1)
 
