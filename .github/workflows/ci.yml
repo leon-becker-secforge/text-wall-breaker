@@ -80,4 +80,16 @@ jobs:
         run: sudo gem install --no-document asciidoctor -v 2.0.26
 
       - name: Check
-        run: ./check
+        shell: bash # with pipefail, so that tee does not hide a failure
+        run: ./check 2>&1 | tee "$RUNNER_TEMP/check.log"
+      # The log needs a login, an annotation does not.
+      - name: Show what failed
+        if: failure()
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/check.log"
+          [ -f "$log" ] || exit 0
+          text="$(grep -E '^(FAILED|ERROR|FAIL:|E  |==> )|[0-9]+ (passed|failed)|^[0-9.]+s (call|setup)' "$log" | cut -c1-300 | tail -n 60 || true)"
+          text="$text"$'\n---\n'"$(tail -n 15 "$log" | cut -c1-300)"
+          text="${text//'%'/%25}"; text="${text//$'\r'/}"; text="${text//$'\n'/%0A}"
+          echo "::error title=check failed::$text"

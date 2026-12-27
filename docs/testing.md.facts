@@ -4,7 +4,7 @@
 doc = './check          # everything CI runs: format, lint, types, tests, extra checks'
 kind = 'contains'
 source = '.github/workflows/ci.yml'
-pattern = 'run: \./check$'
+pattern = 'run: \./check( 2>&1 \| tee .*)?$'
 
 [[fact]]
 doc = './check --fast   # same, minus tests tagged `slow`, and minus the CVE scan'
