@@ -13,14 +13,38 @@ source scripts/check-common.sh
 fast=0
 [ "${1:-}" = "--fast" ] && fast=1
 
-# Serial for now: pytest-xdist is not a dependency here (see CLAUDE.md, Deviations).
-pytest_args=(-q --durations=10)
-[ "$fast" -eq 1 ] && pytest_args+=(-m "not slow")
+# A page script in an endless loop once took all memory and froze the machine. Where systemd
+# can (not in CI, not on macOS), each test process and its browser are killed at this limit.
+capped=()
+if systemd-run --user --scope -q true 2>/dev/null; then
+  capped=(systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0)
+fi
+
+# The browser tests take as long as all others together, so both halves run at once. The
+# output of the browser tests follows once they are done.
+run_tests() {
+  local log browser status=0
+  if [ "$fast" -eq 1 ]; then
+    "${capped[@]}" uv run pytest -q --durations=10 -m "not slow"
+    return
+  fi
+  log="$(mktemp)"
+  "${capped[@]}" uv run pytest -q --durations=10 tests/test_browser.py >"$log" 2>&1 &
+  browser=$!
+  # A background job does not get Ctrl+C.
+  trap 'kill "$browser" 2>/dev/null; exit 130' INT TERM
+  "${capped[@]}" uv run pytest -q --durations=10 --ignore=tests/test_browser.py || status=$?
+  wait "$browser" || status=$?
+  trap - INT TERM
+  cat "$log"
+  rm -f "$log"
+  return "$status"
+}
 
 run_group "format (ruff format)" uv run ruff format --check
 run_group "lint (ruff check)" uv run ruff check
 run_group "types (ty)" uv run ty check
-run_group "tests (pytest)" uv run pytest "${pytest_args[@]}"
+run_group "tests (pytest)" run_tests
 
 if [ "$fast" -eq 1 ]; then run_common_checks --fast; else run_common_checks; fi
 echo "check: all groups passed"

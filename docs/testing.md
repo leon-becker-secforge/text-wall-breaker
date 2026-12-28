@@ -45,8 +45,9 @@ A change is done when plain `./check` is green. A single test: `uv run pytest te
 `./check` prints the suite time and the 10 slowest tests; a test over 1 s says why in its
 docstring.
 
-Current numbers: serial suite 190 s (2026-12-28), 90 s of it in Firefox. Tests are not run in
-parallel yet, see `CLAUDE.md`, Deviations.
+Current numbers: 108 s (2026-12-28). `./check` runs `test_browser.py` beside all other tests,
+each half taking about 100 s; within a half they run one after another, see `CLAUDE.md`,
+Deviations. Where systemd can, each half is killed at 3 GB of memory.
 
 ## What it needs
 

@@ -23,8 +23,8 @@ Human docs: [README.md](README.md), [docs/developing.md](docs/developing.md).
   package is a wheel run by `uv`, no container image is built here that would set a floor.
 - No Docker image, compose file or `docs/operations.md`. Reason: a local MCP server started
   by the user's agent client has nothing to deploy or back up.
-- No parallel test run (`pytest-xdist`). Reason: not yet adopted, adding a dependency needs
-  the maintainer's decision; the serial suite takes 190 s.
+- No `pytest-xdist`. Reason: not yet adopted, adding a dependency needs the maintainer's
+  decision; `./check` runs the browser tests beside the others instead, 108 s in all.
 - File size: `page.py`, `ask.py`, `listener.py` and `markdown.py` stay past the ~600 line
   signal (`./check` prints their sizes). Reason: each is one cohesive concern (page building, the HTTP listener, the ask flow, the Markdown subset), and a split
   would be a refactor beyond conformance.

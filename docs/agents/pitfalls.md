@@ -2,8 +2,8 @@
 
 Costly traps met in this project. Subject first; read the lines that concern your work.
 
-- **Browser tests and scripts**: cap their memory, on Linux with
-  `systemd-run --user --scope -q -p MemoryMax=6G -p MemorySwapMax=0`, because a page script in
+- **Browser tests and scripts**: `./check` caps their memory; when you start one yourself, use
+  `systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0`, because a page script in
   an endless loop froze the machine. (share-ask prototype)
 - **Closing tab**: do not rely on its `sendBeacon`. Firefox drops it now and then, cause
   unknown, so a server needs a timeout as well, and a test dispatches `pagehide` itself.

@@ -226,3 +226,15 @@ doc = '''the secret and `Host` checks'''
 kind = 'contains'
 source = 'src/text_wall_breaker/listener.py'
 pattern = '"Host"'
+
+[[fact]]
+doc = '''`./check` runs `test_browser.py` beside all other tests'''
+kind = 'contains'
+source = 'check'
+pattern = 'tests/test_browser\.py >"\$log" 2>&1 &'
+
+[[fact]]
+doc = '''each half is killed at 3 GB of memory'''
+kind = 'contains'
+source = 'check'
+pattern = 'MemoryMax=3G'

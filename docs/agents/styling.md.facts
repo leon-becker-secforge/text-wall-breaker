@@ -15,3 +15,8 @@ doc = '(`data-theme="light"` and `"dark"`)'
 kind = 'contains'
 source = 'src/text_wall_breaker/page.py'
 pattern = '_THEME_STATES = \("light", "dark"\)[\s\S]*data-theme="\{theme\}"'
+
+[[fact]]
+doc = '''[pitfalls.md](pitfalls.md)'''
+kind = 'exists'
+source = 'docs/agents/pitfalls.md'

@@ -1,7 +1,7 @@
 # Facts for docs/agents/pitfalls.md, checked by scripts/check-facts.py (see docs/developing.md).
 
 [[exempt]]
-doc = '''`systemd-run --user --scope -q -p MemoryMax=6G -p MemorySwapMax=0`'''
+doc = '''`systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0`'''
 reason = 'third-party tool: systemd-run'
 
 [[exempt]]
@@ -45,3 +45,9 @@ doc = '''without Python 3.15'''
 kind = 'contains'
 source = '.python-version'
 pattern = '''3\.15'''
+
+[[fact]]
+doc = '''`./check` caps their memory'''
+kind = 'contains'
+source = 'check'
+pattern = 'capped=\(systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0\)'
