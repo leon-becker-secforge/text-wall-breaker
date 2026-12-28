@@ -75,6 +75,23 @@ The agent gets what was entered so far and, if the operator gave one, the reason
 follows before anything else. Without a reason it asks how to go on.
 _Avoid_: cancel, interruption, escalation, abort
 
+### Sharing
+
+**Share**:
+An `ask` the operator has opened to one other person on the local network, through a link.
+Only the operator starts one. It ends with the first advice, with the ask, or when the
+operator stops it; the same ask can then be shared again.
+_Avoid_: invitation, publication, export
+
+**Guest**:
+The person who opens a share. Known only by the name they enter, which nobody verifies.
+_Avoid_: coworker, advisor, reviewer, second operator
+
+**Advice**:
+What a guest sends back. Shown to the operator beside their own answer, and part of the
+answer only where the operator takes it over.
+_Avoid_: answer (the operator's own), suggestion (reads as the recommended option), vote
+
 ### Review
 
 A `review` call presents one diff per page and blocks until the operator submits, so the
