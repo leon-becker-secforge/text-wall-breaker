@@ -1041,7 +1041,15 @@ def test_a_guests_message_waits_for_the_operator_to_pass_it_on_or_dismiss_it(tab
         states = _visible_texts(other, "#twb-live-panel .twb-live-state")
         assert states == ["not passed on", "\u2713 passed on"]
         assert _visible(other, ".twb-held") == []
+    _answer_live(page, session)
+
+
+def _answer_live(page: Tab, session: LiveAsk) -> None:
+    """Send an answer, which ends the session and its share."""
+    page.click('input[data-option-id="1"]')
     page.click("#twb-submit")
+    result = session.call(LiveCall(session_id=session.id))
+    assert result["selected"] == ["1"]
 
 
 def _visible_texts(page: Tab, selector: str) -> list[str]:
@@ -1091,8 +1099,7 @@ def test_the_guest_gets_the_chat_when_a_live_session_starts_and_keeps_text_after
         other.wait_for_text("#twb-guest-end", "This share has closed")
         assert _visible(other, "#twb-live-panel") == []
         assert "not sent yet" in other.value("#twb-guest-end textarea")
-    page.click("#twb-submit")
-    _agent(session)
+    _answer_live(page, session)
 
 
 # ---- a share's end
