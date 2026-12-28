@@ -554,6 +554,25 @@ def _without_entries(step: Question) -> Question:
     return blank
 
 
+def _theirs(step: Question, answer: dict[str, Any]) -> tuple[dict[str, str], str]:
+    """Return the mark per option id and the text of the operator's `answer` to `step`.
+
+    A ranking left in the agent's order is not marked: nothing tells it from one the
+    operator never looked at.
+    """
+    if step.tiers is not None:
+        tiers = answer["tiers"].items()
+        marks = {key: f"theirs: {tier}" for tier, keys in tiers for key in keys}
+    elif step.ranked:
+        marks = {}
+        if answer["excluded"] or answer["order"] != [option.key for option in step.options]:
+            marks = {key: f"theirs: {at}" for at, key in enumerate(answer["order"], 1)}
+            marks |= dict.fromkeys(answer["excluded"], "theirs: left out")
+    else:
+        marks = dict.fromkeys(answer["selected"], "their pick")
+    return marks, answer["free_text"] if step.allow_free_text else ""
+
+
 def _build_html(
     request: AskRequest,
     steps: list[Question],
@@ -564,6 +583,7 @@ def _build_html(
     live: str = "off",
     guest: bool = False,
     start: int = 0,
+    entries: object = None,
 ) -> str:
     """Return the page for `request`, single-question or multi- as it calls for.
 
@@ -571,21 +591,40 @@ def _build_html(
     `_run_ask_reusing_tab`, and default to "not reused, no discussion" for the one-shot
     path. `live` is "offer" (the operator may start a discussion) or "on" (one has started).
     `guest` builds a share's page, opened at question `start`; it has no `submit_url`.
+    It marks `entries`, what the operator's page had entered, as that page's script
+    collects it.
     """
     glossary = load_glossary(request.project) if config.current.glossary else None
     origin = render_origin(request.agent, request.project)
     share = config.current.share and not guest
     # The operator's saved theme is not the guest's.
     theme = None if guest else read_saved_theme()
+    theirs: list[tuple[dict[str, str], str]] = [({}, "")] * len(steps)
     if guest:
+        sent = entries if isinstance(entries, dict) else {}
+        answers = (
+            [_extract_answer(steps[0], sent)]
+            if request.questions is None
+            else _extract_answers(steps, sent.get("answers"))
+        )
+        theirs = [_theirs(step, answer) for step, answer in zip(steps, answers, strict=True)]
         steps = [_without_entries(step) for step in steps]
+
+    def page_options(index: int) -> list[dict[str, object]]:
+        marks = theirs[index][0]
+        return [
+            {**_page_option(option), "theirs": marks.get(option.key)}
+            for option in steps[index].options
+        ]
+
     if request.questions is None:
         step = steps[0]
         return build_page(
             question=step.question,
-            options=[_page_option(option) for option in step.options],
+            options=page_options(0),
             multi_select=step.multi_select,
             allow_free_text=step.allow_free_text,
+            their_text=theirs[0][1],
             free_text_prefill=step.free_text or "",
             submit_url=submit_url,
             accent=config.current.accent,
@@ -602,14 +641,15 @@ def _build_html(
         questions=[
             {
                 "question": step.question,
-                "options": [_page_option(option) for option in step.options],
+                "options": page_options(index),
                 "multi_select": step.multi_select,
                 "allow_free_text": step.allow_free_text,
                 "free_text": step.free_text,
+                "their_text": theirs[index][1],
                 "rank": step.rank if step.ranked else None,
                 "rank_prefill": step._rank_prefill,
             }
-            for step in steps
+            for index, step in enumerate(steps)
         ],
         header=request.header,
         submit_url=submit_url,
@@ -632,9 +672,15 @@ def _share_of(request: AskRequest, steps: list[Question]) -> Share | None:
     if not config.current.share:
         return None
 
-    def build_page(step: int, page_id: int) -> str:
+    def build_page(step: int, page_id: int, entries: object) -> str:
         return _build_html(
-            request, steps, submit_url=None, generation=page_id, guest=True, start=step
+            request,
+            steps,
+            submit_url=None,
+            generation=page_id,
+            guest=True,
+            start=step,
+            entries=entries,
         )
 
     def answer_of(index: int, raw: object) -> dict[str, Any]:

@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import os
 import shutil
+import sys
 import threading
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
+from ipaddress import IPv4Network
 from pathlib import Path
 from typing import Any
 
@@ -27,8 +29,8 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.remote.webelement import WebElement
 from support import DIFF, git, wait_until
 
+from text_wall_breaker import address, config
 from text_wall_breaker import ask as ask_module
-from text_wall_breaker import config
 from text_wall_breaker import review as review_module
 from text_wall_breaker import show as show_module
 from text_wall_breaker.ask import AskRequest, Option, Question, run_ask
@@ -794,6 +796,98 @@ def test_show_review_and_no_share_pages_have_no_share_button(tab, monkeypatch):
     assert _visible(asked, "#twb-share-btn") == []
     asked.click("#twb-submit")
     asked.result()
+
+
+def test_the_guest_sees_what_the_operator_had_entered_and_the_images(tab, guest, tmp_path):
+    """Takes two seconds: an operator and a guest window."""
+    (tmp_path / "shot.svg").write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20">'
+        '<rect width="40" height="20" fill="teal"/></svg>',
+        encoding="utf-8",
+    )
+    request = AskRequest(
+        questions=[
+            Question(
+                question=f"Where?\n\n![shot]({tmp_path}/shot.svg)", options=_options("A", "B")
+            ),
+            Question(question="Order?", options=_options("C", "D"), rank=True),
+        ]
+    )
+    page = tab(lambda: run_ask(request))
+    page.click('input[data-option-id="2"]')
+    page.type("#twb-free-text-0", "only with a backup")
+    page.click("#twb-next")
+    page.click('[data-option-id="2"] .twb-rank-move[data-move="-1"]')
+    page.click("#twb-share-btn")
+    page.click("#twb-share button.primary")
+    link = page.value("#twb-share .twb-share-link")
+    with guest(link) as other:
+        other.wait_for_text(".twb-step-active .twb-rank", "theirs: 2")
+        assert other.find('[data-option-id="2"] .twb-theirs').text == "theirs: 1"
+        other.click("#twb-back")
+        other.wait_for_text(".twb-step-active .twb-theirs-text", "only with a backup")
+        assert other.find(".twb-step-active .twb-theirs").text == "their pick"
+        assert other.checked() == [] and other.value("#twb-free-text-0") == ""
+        loaded = "return document.querySelector('img[alt=shot]').naturalWidth"
+        wait_until(lambda: other._driver.execute_script(loaded) == 40)
+
+
+def _use_network(monkeypatch, default: str, *others: tuple[str, str]) -> None:
+    listed = [address.Interface(name=name, address=each) for name, each in others]
+    network = address.Network(
+        default_route=lambda: default,
+        private=(IPv4Network("127.0.0.0/8"),),
+        interfaces=lambda: listed,
+    )
+    monkeypatch.setattr(address, "current", network)
+
+
+def _ask_to_share(tab) -> tuple[Tab, str]:
+    """Open an ask's share dialog; return the page and the address it has chosen."""
+    page = tab(lambda: run_ask(AskRequest(question="Q?", options=_options("Yes", "No"))))
+    page.click("#twb-share-btn")
+    page.wait_for_text("#twb-share", "Share this question")
+    chosen = "return document.querySelector('#twb-share input:checked')?.value || ''"
+    return page, page._driver.execute_script(chosen)
+
+
+@pytest.mark.skipif(sys.platform == "darwin", reason="no 127.0.0.2")
+def test_the_operator_picks_another_address_told_apart_by_its_interface(tab, monkeypatch):
+    _use_network(monkeypatch, "127.0.0.1", ("lo:vpn", "127.0.0.2"))
+    page, chosen = _ask_to_share(tab)
+    assert chosen == "127.0.0.1"
+    assert "lo:vpn" in page.find("#twb-share").text
+    page.click('#twb-share input[value="127.0.0.2"]')
+    page.click("#twb-share button.primary")
+    assert page.value("#twb-share .twb-share-link").startswith("http://127.0.0.2:")
+    page.click('input[data-option-id="1"]')
+    page.click("#twb-submit")
+    page.result()
+
+
+def test_nothing_is_preselected_where_the_default_route_address_is_not_private(tab, monkeypatch):
+    _use_network(monkeypatch, "203.0.113.5", ("lo", "127.0.0.1"))
+    page, chosen = _ask_to_share(tab)
+    assert chosen == ""
+    assert not page.find("#twb-share button.primary").is_enabled()
+    page.click('#twb-share input[value="127.0.0.1"]')
+    page.click("#twb-share button.primary")
+    assert page.value("#twb-share .twb-share-link").startswith("http://127.0.0.1:")
+    page.click('input[data-option-id="1"]')
+    page.click("#twb-submit")
+    page.result()
+
+
+def test_without_a_private_address_the_dialog_says_why_sharing_is_not_possible(tab, monkeypatch):
+    _use_network(monkeypatch, "203.0.113.5")
+    page = tab(lambda: run_ask(AskRequest(question="Q?", options=_options("Yes", "No"))))
+    page.click("#twb-share-btn")
+    page.wait_for_text("#twb-share", "not possible")
+    assert "no private network address" in page.find("#twb-share").text
+    assert _visible(page, "#twb-share input, #twb-share button.primary") == []
+    page.click('input[data-option-id="1"]')
+    page.click("#twb-submit")
+    page.result()
 
 
 def _send_advice(link: str, firefox, fill: Callable[[Tab], None], name: str = "Mira") -> None:

@@ -183,3 +183,9 @@ doc = '''[ADR 0011](adr/0011-a-share-serves-one-ask-on-the-network-and-returns-a
 kind = 'contains'
 source = 'docs/adr/0011-a-share-serves-one-ask-on-the-network-and-returns-advice.md'
 pattern = 'A share serves one ask'
+
+[[fact]]
+doc = '''`asset/0`'''
+kind = 'contains'
+source = 'src/text_wall_breaker/share.py'
+pattern = 'route = f"asset/\{len\(images\)\}"'

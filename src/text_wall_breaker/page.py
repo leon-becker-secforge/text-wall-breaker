@@ -1170,6 +1170,24 @@ def _details_pill(*, hidden: bool) -> str:
     return f'<span class="twb-option-details"{aria}>Details{_CHEVRON_SVG}</span>'
 
 
+def _theirs_mark(mark: object, element_id: str = "") -> str:
+    """Return the tag on an option that shows the operator's choice to a guest, or ""."""
+    if not mark:
+        return ""
+    id_attr = f' id="{element_id}"' if element_id else ""
+    return f'<span class="twb-theirs"{id_attr}>{html.escape(str(mark))}</span>'
+
+
+def _their_text(text: object) -> str:
+    """Return the operator's text quoted above a guest's text box, or ""."""
+    if not text:
+        return ""
+    return (
+        '<div class="twb-theirs-text"><strong>They wrote: </strong>'
+        f"<span>{html.escape(str(text))}</span></div>\n"
+    )
+
+
 def _render_options(
     options: list[dict[str, object]],
     multi_select: bool,
@@ -1207,7 +1225,11 @@ def _render_options(
             for part, present in (("tag", option.get("recommended")), ("caveat", caveat))
             if present
         )
+        theirs = option.get("theirs")
+        if theirs:
+            described_by = f"{described_by} {described}-theirs".lstrip()
         describe_attr = f' aria-describedby="{described_by}"' if described_by else ""
+        theirs_html = _theirs_mark(theirs, f"{described}-theirs")
         checked_attr = " checked" if option.get("selected") else ""
         numbered_attr = " data-numbered" if option.get("numbered") else ""
         body_html = render_markdown(str(body), asset_base_url=asset_base_url) if body else ""
@@ -1229,7 +1251,7 @@ def _render_options(
         select_html = (
             f'<input type="{kind}" name="{name}" data-option-id="{option_id}"{step_attr}'
             f'{numbered_attr}{checked_attr} aria-label="{label}"{describe_attr}>'
-            f'<span class="twb-option-label">{tags_html}{label_html}</span>'
+            f'<span class="twb-option-label">{tags_html}{label_html}{theirs_html}</span>'
         )
 
         # Inside the select row (the <label> or the drawer's <summary>) rather than a
@@ -1397,6 +1419,7 @@ def build_page(
     multi_select: bool,
     allow_free_text: bool,
     free_text_prefill: str = "",
+    their_text: str = "",
     submit_url: str | None,
     title: str = "Claude Code is asking",
     accent: str | None = None,
@@ -1425,7 +1448,8 @@ def build_page(
     one-shot, `file://`-opened page, where there is nothing to poll.
 
     `share` adds the button that opens the ask to a guest; `guest` builds that guest's
-    page, which sends nothing while `submit_url` is None.
+    page, which sends nothing while `submit_url` is None. There an option's `theirs` and
+    `their_text` show what the operator had entered.
 
     `live` is "off" (no discussion possible: a one-off tab), "offer" (the operator may
     start one from an option) or "on" (the page belongs to a live session); see
@@ -1458,6 +1482,7 @@ def build_page(
             'placeholder="Optional: type a free-text answer">\n'
             f"{html.escape(free_text_prefill)}</textarea></label>"
         )
+        free_text = _their_text(their_text) + free_text
 
     if options and allow_free_text:
         hint = "Pick an option, write an answer, or both."
@@ -1554,6 +1579,7 @@ def _render_step(index: int, spec: dict[str, object], asset_base_url: str | None
             'placeholder="Optional: type a free-text answer">\n'
             f"{html.escape(str(spec.get('free_text') or ''))}</textarea></label>"
         )
+        free_text_html = _their_text(spec.get("their_text")) + free_text_html
     # The wizard's JS toggles `twb-step-active` on navigation; the first step starts with
     # it already set so the page shows question one even before the script has run.
     active = " twb-step-active" if index == 0 else ""
@@ -1641,7 +1667,8 @@ def _render_rank(
                 '<span class="twb-rank-pos" aria-hidden="true"></span>'
                 '<div class="twb-rank-text">'
                 f'<div class="twb-option-label" id="{label_id(option_id)}">'
-                f"{label(option_id)}</div>{body_html}{caveat_html}</div>"
+                f"{label(option_id)}{_theirs_mark(option.get('theirs'))}</div>"
+                f"{body_html}{caveat_html}</div>"
                 + moves(option_id, "Move up", "Move down")
                 + "</li>"
             )
@@ -1664,7 +1691,8 @@ def _render_rank(
         chips = "".join(
             f'<span class="twb-tier-chip" draggable="true" '
             f'data-option-id="{html.escape(option_id, quote=True)}">'
-            f'<span class="twb-option-label" id="{label_id(option_id)}">{label(option_id)}</span>'
+            f'<span class="twb-option-label" id="{label_id(option_id)}">{label(option_id)}'
+            f"{_theirs_mark(by_id[option_id].get('theirs'))}</span>"
             + moves(option_id, "Move up a tier", "Move down a tier")
             + "</span>"
             for option_id in members[name]
