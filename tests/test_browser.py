@@ -1088,10 +1088,9 @@ def test_the_guest_gets_the_chat_when_a_live_session_starts_and_keeps_text_after
         page.wait_for_text(".twb-held", "Held.")
 
         firefox.switch_to.window(window)
-        other.wait_for_text("#twb-live-panel", "The share has closed")
-        assert other.find("#twb-live-panel textarea").get_attribute("readonly") is not None
-        assert other.value("#twb-live-panel textarea") == "not sent yet"
-        assert "waiting when the share closed" in other.find("#twb-live-panel").text
+        other.wait_for_text("#twb-guest-end", "This share has closed")
+        assert _visible(other, "#twb-live-panel") == []
+        assert "not sent yet" in other.value("#twb-guest-end textarea")
     page.click("#twb-submit")
     _agent(session)
 

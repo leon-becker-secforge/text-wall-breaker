@@ -32,7 +32,7 @@
 #twb-live-panel.twb-guest-chat .twb-live-head { cursor: default; padding-top: 9px; }
 /* In place of the questions while the share is closed or cannot be reached. */
 .twb-share-ended #twb-form, .twb-share-ended .twb-progress,
-.twb-share-ended .twb-guest-intro { display: none; }
+.twb-share-ended .twb-guest-intro, .twb-share-ended #twb-live-panel { display: none; }
 #twb-guest-end { border-left-color: var(--ntw-fg-muted); }
 #twb-guest-end textarea { box-sizing: border-box; width: 100%; font: .85em var(--twb-font-mono);
   background: var(--ntw-bg); color: var(--ntw-fg); border: 1px solid var(--ntw-border);

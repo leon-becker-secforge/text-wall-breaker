@@ -66,7 +66,6 @@
   main.appendChild(panel);
 
   var chat = [];
-  var closed = false;
   var sending = false;
   var drawn = '';
   var scopes = document.querySelectorAll('.twb-step');
@@ -87,14 +86,13 @@
     bubble.appendChild(text);
     wrap.appendChild(bubble);
     if (mine) {
-      wrap.appendChild(el('div', 'twb-live-state',
-        closed && m.state === 'waiting' ? 'waiting when the share closed' : STATES[m.state]));
+      wrap.appendChild(el('div', 'twb-live-state', STATES[m.state]));
     }
     return wrap;
   }
   function redraw() {
     var q = A.currentStep();
-    var now = JSON.stringify([q, closed, chat]);
+    var now = JSON.stringify([q, chat]);
     if (now === drawn) return;
     drawn = now;
     stepLabel.textContent = A.stepCount > 1 ? (q + 1) + ' of ' + A.stepCount : '';
@@ -119,15 +117,17 @@
   };
 
   function sync() {
-    // Read-only rather than disabled, so that the text can still be copied.
-    box.readOnly = closed;
-    sendBtn.disabled = closed || sending || !box.value.trim();
+    sendBtn.disabled = sending || !box.value.trim();
   }
-  function setClosed(now) {
-    if (now !== closed) say(now ? 'The share has closed.' : '');
-    closed = now;
-    sync();
-  }
+  // What was typed and not sent, by question: guest.js keeps it for copying once the
+  // share has closed, which also hides this panel.
+  window.twbGuestChat = {
+    unsent: function () {
+      var all = [];
+      for (var q = 0; q < A.stepCount; q++) all.push(q === shown ? box.value : drafts[q] || '');
+      return all;
+    }
+  };
 
   async function fetchChat() {
     var res = await fetch(URL_CHAT + '?guest=' + key);
@@ -141,10 +141,8 @@
     clearTimeout(timer);
     // Gone once the guest's advice has arrived.
     if (!panel.isConnected) return;
-    try {
-      await fetchChat();
-      setClosed(false);
-    } catch (e) { setClosed(true); }
+    // A share that closed or cannot be reached is guest.js's to say.
+    try { await fetchChat(); } catch (e) { /* asked again below */ }
     redraw();
     clearTimeout(timer);
     timer = setTimeout(poll, 1000);
@@ -152,7 +150,7 @@
 
   async function send() {
     var text = box.value.trim();
-    if (!text || closed || sending) return;
+    if (!text || sending) return;
     var name = document.getElementById('twb-guest-name');
     if (!name.value.trim()) {
       say('Enter your name first.');

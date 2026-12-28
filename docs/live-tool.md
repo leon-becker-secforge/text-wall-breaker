@@ -143,7 +143,8 @@ waiting, passed on or not passed on. Another guest does not see it while it is h
 Pass on puts the text into the chat as a message of the user. The agent gets it as any other
 `chat` message, without the guest's name. A message the user dismisses, or has not passed on
 when the session ends, never reaches the agent and is not in `chat`. A message still held
-when the share closes stays on the user's page, with Pass on and Dismiss.
+when the share closes stays on the user's page, with Pass on and Dismiss. The guest's page then hides
+the chat, and keeps what they typed there and had not sent with their other text, to copy.
 
 At most 20 messages wait at once, and one holds at most 10000 characters of plain text.
 
