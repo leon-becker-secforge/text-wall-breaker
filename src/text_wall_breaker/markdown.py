@@ -174,14 +174,15 @@ def _image_url(url: str) -> str:
 def plain_label(label: str) -> str:
     """Return an option's inline Markdown `label` as it reads: without formatting.
 
-    One that is only images reads as their descriptions, never as its Markdown: that names
-    a local path, which a guest's page must not.
+    One that is only images reads as their descriptions, and one with nothing to read as
+    "option", never as its Markdown: that names a local path, which a guest's page must not.
     """
     rendered = render_inline(label)
     text = html.unescape(re.sub(r"<[^>]+>", "", rendered)).strip()
-    if text or "<img" not in rendered:
-        return text or label
-    return html.unescape(" ".join(re.findall(r'alt="([^"]*)"', rendered))).strip() or "image"
+    if "<img" in rendered and not text:
+        return html.unescape(" ".join(re.findall(r'alt="([^"]*)"', rendered))).strip() or "image"
+    # Not `"<" in rendered`: a guest's link to a local file renders as nothing at all.
+    return text or ("option" if label.strip() else label)
 
 
 def render_inline(text: str, *, asset_base_url: str | None = None) -> str:

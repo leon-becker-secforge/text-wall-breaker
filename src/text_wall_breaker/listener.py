@@ -296,6 +296,15 @@ class ThreadedServer(ThreadingHTTPServer):
             if request in self._connections:
                 self._connections[request] = True
 
+    def shut_down_connections(self, *, keep: _Request | None = None) -> None:
+        """End every connection still open but `keep`, whatever its thread is doing."""
+        with self._connections_lock:
+            for request in self._connections:
+                if request is not keep:
+                    # Not closed: its own thread still owns the descriptor.
+                    with suppress(OSError):
+                        _socket_of(request).shutdown(socket.SHUT_RDWR)
+
     def handle_error(self, request: _Request, client_address: Any) -> None:  # noqa: ARG002 - signature fixed by socketserver
         # The default prints a traceback to stderr, which the MCP client keeps as its
         # log; an evicted or reset connection is routine here.
@@ -334,6 +343,8 @@ class _Server(ThreadedServer):
 
 class BaseHandler(BaseHTTPRequestHandler):
     server_version = "text-wall-breaker/1"
+    # The default names the Python version, a list of its flaws to whoever asks.
+    sys_version = ""
     # Socket timeout: an idle connection is dropped instead of holding its thread.
     timeout = 10
 

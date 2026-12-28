@@ -46,6 +46,10 @@
   var list = el('div', 'twb-live-list');
   list.setAttribute('role', 'log');
   list.setAttribute('aria-live', 'polite');
+  // Under the list while a message arrived out of view there.
+  var below = el('button', 'twb-live-below', 'New message below');
+  below.type = 'button';
+  below.hidden = true;
   var inRow = el('div', 'twb-live-in');
   var prompt = el('span', 'twb-live-prompt', '›');
   prompt.setAttribute('aria-hidden', 'true');
@@ -64,10 +68,12 @@
   inRow.appendChild(prompt);
   inRow.appendChild(box);
   inRow.appendChild(sendBtn);
-  [head, subject, status, sharedNote, list, inRow, hint].forEach(function (n) { panel.appendChild(n); });
+  [head, subject, status, sharedNote, list, below, inRow, hint].forEach(function (n) { panel.appendChild(n); });
   // Inside <main>: on a narrow viewport the panel flows under the form, in its column.
   (document.querySelector('main') || document.body).appendChild(panel);
-  head.addEventListener('click', function () { panel.classList.toggle('is-folded'); });
+  head.addEventListener('click', function () { panel.classList.toggle('is-folded'); updateBelow(); });
+  below.addEventListener('click', function () { list.scrollTop = list.scrollHeight; });
+  list.addEventListener('scroll', function () { updateBelow(); });
 
   var TEXT = {
     calling: 'Calling the agent…',
@@ -142,20 +148,35 @@
   // Messages of a guest that the operator has still to pass on or dismiss.
   var held = [];
   var drawn = '';
+  // By the message's id, so that a redraw keeps a card and its pressed buttons.
+  var cards = {};
   function heldCard(m) {
+    var card = cards[m.id];
+    if (!card) card = cards[m.id] = newCard(m);
+    card.querySelector('.twb-held-who').lastChild.textContent = ' would like to ask' +
+      (m.q === active() ? '' : ' (question ' + (m.q + 1) + ')');
+    return card;
+  }
+  function newCard(m) {
     var card = el('div', 'twb-held');
     var who = el('div', 'twb-held-who');
     who.appendChild(el('strong', '', m.name));
-    who.appendChild(document.createTextNode(' would like to ask' +
-      (m.q === active() ? '' : ' (question ' + (m.q + 1) + ')')));
+    who.appendChild(document.createTextNode(''));
     var row = el('div', 'twb-held-row');
+    var buttons = [];
+    function enable(on) { buttons.forEach(function (each) { each.disabled = !on; }); }
     [['Pass on', 'pass', 'primary'], ['Dismiss', 'dismiss', '']].forEach(function (choice) {
       var b = el('button', choice[2], choice[0]);
       b.type = 'button';
       b.addEventListener('click', function () {
-        row.querySelectorAll('button').forEach(function (each) { each.disabled = true; });
-        post({ type: choice[1], id: m.id }).then(function () { drawn = ''; poll(); });
+        enable(false);
+        post({ type: choice[1], id: m.id }).then(function (ok) {
+          if (!ok) enable(true);
+          drawn = '';
+          poll();
+        });
       });
+      buttons.push(b);
       row.appendChild(b);
     });
     card.appendChild(who);
@@ -163,6 +184,48 @@
     card.appendChild(row);
     return card;
   }
+
+  // The list's content, in order. A row's key tells it from the others across redraws.
+  function rows(q) {
+    var out = [];
+    var seen = {};
+    var thread = serverChat.concat(pending).filter(function (m) { return messageQuestion(m) === q; });
+    thread.forEach(function (m) {
+      // Not the HTML where there is text: the server's copy of a pending message must match.
+      var key = JSON.stringify([m.from === 'agent', m.text || m.html]);
+      seen[key] = (seen[key] || 0) + 1;
+      out.push({ key: key + seen[key], node: function () { return message(m); } });
+    });
+    // The agent owes an answer when the thread ends with the operator's message.
+    var last = thread[thread.length - 1];
+    if (last && last.from !== 'agent' && (state === 'calling' || state === 'working')) {
+      out.push({ key: 'typing', node: typingRow });
+    }
+    // Those of every question, so that none waits unseen on another one.
+    held.forEach(function (m) {
+      out.push({ key: 'held' + m.id, node: function () { return heldCard(m); } });
+    });
+    return out;
+  }
+  function add(row) {
+    var node = row.node();
+    node.dataset.key = row.key;
+    list.appendChild(node);
+    return node;
+  }
+  // Rows that arrived below what the list shows.
+  var unseen = [];
+  function updateBelow() {
+    // A folded panel shows nothing to measure.
+    if (list.clientHeight) {
+      var bottom = list.getBoundingClientRect().bottom;
+      unseen = unseen.filter(function (node) {
+        return node.parentNode === list && node.getBoundingClientRect().bottom > bottom + 1;
+      });
+    }
+    below.hidden = !unseen.length;
+  }
+  var drawnStep = active();
   function redraw() {
     var q = active();
     // Redrawn only on a change, so that a poll never replaces a button under the pointer.
@@ -172,28 +235,59 @@
     stepLabel.textContent = A.stepCount > 1 ? (q + 1) + ' of ' + A.stepCount : '';
     subject.textContent = titleOf(q);
     subject.title = subject.textContent;
-    var stick = list.scrollTop + list.clientHeight >= list.scrollHeight - 8;
-    list.textContent = '';
-    var thread = serverChat.concat(pending).filter(function (m) { return messageQuestion(m) === q; });
-    thread.forEach(function (m) { list.appendChild(message(m)); });
-    // The agent owes an answer when the thread ends with the operator's message.
-    var last = thread[thread.length - 1];
-    if (last && last.from !== 'agent' && (state === 'calling' || state === 'working')) {
-      list.appendChild(typingRow());
+    var wanted = rows(q);
+    if (held.length && q === drawnStep && list.querySelector('.twb-held')) {
+      keepInPlace(wanted);
+    } else {
+      var stick = list.scrollTop + list.clientHeight >= list.scrollHeight - 8;
+      list.textContent = '';
+      wanted.forEach(add);
+      unseen = [];
+      if (stick) list.scrollTop = list.scrollHeight;
     }
-    // Those of every question, so that none waits unseen on another one.
-    held.forEach(function (m) { list.appendChild(heldCard(m)); });
-    if (stick) list.scrollTop = list.scrollHeight;
+    drawnStep = q;
+    updateBelow();
+  }
+  function cardBelow(node) {
+    while ((node = node.nextElementSibling)) {
+      if (node.classList.contains('twb-held')) return true;
+    }
+    return false;
+  }
+  // While a held card is shown, no row moves: whoever is about to press "Pass on" must release
+  // the message they read. What arrives goes below, and the list is not scrolled.
+  function keepInPlace(wanted) {
+    var missing = {};
+    wanted.forEach(function (row) { missing[row.key] = row; });
+    Array.prototype.slice.call(list.children).forEach(function (node) {
+      var row = missing[node.dataset.key];
+      if (row) {
+        delete missing[node.dataset.key];
+        if (node.classList.contains('twb-held')) row.node();  // brings its question up to date
+      } else if (node.classList.contains('twb-live-typing') && cardBelow(node)) {
+        // Taken out, the dots would pull up every card below them.
+        node.style.visibility = 'hidden';
+        delete node.dataset.key;
+      } else if (node.dataset.key) {
+        node.remove();
+      }
+    });
+    wanted.forEach(function (row) {
+      if (missing[row.key]) unseen.push(add(row));
+    });
   }
   function render(chat, waiting) {
     var arrived = waiting.some(function (m) {
       return !held.some(function (known) { return known.id === m.id; });
     });
+    var holding = !!list.querySelector('.twb-held');
     serverChat = chat;
     held = waiting;
     if (arrived) panel.classList.remove('is-folded');
     redraw();
-    if (arrived) list.scrollTop = list.scrollHeight;
+    // The first card moves no other one, so the list may go to it.
+    if (arrived && !holding) list.scrollTop = list.scrollHeight;
+    updateBelow();
   }
   // Moving to another question swaps the thread, and what was typed stays with its question.
   var drafts = {};

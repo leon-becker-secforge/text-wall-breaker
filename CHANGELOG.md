@@ -28,6 +28,8 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
 
 ### Fixed
 
+- An option whose label shows no text, such as a link without any, is named "option" for
+  screen readers instead of by its Markdown, which can name a local path.
 - A screen reader and the recap read an option whose label is only an image by the image's
   description, not by its Markdown.
 

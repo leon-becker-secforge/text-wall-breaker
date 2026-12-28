@@ -11,6 +11,7 @@ import errno
 import json
 import os
 import secrets
+import socket
 import socketserver
 import threading
 from collections.abc import Callable, Generator
@@ -95,6 +96,14 @@ class _ShareServer(ThreadedServer):
 
 
 class _ShareHandler(BaseHandler):
+    server_version = "server"
+
+    # What the base class answers by itself, such as 501 for a method with no do_*, comes
+    # with a page and reason that tell the server apart.
+    def send_error(self, code: int, message: str | None = None, explain: str | None = None) -> None:  # noqa: ARG002 - signature fixed by BaseHTTPRequestHandler
+        self.close_connection = True
+        self._respond(code, cors=False)
+
     @property
     def listener(self) -> _ShareListener:
         # cast: the handler class is only ever served by _ShareServer, typed as BaseServer.
@@ -118,7 +127,14 @@ class _ShareHandler(BaseHandler):
             self._respond(403, cors=False)
             return None
         self._trust()
-        return parts[3] if len(parts) == 4 else ""
+        route = parts[3] if len(parts) == 4 else ""
+        # A request can arrive in pieces, the last one after the share closed. Not "open":
+        # its answer is why the share closed, which a guest must still hear.
+        if listener.closed and route != "open":
+            self.close_connection = True
+            self._respond_json(409, {"error": "this share has closed"})
+            return None
+        return route
 
     def do_GET(self) -> None:
         route = self._route()
@@ -126,7 +142,8 @@ class _ShareHandler(BaseHandler):
             return
         if route == "open":
             seen = parse_qs(urlsplit(self.path).query).get("v", [""])[0]
-            self._tell_whether_open(int(seen) if seen.isdecimal() else None)
+            # Bounded: int() raises on thousands of digits.
+            self._tell_whether_open(int(seen) if seen.isdecimal() and len(seen) < 20 else None)
             return
         if route == "chat":
             guest = parse_qs(urlsplit(self.path).query).get("guest", [""])[0]
@@ -183,7 +200,7 @@ class _ShareHandler(BaseHandler):
         finally:
             # After the reply: the guest must hear that the advice arrived.
             if status == 200:
-                self.listener.close()
+                self.listener.close(keep=self.request)
 
     def _respond_json(self, status: int, reply: dict[str, Any]) -> None:
         self._respond(status, json.dumps(reply).encode("utf-8"), cors=False, headers=_GUEST_HEADERS)
@@ -232,6 +249,8 @@ class _ShareListener:
         # The agent's chat messages as this share's page shows them, by their Markdown.
         self.rendered: dict[str, str] = {}
         self.secret = secret
+        # Set as soon as the share is over, which is before the port is free.
+        self.closed = False
         self._changed = threading.Condition()
         self._notice: str | None = None
         self._watchers = 0
@@ -293,14 +312,19 @@ class _ShareListener:
                 self._watchers -= 1
                 self._changed.notify_all()
 
-    def close(self, *, settled: bool = False) -> None:
-        """Tell the waiting guests why, then free the port."""
+    def close(self, *, settled: bool = False, keep: socket.socket | None = None) -> None:
+        """Tell the waiting guests why, then free the port and end every connection.
+
+        `keep` is one that still has a reply to deliver.
+        """
+        self.closed = True
         with self._changed:
             self._notice = "settled" if settled else "closed"
             self._changed.notify_all()
         self._httpd.shutdown()
         with self._changed:
             self._changed.wait_for(lambda: not self._watchers, _NOTICE_SECONDS)
+        self._httpd.shut_down_connections(keep=keep)
         self._httpd.server_close()
         self._thread.join()
 
@@ -440,16 +464,29 @@ class Share:
 
         The caller closes a listener whose advice was accepted.
         """
-        # Under the lock, so that of two that arrive at once only one is taken.
         with self._lock:
             if listener is not self._listener:
                 return 409, {"error": "this share has closed"}
-            if page_version(body) != self._version:
+            version = self._version
+        # Read outside the lock: many large bodies would keep the operator's requests waiting.
+        if page_version(body) != version:
+            return 412, {"error": "The question changed."}
+        advice, refusal = None, ""
+        try:
+            advice = self._read_advice(body)
+        except InvalidAdvice as exc:
+            refusal = str(exc)
+        with self._lock:
+            # Again: the share can have closed, also by another guest's advice, and what
+            # was read against questions replaced since then counts for nothing.
+            if listener is not self._listener:
+                return 409, {"error": "this share has closed"}
+            if version != self._version:
                 return 412, {"error": "The question changed."}
-            try:
-                self._advice.append(self._read_advice(body))
-            except InvalidAdvice as exc:
-                return 400, {"error": str(exc)}
+            if advice is None:
+                return 400, {"error": refusal}
+            self._advice.append(advice)
+            listener.closed = True
             self._listener = None
         logger.info("advice arrived, share on %s:%s closed", listener.address, listener.port)
         return 200, {"ok": True}

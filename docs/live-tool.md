@@ -140,6 +140,10 @@ agent: the user's panel holds it in a card, "Mira would like to ask", with Pass 
 Dismiss. A held message wakes no `live` call. The guest sees each of their messages as
 waiting, passed on or not passed on. Another guest does not see it while it is held.
 
+While a card is shown, the chat on the user's page does not scroll and nothing in it moves
+as something arrives, so that Pass on stays the button of the message the user read. What
+arrives goes below, and "New message below" says so while it is out of view.
+
 Pass on puts the text into the chat as a message of the user. The agent gets it as any other
 `chat` message, without the guest's name. A message the user dismisses, or has not passed on
 when the session ends, never reaches the agent and is not in `chat`. A message still held
