@@ -462,16 +462,28 @@ class Share:
 
         The caller closes a listener whose advice was accepted.
         """
-        # Under the lock, so that of two that arrive at once only one is taken.
         with self._lock:
             if listener is not self._listener:
                 return 409, {"error": "this share has closed"}
-            if page_version(body) != self._version:
+            version = self._version
+        # Read outside the lock: many large bodies would keep the operator's requests waiting.
+        if page_version(body) != version:
+            return 412, {"error": "The question changed."}
+        advice, refusal = None, ""
+        try:
+            advice = self._read_advice(body)
+        except InvalidAdvice as exc:
+            refusal = str(exc)
+        with self._lock:
+            # Again: the share can have closed, also by another guest's advice, and what
+            # was read against questions replaced since then counts for nothing.
+            if listener is not self._listener:
+                return 409, {"error": "this share has closed"}
+            if version != self._version:
                 return 412, {"error": "The question changed."}
-            try:
-                self._advice.append(self._read_advice(body))
-            except InvalidAdvice as exc:
-                return 400, {"error": str(exc)}
+            if advice is None:
+                return 400, {"error": refusal}
+            self._advice.append(advice)
             listener.closed = True
             self._listener = None
         logger.info("advice arrived, share on %s:%s closed", listener.address, listener.port)

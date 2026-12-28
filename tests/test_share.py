@@ -29,6 +29,7 @@ from text_wall_breaker import address, config, history
 from text_wall_breaker import ask as ask_module
 from text_wall_breaker import listener as listener_module
 from text_wall_breaker import share as share_module
+from text_wall_breaker.advice import Advice
 from text_wall_breaker.ask import AskRequest, Option, Question, run_ask
 from text_wall_breaker.cli import ExitCode, main
 from text_wall_breaker.config import Config
@@ -1192,6 +1193,77 @@ def test_a_request_begun_before_the_share_closed_gets_no_page(operator, closed_b
             conn.sendall(b"\r\n")
             reply = conn.makefile("rb").read()
     assert b"200 OK" not in reply and b"Where should the cart live?" not in reply
+
+
+class SlowlyRead:
+    """A `Share` whose reading of advice waits until the test lets it go on."""
+
+    def __init__(self) -> None:
+        self.reading, self.read_on = threading.Event(), threading.Event()
+        self.advice: list[Advice] = []
+        self.replies: list[Reply] = []
+        self.share = share_module.Share(
+            lambda shown: "page",
+            ports=(0, 0),
+            read_advice=self._read,
+            advice=self.advice,
+            choices=lambda: ({},),
+        )
+        link = self.share.handle({"action": "start", "address": "127.0.0.1"})[1]["link"]
+        self.guest = threading.Thread(target=self._send, args=(link,), daemon=True)
+        self.guest.start()
+        assert self.reading.wait(5)
+
+    def _send(self, link: str) -> None:
+        # A share that stops shuts the connection down without a reply.
+        with suppress(OSError):
+            self.replies.append(fetch(f"{link}/advice", {"version": 0}))
+
+    def _read(self, body: bytes) -> Advice:
+        self.reading.set()
+        self.read_on.wait(5)
+        return Advice(name="Mira", answers=({"free_text": "read"},))
+
+    def meanwhile(self, call: Callable[[], object]) -> bool:
+        """Whether `call` returns while the advice is still being read."""
+        operator = threading.Thread(target=call, daemon=True)
+        operator.start()
+        operator.join(timeout=2)
+        return not operator.is_alive()
+
+    def finish(self) -> int | None:
+        """Let the reading end; return the status the guest got, or None without a reply."""
+        self.read_on.set()
+        self.guest.join(timeout=5)
+        return self.replies[0].status if self.replies else None
+
+
+@pytest.fixture
+def slowly_read():
+    share = SlowlyRead()
+    yield share
+    share.read_on.set()
+    share.share.end(settled=False)
+
+
+def test_the_operator_is_answered_while_advice_is_being_read(slowly_read):
+    assert slowly_read.meanwhile(lambda: slowly_read.share.handle({"action": "state"}))
+    assert slowly_read.finish() == 200
+    assert [each.name for each in slowly_read.advice] == ["Mira"]
+
+
+@pytest.mark.parametrize(
+    ("change", "status"),
+    [
+        (lambda share: share.follow(lambda: None), 412),
+        (lambda share: share.handle({"action": "stop"}), None),
+    ],
+    ids=["new questions", "share stopped"],
+)
+def test_advice_read_while_the_share_changed_is_not_taken(slowly_read, change, status):
+    assert slowly_read.meanwhile(lambda: change(slowly_read.share))
+    assert slowly_read.finish() == status
+    assert slowly_read.advice == []
 
 
 class Guest:
