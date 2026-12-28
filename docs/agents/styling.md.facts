@@ -16,7 +16,7 @@ kind = 'contains'
 source = 'src/text_wall_breaker/page.py'
 pattern = '_THEME_STATES = \("light", "dark"\)[\s\S]*data-theme="\{theme\}"'
 
-[[fact]]
-doc = '''[pitfalls.md](pitfalls.md)'''
-kind = 'exists'
-source = 'docs/agents/pitfalls.md'
+[[exempt]]
+doc = '''timeout 60 systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0 \
+  firefox --headless --profile "$(mktemp -d)" --screenshot "$PWD/out.png" "file://$PWD/page.html"'''
+reason = 'third-party tool: systemd-run, firefox'

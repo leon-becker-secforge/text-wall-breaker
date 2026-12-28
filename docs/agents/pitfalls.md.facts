@@ -47,7 +47,7 @@ source = '.python-version'
 pattern = '''3\.15'''
 
 [[fact]]
-doc = '''`./check` caps their memory'''
+doc = '''`./check` caps their memory where systemd can'''
 kind = 'contains'
 source = 'check'
 pattern = 'capped=\(systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0\)'

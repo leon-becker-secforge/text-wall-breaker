@@ -220,8 +220,9 @@ def tab(firefox, monkeypatch):
         return opened.start() if reused else opened.open()
 
     yield open_tab
-    assert not _cut_off_text_boxes(firefox)
+    cut_off = _cut_off_text_boxes(firefox)
     firefox.get("about:blank")
+    assert not cut_off
 
 
 def _cut_off_text_boxes(firefox: webdriver.Firefox) -> list[str]:
@@ -234,7 +235,8 @@ def _cut_off_text_boxes(firefox: webdriver.Firefox) -> list[str]:
         " const style = getComputedStyle(box);"
         " const room = box.clientHeight"
         "  - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);"
-        " return box.checkVisibility() && room < parseFloat(style.fontSize);"
+        " const line = parseFloat(style.lineHeight) || parseFloat(style.fontSize);"
+        " return box.checkVisibility() && room < Math.floor(line);"
         "}).map(box => box.getAttribute('aria-label') || box.id || box.className)"
     )
 

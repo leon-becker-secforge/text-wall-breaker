@@ -13,32 +13,44 @@ source scripts/check-common.sh
 fast=0
 [ "${1:-}" = "--fast" ] && fast=1
 
-# A page script in an endless loop once took all memory and froze the machine. Where systemd
+# A page script in an endless loop can take all memory and freeze the machine. Where systemd
 # can (not in CI, not on macOS), each test process and its browser are killed at this limit.
 capped=()
 if systemd-run --user --scope -q true 2>/dev/null; then
   capped=(systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0)
 fi
+pytest_args=(-q --durations=10)
 
-# The browser tests take as long as all others together, so both halves run at once. The
-# output of the browser tests follows once they are done.
+# `${capped[@]+...}` keeps an empty array safe under `set -u` on bash older than 4.4.
 run_tests() {
-  local log browser status=0
   if [ "$fast" -eq 1 ]; then
-    "${capped[@]}" uv run pytest -q --durations=10 -m "not slow"
+    ${capped[@]+"${capped[@]}"} uv run pytest "${pytest_args[@]}" -m "not slow"
     return
   fi
-  log="$(mktemp)"
-  "${capped[@]}" uv run pytest -q --durations=10 tests/test_browser.py >"$log" 2>&1 &
+  # The browser tests take as long as all others together, so both halves run at once. Their
+  # output follows once they are done.
+  local status=0
+  browser_log="$(mktemp)"
+  browser_unit="twb-check-$$"
+  ${capped[@]+"${capped[@]}" "--unit=$browser_unit"} \
+    uv run pytest "${pytest_args[@]}" tests/test_browser.py >"$browser_log" 2>&1 &
   browser=$!
   # A background job does not get Ctrl+C.
-  trap 'kill "$browser" 2>/dev/null; exit 130' INT TERM
-  "${capped[@]}" uv run pytest -q --durations=10 --ignore=tests/test_browser.py || status=$?
+  trap stop_browser_tests INT TERM
+  ${capped[@]+"${capped[@]}"} uv run pytest "${pytest_args[@]}" --ignore=tests/test_browser.py ||
+    status=$?
   wait "$browser" || status=$?
   trap - INT TERM
-  cat "$log"
-  rm -f "$log"
+  cat "$browser_log"
+  rm -f "$browser_log"
   return "$status"
+}
+
+stop_browser_tests() {
+  # The scope also holds Firefox, which outlives a killed pytest.
+  systemctl --user stop "$browser_unit.scope" 2>/dev/null || kill "$browser" 2>/dev/null || true
+  rm -f "$browser_log"
+  exit 130
 }
 
 run_group "format (ruff format)" uv run ruff format --check

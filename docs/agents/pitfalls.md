@@ -2,7 +2,8 @@
 
 Costly traps met in this project. Subject first; read the lines that concern your work.
 
-- **Browser tests and scripts**: `./check` caps their memory; when you start one yourself, use
+- **Browser tests and scripts**: `./check` caps their memory where systemd can; for one you
+  start yourself, use
   `systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0`, because a page script in
   an endless loop froze the machine. (share-ask prototype)
 - **Closing tab**: do not rely on its `sendBeacon`. Firefox drops it now and then, cause
