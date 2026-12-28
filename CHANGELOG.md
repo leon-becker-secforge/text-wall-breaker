@@ -11,12 +11,13 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
   network can open the link, read the ask and send advice under a name, which appears beside
   your own answer. Take over, per question, enters the guest's picks or ranking as yours and
   appends their text; only what you send reaches the agent, and advice survives a `resume`.
-  You choose among this computer's private
-  addresses, so that a guest on a VPN can be reached. The connection is not encrypted. The
-  first advice, Stop sharing, closing your tab, or the end of the ask closes the port. The
-  guest's page then says whether the question is settled, and keeps what the guest typed for
-  copying. The guest sees what you had picked, ranked and typed when the share started, and
-  the local images of the ask. See
+  You choose among this computer's private addresses, so that a guest on a VPN can be
+  reached. The connection is not encrypted. The first advice, Stop sharing, closing your tab,
+  or the end of the ask closes the port. The guest's page then says whether the question is
+  settled, and keeps what the guest typed for copying. The guest sees what you had picked,
+  ranked and typed when the share started, the local images of the ask, and the glossary
+  terms it uses. Characters that do not show are removed from what a guest sends, and a name
+  such as Agent or Recommended is refused. See
   [the `ask` tool](docs/ask-tool.md#sharing-an-ask).
 - Sharing in a live session: the guest follows the chat and writes in it. Each of their
   messages waits on your page until you pass it on, as your own message, or dismiss it. When
