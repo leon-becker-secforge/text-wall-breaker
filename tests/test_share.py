@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import re
 import socket
+import sys
 import threading
 from collections.abc import Callable
 from contextlib import suppress
@@ -44,6 +45,10 @@ def _found(pattern: str, html: str) -> str:
     match = re.search(pattern, html)
     assert match, pattern
     return match[1]
+
+
+# macOS has 127.0.0.1 only; a second loopback address stands in for a second network.
+_SECOND_LOOPBACK = pytest.mark.skipif(sys.platform == "darwin", reason="no 127.0.0.2")
 
 
 class Operator:
@@ -242,7 +247,9 @@ def test_another_error_on_opening_the_port_is_reported(operator, monkeypatch):
     # An address this machine does not have: binding it fails with something else than
     # "in use".
     elsewhere = address.Network(
-        default_route=lambda: "192.0.2.7", private=(IPv4Network("192.0.2.0/24"),)
+        default_route=lambda: "192.0.2.7",
+        private=(IPv4Network("192.0.2.0/24"),),
+        interfaces=list,
     )
     monkeypatch.setattr(address, "current", elsewhere)
     state = operator().share("start", address="192.0.2.7")
@@ -420,3 +427,27 @@ def test_an_ask_from_the_command_can_be_shared(monkeypatch, capfdbinary):
     assert _port_of(link) == port and fetch(link).status == 200
     page.answer()
     assert statuses == [ExitCode.ANSWERED] and not listening(port)
+
+
+@_SECOND_LOOPBACK
+def test_the_operator_is_offered_every_private_address_and_may_share_on_another(
+    operator, monkeypatch
+):
+    """For a guest who is not on the default route's network, such as over a VPN."""
+    listed = [address.Interface(name="lo:vpn", address="127.0.0.2")]
+    network = address.Network(
+        default_route=lambda: "127.0.0.1",
+        private=(IPv4Network("127.0.0.0/8"),),
+        interfaces=lambda: listed,
+    )
+    monkeypatch.setattr(address, "current", network)
+    page = operator()
+    state = page.share("state")
+    assert state["addresses"] == [
+        {"address": "127.0.0.1"},
+        {"address": "127.0.0.2", "interface": "lo:vpn"},
+    ]
+    assert state["preselected"] == "127.0.0.1"
+    link = page.share("start", address="127.0.0.2")["link"]
+    assert urlsplit(link).hostname == "127.0.0.2" and fetch(link).status == 200
+    assert not listening(_port_of(link)), "it listens on the chosen address only"

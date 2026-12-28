@@ -27,6 +27,7 @@ main.twb-answered #twb-share-btn, main.twb-answered #twb-share { display: none; 
   justify-content: flex-end; margin-top: 10px; }
 #twb-share .twb-share-address { display: flex; gap: 8px; align-items: center; margin: 4px 0;
   font-size: 0.9em; }
+#twb-share .twb-share-interface { color: var(--ntw-fg-muted); font-size: 0.88em; }
 #twb-share .twb-share-address input { appearance: none; width: 16px; height: 16px; margin: 0;
   flex: none; border: 2px solid var(--ntw-fg-muted); border-radius: 50%; }
 #twb-share .twb-share-address input:checked { border-color: var(--ntw-accent);
@@ -43,4 +44,5 @@ main.twb-answered #twb-share-btn, main.twb-answered #twb-share { display: none; 
 #twb-share button.primary { border-color: var(--ntw-accent); background: var(--ntw-accent);
   color: var(--ntw-accent-contrast); }
 #twb-share button.primary:hover { filter: brightness(0.9); }
+#twb-share button:disabled { opacity: 0.5; cursor: default; filter: none; }
 #twb-share button.warn { border-color: var(--ntw-warning); color: var(--ntw-warning); }

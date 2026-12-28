@@ -48,6 +48,8 @@
 
   // The server's last answer; null until the first one, or once it gave none.
   var state = null;
+  // The address last asked for: a redraw after a failed start keeps it chosen.
+  var asked = null;
 
   async function request(data) {
     try {
@@ -103,15 +105,19 @@
     }
     heading('Share this question', 'One person on your network can open it and send you ' +
       'advice. You decide what you take over.');
+    var listed = state.addresses.map(function (entry) { return entry.address; });
+    var wanted = listed.indexOf(asked) >= 0 ? asked : state.preselected;
     state.addresses.forEach(function (entry) {
       var label = el('label', 'twb-share-address');
       var radio = el('input');
       radio.type = 'radio';
       radio.name = 'twb-share-address';
       radio.value = entry.address;
-      radio.checked = entry.address === state.preselected;
+      radio.checked = entry.address === wanted;
+      radio.addEventListener('change', function () { confirm.disabled = false; });
       label.appendChild(radio);
       label.appendChild(el('code', '', entry.address));
+      if (entry.interface) label.appendChild(el('span', 'twb-share-interface', entry.interface));
       box.appendChild(label);
     });
     if (state.error) box.appendChild(el('div', 'twb-share-note twb-share-error', state.error));
@@ -121,8 +127,10 @@
       var chosen = box.querySelector('input[name="twb-share-address"]:checked');
       if (!chosen) return;
       confirm.disabled = true;
-      request({ action: 'start', address: chosen.value, step: A.currentStep() });
+      asked = chosen.value;
+      request({ action: 'start', address: asked, step: A.currentStep() });
     });
+    confirm.disabled = !box.querySelector('input[name="twb-share-address"]:checked');
     box.appendChild(row(button('Cancel', '', close), confirm));
   }
 
