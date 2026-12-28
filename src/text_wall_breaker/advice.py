@@ -122,14 +122,14 @@ def advice_on(advice: Advice, now: tuple[Choices, ...]) -> dict[str, Any]:
 
 
 def _plain(text: str) -> str:
-    """Return `text` with its lines ended by "\\n" and without what would not be seen."""
+    """Return `text` with every line break a newline and without what would not be seen."""
     kept = []
     for c in text.replace("\r\n", "\n"):
         if c in "\u2028\u2029":
             kept.append("\n")
-        elif c in "\n\t" or c in _JOINERS:
-            kept.append(c)
-        elif unicodedata.category(c) not in ("Cc", "Cf", "Cs") and not _UNSEEN.match(c):
+            continue
+        hidden = unicodedata.category(c) in ("Cc", "Cf", "Cs") or _UNSEEN.match(c)
+        if not hidden or c in "\n\t" or c in _JOINERS:
             kept.append(c)
     return _JOINING_RUN.sub(_one_of_each, "".join(kept)).strip()
 
