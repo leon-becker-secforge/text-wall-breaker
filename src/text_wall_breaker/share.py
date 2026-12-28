@@ -11,6 +11,7 @@ import errno
 import json
 import os
 import secrets
+import socket
 import socketserver
 import threading
 from collections.abc import Callable, Generator
@@ -126,7 +127,14 @@ class _ShareHandler(BaseHandler):
             self._respond(403, cors=False)
             return None
         self._trust()
-        return parts[3] if len(parts) == 4 else ""
+        route = parts[3] if len(parts) == 4 else ""
+        # A request can arrive in pieces, the last one after the share closed. Not "open":
+        # its answer is why the share closed, which a guest must still hear.
+        if listener.closed and route != "open":
+            self.close_connection = True
+            self._respond_json(409, {"error": "this share has closed"})
+            return None
+        return route
 
     def do_GET(self) -> None:
         route = self._route()
@@ -192,7 +200,7 @@ class _ShareHandler(BaseHandler):
         finally:
             # After the reply: the guest must hear that the advice arrived.
             if status == 200:
-                self.listener.close()
+                self.listener.close(keep=self.request)
 
     def _respond_json(self, status: int, reply: dict[str, Any]) -> None:
         self._respond(status, json.dumps(reply).encode("utf-8"), cors=False, headers=_GUEST_HEADERS)
@@ -241,6 +249,8 @@ class _ShareListener:
         # The agent's chat messages as this share's page shows them, by their Markdown.
         self.rendered: dict[str, str] = {}
         self.secret = secret
+        # Set as soon as the share is over, which is before the port is free.
+        self.closed = False
         self._changed = threading.Condition()
         self._notice: str | None = None
         self._watchers = 0
@@ -302,14 +312,19 @@ class _ShareListener:
                 self._watchers -= 1
                 self._changed.notify_all()
 
-    def close(self, *, settled: bool = False) -> None:
-        """Tell the waiting guests why, then free the port."""
+    def close(self, *, settled: bool = False, keep: socket.socket | None = None) -> None:
+        """Tell the waiting guests why, then free the port and end every connection.
+
+        `keep` is one that still has a reply to deliver.
+        """
+        self.closed = True
         with self._changed:
             self._notice = "settled" if settled else "closed"
             self._changed.notify_all()
         self._httpd.shutdown()
         with self._changed:
             self._changed.wait_for(lambda: not self._watchers, _NOTICE_SECONDS)
+        self._httpd.shut_down_connections(keep=keep)
         self._httpd.server_close()
         self._thread.join()
 
@@ -457,6 +472,7 @@ class Share:
                 self._advice.append(self._read_advice(body))
             except InvalidAdvice as exc:
                 return 400, {"error": str(exc)}
+            listener.closed = True
             self._listener = None
         logger.info("advice arrived, share on %s:%s closed", listener.address, listener.port)
         return 200, {"ok": True}

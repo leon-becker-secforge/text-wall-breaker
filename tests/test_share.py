@@ -1172,6 +1172,28 @@ def test_a_resumed_ask_still_has_the_advice_and_the_result_does_not_tell(operato
     assert (advice["name"], advice["taken"]) == ("Mira", [0])
 
 
+@pytest.mark.parametrize("closed_by", ["stop", "advice"])
+def test_a_request_begun_before_the_share_closed_gets_no_page(operator, closed_by):
+    page = operator()
+    link = page.share("start", address="127.0.0.1")["link"]
+    parts = urlsplit(link)
+    with socket.create_connection((parts.hostname, parts.port), timeout=5) as conn:
+        conn.sendall(f"GET {parts.path} HTTP/1.1\r\nHost: {parts.netloc}\r\n".encode())
+        # Accepted after it, so it is being served.
+        assert fetch(link).status == 200
+        if closed_by == "stop":
+            page.share("stop")
+        else:
+            assert _advise(link, {"selected": ["redis"]}).status == 200
+        wait_until(lambda: not listening(parts.port))
+        reply = b""
+        # Shut down by then, so sending or reading may fail.
+        with suppress(OSError):
+            conn.sendall(b"\r\n")
+            reply = conn.makefile("rb").read()
+    assert b"200 OK" not in reply and b"Where should the cart live?" not in reply
+
+
 class Guest:
     """A guest page's question whether the share is open, asked and not yet answered."""
 
