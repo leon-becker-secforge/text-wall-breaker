@@ -466,6 +466,7 @@
   function open() {
     panel.hidden = false;
     panel.classList.remove('is-folded');
+    grow();  // a hidden box measures 0, so one restored before this had no height
     box.focus();
   }
 

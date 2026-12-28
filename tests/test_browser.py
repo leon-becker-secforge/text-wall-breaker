@@ -454,6 +454,22 @@ def test_an_answer_sent_while_the_page_reloads_itself_says_to_send_again(tab):
     assert page.checked() == ["1"]
 
 
+def test_the_chat_box_shows_its_line_after_a_new_version_loaded(tab, firefox):
+    """Takes over a second: the page asks for changes on a timer."""
+    request = AskRequest(question="Store?", options=_options("Postgres", "SQLite"), live=True)
+    page = tab(lambda: run_ask(request))
+    session = _session(page)
+    page.click('input[data-option-id="1"]')
+    replaced = _options("Postgres", "Files")
+    session.call(LiveCall(session_id=session.id, options=replaced, wait=False))
+    page.wait_for_text("main", "Files")
+    box = page.find("#twb-live-panel textarea")
+    wait_until(box.is_displayed)
+    sizes = "return [arguments[0].clientHeight, arguments[0].scrollHeight]"
+    height, content = firefox.execute_script(sizes, box)
+    assert height >= content
+
+
 # ---- review
 
 
