@@ -630,7 +630,7 @@ def test_every_stage_a_page_can_reach_has_an_icon():
         assert found
         icons = json.loads(found[1])
         assert reached < set(icons)
-        assert len(set(icons.values())) == 5
+        assert len(set(icons.values())) == 6
 
 
 def test_every_page_carries_a_lightbox_and_zoom_listener():

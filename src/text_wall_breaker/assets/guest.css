@@ -1,3 +1,21 @@
-/* The guest's page of a shared ask: nothing that answers or stops the ask. */
+/* The guest's page of a shared ask: nothing that answers or stops the ask, and what sends
+   advice instead (assets/guest.js). */
+:root { --twb-guest: #6d28d9; --twb-guest-bg: #f3effc; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --twb-guest: #b79bff;
+  --twb-guest-bg: #2a2438; } }
+:root[data-theme="dark"] { --twb-guest: #b79bff; --twb-guest-bg: #2a2438; }
 .twb-guest #twb-stop, .twb-guest #twb-stop-undo, .twb-guest #twb-stop-send,
 .twb-guest #twb-submit { display: none; }
+.twb-guest-intro { border: 1px solid var(--twb-guest); background: var(--twb-guest-bg);
+  border-radius: 8px; padding: 9px 13px; margin: 0 0 16px; font-size: 0.9em; }
+#twb-guest-name { margin-right: auto; font: inherit; font-size: 0.9em; height: 34px;
+  box-sizing: border-box; padding: 0 9px; border: 1px solid var(--ntw-border); border-radius: 6px;
+  background: var(--ntw-bg-elevated); color: var(--ntw-fg); min-width: 0; }
+#twb-advise:not(:disabled) { border-color: var(--ntw-accent); background: var(--ntw-accent);
+  color: var(--ntw-accent-contrast); }
+#twb-advise:not(:disabled):hover { background: var(--ntw-accent); filter: brightness(0.9); }
+.twb-guest-box { border: 1px solid var(--ntw-border); border-left: 4px solid var(--ntw-warning);
+  border-radius: 6px; padding: 12px 16px; margin: 0 0 14px; background: var(--ntw-bg-elevated); }
+.twb-guest-box p { margin: 6px 0 0; color: var(--ntw-fg-muted); font-size: 0.9em; }
+.twb-guest-box[hidden] { display: none; }
+.twb-guest-arrived { border-left-color: var(--ntw-accent); }

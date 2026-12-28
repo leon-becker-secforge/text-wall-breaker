@@ -379,3 +379,16 @@ reason = 'third-party tool: ufw'
 [[exempt]]
 doc = '''With `ufw`'''
 reason = 'third-party tool: ufw'
+
+[[fact]]
+doc = '''A guest's name holds at most 40 characters'''
+kind = 'contains'
+source = 'src/text_wall_breaker/advice.py'
+pattern = '^NAME_MAX = 40$'
+
+[[fact]]
+doc = '''at most 10000
+characters per question'''
+kind = 'contains'
+source = 'src/text_wall_breaker/advice.py'
+pattern = '^TEXT_MAX = 10_000$'

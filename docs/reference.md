@@ -149,7 +149,8 @@ The user can open an `ask` page to one guest on the local network, see
 one address: that of the default route, and only if it lies in 10.0.0.0/8, 172.16.0.0/12,
 192.168.0.0/16 or 100.64.0.0/10. It takes the first free port of 18650 to 18659.
 `--share-port` takes one port (`18650`) or another range (`18700-18709`) within 1 to 65535,
-low end first. It is plain HTTP: whoever can intercept the network's traffic can read the
+low end first. A guest's name holds at most 40 characters, and their text at most 10000
+characters per question. It is plain HTTP: whoever can intercept the network's traffic can read the
 shared ask. `--no-share` switches sharing off.
 
 A firewall that blocks incoming connections has to let the range through. With `ufw`, for a

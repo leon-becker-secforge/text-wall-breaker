@@ -9,7 +9,7 @@
 | `history` | the question history: `history.py`, `history_import.py`, `history_page.py` |
 | `page` | page building, assets, styling: `page.py`, `origin.py`, `highlight.py`, `markdown.py`, `src/text_wall_breaker/assets/` |
 | `server` | MCP wiring and tool descriptions: `server.py`, `descriptions.py`, `config.py` |
-| `listener` | the loopback HTTP listener and sessions: `listener.py`, `session.py`, `opener.py`, `results.py`, `live_common.py`, `share.py`, `address.py` |
+| `listener` | the loopback HTTP listener and sessions: `listener.py`, `session.py`, `opener.py`, `results.py`, `live_common.py`, `share.py`, `advice.py`, `address.py` |
 | `log` | logging: `log.py` |
 | `docs` | README, `docs/`, ADRs, glossary |
 | `build` | build files, CI, hooks, `check` scripts |

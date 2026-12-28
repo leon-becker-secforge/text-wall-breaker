@@ -36,6 +36,7 @@ from pathlib import Path
 from typing import NotRequired, TypedDict
 from urllib.parse import quote, urlsplit
 
+from .advice import NAME_MAX, TEXT_MAX
 from .diff import DiffLine, Gap, gaps_of, parse_unified_diff, rows_with_context
 from .intraline import decorated_rows
 from .markdown import (
@@ -879,8 +880,9 @@ def _fill(template: str, values: dict[str, str]) -> str:
 
 
 # Where a page stands, each with its tab icon (assets/icon-<stage>.svg). `plain` is a page
-# that waits for nothing, `expired` one whose call ended before the user answered.
-_STAGES = ("plain", "waiting", "sent", "stopped", "expired")
+# that waits for nothing, `expired` one whose call ended before the user answered, `advice`
+# one with advice the user has not looked at.
+_STAGES = ("plain", "waiting", "sent", "stopped", "expired", "advice")
 
 
 def _tab_icon() -> str:
@@ -896,11 +898,13 @@ def _document(template: str, values: dict[str, str]) -> str:
     Only script tags carrying this page's nonce run: the template's own (`__NONCE__`) and
     those `_script` wrote. Text from the agent is never one of them, whatever it smuggles in.
     Images: the page's own origin (`/asset`), `file:` (a page opened from disk) and
-    inline data. Requests: only the listener the page's submit URL names, or none.
+    inline data. Requests: only the listener the page's submit URL names, a guest's page its
+    own share, or none.
     """
     nonce = _nonce.get()
     submit_url = json.loads(values.get("__SUBMIT_URL__", "null"))
-    connect = "'none'"
+    # A share's page is built before its port is bound, so it names no address.
+    connect = "'self'" if values.get("__GUEST__") == "true" else "'none'"
     if isinstance(submit_url, str):
         parts = urlsplit(submit_url)
         connect = f"{parts.scheme}://{parts.netloc}"
@@ -953,8 +957,8 @@ def _glossary_assets(glossary: list[dict[str, str]] | None) -> tuple[str, str]:
 # - origin.css: the origin line above every page type (origin.py).
 # - markdown.css: what rendered Markdown needs on every page type.
 # - export.css: the export button and popover of ask, the wizard and review (export.js).
-# - share.css and guest.css: the share button and popover of ask and the wizard (share.js),
-#   and what a share's guest page leaves out.
+# - share.css and guest.css: the share button and popover of ask and the wizard (share.js)
+#   with the advice shown there (advice.js), and a share's guest page (guest.js).
 # - answered.css: ask's and the wizard's answered state, a recap head and the wizard's
 #   recap list (answered.js).
 # - show.css and review.css deliberately duplicate ask.css's palette, font, actions and
@@ -1124,8 +1128,28 @@ def _share_css(*, share: bool, guest: bool) -> str:
 
 
 def _share_script(needed: bool) -> str:
-    """Return the `<script>` of the share button, or ""."""
-    return _script(_load_asset("share.js")) if needed else ""
+    """Return the `<script>`s of the share button and the advice that arrives, or ""."""
+    if not needed:
+        return ""
+    return _script(_load_asset("advice.js")) + _script(_load_asset("share.js"))
+
+
+def _guest_script(orders: list[list[str] | None]) -> str:
+    """Return the `<script>` with which a guest sends advice.
+
+    `orders` holds, per question, the option ids a ranking starts in, or None: the page's
+    own script may have restored a moved one before this one runs.
+    """
+    settings = {"orders": orders, "nameMax": NAME_MAX, "textMax": TEXT_MAX}
+    return _script(f"window.__TWB_GUEST__ = {_js_string(settings)};\n" + _load_asset("guest.js"))
+
+
+def _start_order(spec: dict[str, object]) -> list[str] | None:
+    """Return the option ids an ordered list without a prefill starts in, else None."""
+    options = spec.get("options")
+    if spec.get("rank") is not True or not isinstance(options, list):
+        return None
+    return [str(option["id"]) for option in options]
 
 
 def _samples_script(needed: bool) -> str:
@@ -1477,7 +1501,7 @@ def build_page(
             "__GUEST__": _js_string(guest),
             "__LIVE_SCRIPT__": live_script,
             "__EXPORT_SCRIPT__": "" if guest else _export_script(),
-            "__SHARE_SCRIPT__": _share_script(share),
+            "__SHARE_SCRIPT__": _guest_script([None]) if guest else _share_script(share),
             "__SAMPLES_SCRIPT__": _samples_script(samples),
             "__ANSWERED_SCRIPT__": _script(_load_asset("answered.js")),
             "__MERMAID__": _mermaid_script(_needs_mermaid(question_html, options_html)),
@@ -1795,7 +1819,9 @@ def build_multi_page(
             "__START__": _js_string(start),
             "__LIVE_SCRIPT__": live_script,
             "__EXPORT_SCRIPT__": "" if guest else _export_script(),
-            "__SHARE_SCRIPT__": _share_script(share),
+            "__SHARE_SCRIPT__": _guest_script([_start_order(spec) for spec in questions])
+            if guest
+            else _share_script(share),
             "__SAMPLES_SCRIPT__": _samples_script(samples),
             "__ANSWERED_SCRIPT__": _script(_load_asset("answered.js")),
             "__MERMAID__": _mermaid_script(_needs_mermaid(header_html, steps_html)),

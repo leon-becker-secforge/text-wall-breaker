@@ -1,7 +1,10 @@
-/* The share button beside the export button and the popover it opens (assets/share.js). */
-:root { --twb-share-note: #fdf3e6; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --twb-share-note: #33280f; } }
-:root[data-theme="dark"] { --twb-share-note: #33280f; }
+/* The share button beside the export button and the popover it opens (assets/share.js), and
+   the advice that arrives through it (assets/advice.js). */
+:root { --twb-share-note: #fdf3e6; --twb-guest: #6d28d9; --twb-guest-bg: #f3effc; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --twb-share-note: #33280f;
+  --twb-guest: #b79bff; --twb-guest-bg: #2a2438; } }
+:root[data-theme="dark"] { --twb-share-note: #33280f; --twb-guest: #b79bff;
+  --twb-guest-bg: #2a2438; }
 .twb-origin { padding-right: 108px; }
 .twb-header, .twb-progress { margin-right: 108px; }
 #twb-share-btn { position: absolute; top: -4px; right: 68px; width: 30px; height: 30px; padding: 0;
@@ -44,3 +47,16 @@ main.twb-answered #twb-share-btn, main.twb-answered #twb-share { display: none; 
   color: var(--ntw-accent-contrast); }
 #twb-share button.primary:hover { filter: brightness(0.9); }
 #twb-share button.warn { border-color: var(--ntw-warning); color: var(--ntw-warning); }
+.twb-advice-chip { display: inline-block; flex: none; align-self: center; border-radius: 999px;
+  padding: 0 9px; margin-left: 6px; max-width: 100%; overflow-wrap: anywhere;
+  font: 600 0.72em/1.7 var(--twb-font-mono); background: var(--twb-guest-bg);
+  color: var(--twb-guest); border: 1px solid var(--twb-guest); }
+.twb-advice { margin: 0 0 14px; }
+/* The third column is for the row's action. */
+.twb-advice-item { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px;
+  align-items: baseline; padding: 7px 0; border-top: 1px solid var(--ntw-border); }
+.twb-advice-name { font-weight: 600; color: var(--twb-guest); max-width: 14em;
+  overflow-wrap: anywhere; }
+.twb-advice-text { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; font-size: 0.9em; }
+.twb-advice-said { position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap; }

@@ -794,3 +794,101 @@ def test_show_review_and_no_share_pages_have_no_share_button(tab, monkeypatch):
     assert _visible(asked, "#twb-share-btn") == []
     asked.click("#twb-submit")
     asked.result()
+
+
+def _send_advice(link: str, firefox, fill: Callable[[Tab], None], name: str = "Mira") -> None:
+    """Open the link in a window of its own, advise as a guest and close it again."""
+    operator = firefox.current_window_handle
+    firefox.switch_to.new_window("window")
+    try:
+        firefox.get(link)
+        other = Tab(firefox, dict)
+        other.type("#twb-guest-name", name)
+        fill(other)
+        other.click("#twb-advise")
+        other.wait_for_text("main", "Your advice has arrived")
+        assert _visible(other, "#twb-guest-name, #twb-advise, textarea") == []
+    finally:
+        firefox.close()
+        firefox.switch_to.window(operator)
+
+
+@pytest.mark.parametrize("own_tab", [True, False])
+def test_advice_appears_beside_the_operators_answer_and_changes_none_of_it(tab, firefox, own_tab):
+    request = AskRequest(
+        questions=[
+            Question(question="One?", options=_options("Redis", "Postgres")),
+            Question(question="Order?", options=_options("de", "at"), rank=True),
+        ]
+    )
+    page = tab(lambda: run_ask(request, own_tab=own_tab))
+    page.click('input[data-option-id="2"]')
+    page.type("#twb-free-text-0", "mine")
+    title = firefox.title
+    icon = "return document.getElementById('twb-icon').href"
+    before = firefox.execute_script(icon)
+    link = _confirm_share(page)
+
+    def advise(other: Tab) -> None:
+        other.click('input[data-option-id="1"]')
+        other.type("#twb-free-text-0", "<img src=x> theirs")
+        other.click("#twb-next")
+        other.click('.twb-rank-item[data-option-id="2"] [data-move="-1"]')
+
+    _send_advice(link, firefox, advise, name="<b>Mira</b>")
+    wait_until(lambda: firefox.title == "(1) <b>Mira</b> sent advice")
+    assert firefox.execute_script(icon) != before
+    row = page.find(".twb-advice-item")
+    assert "<b>Mira</b>" in row.text and "<img src=x> theirs" in row.text
+    assert firefox.find_elements(By.CSS_SELECTOR, ".twb-advice img, .twb-advice b") == []
+    assert page.find(".twb-step-active .twb-option:first-child").text.endswith("<b>Mira</b>")
+    assert page.checked() == ["2", None]  # None is the dialog's address radio
+    assert page.value("#twb-free-text-0") == "mine"
+    page.click("#twb-next")
+    assert (firefox.title, firefox.execute_script(icon)) == (title, before)
+    page.wait_for_text('.twb-rank-item[data-option-id="2"]', "<b>Mira</b>: 1")
+    page.reload()
+    page.wait_for_text(".twb-step-active .twb-advice-item", "<b>Mira</b>")
+    assert firefox.title == title
+    page.click("#twb-next")
+    assert set(page.result()) == {"answers"}
+
+
+def test_a_guest_needs_a_name_and_an_entry_and_keeps_both_over_a_reload(tab, firefox, guest):
+    page = tab(lambda: run_ask(AskRequest(question="Q?", options=_options("Yes", "No"))))
+    link = _confirm_share(page)
+    with guest(link) as other:
+        send = other.find("#twb-advise")
+        other.click('input[data-option-id="1"]')
+        assert not send.is_enabled()
+        other.type("#twb-guest-name", "Mira")
+        assert send.is_enabled()
+        other.click('input[data-option-id="1"]')
+        assert not send.is_enabled()
+        other.type("#twb-free-text", "kept")
+        other.reload()
+        assert other.value("#twb-guest-name") == "Mira"
+        assert other.value("#twb-free-text") == "kept"
+        other.type("#twb-guest-name", Keys.ENTER)
+        other.wait_for_text("main", "Your advice has arrived")
+    page.wait_for_text(".twb-advice-item", "kept")
+    page.click('input[data-option-id="2"]')
+    page.click("#twb-submit")
+    page.result()
+
+
+def test_another_guest_with_the_link_open_is_told_that_the_share_closed(tab, firefox, guest):
+    page = tab(lambda: run_ask(AskRequest(question="Q?", options=_options("Yes", "No"))))
+    link = _confirm_share(page)
+    with guest(link) as other:
+        other.type("#twb-free-text", "too late")
+        other.type("#twb-guest-name", "Jonas")
+        second = firefox.current_window_handle
+        _send_advice(link, firefox, lambda first: first.click('input[data-option-id="1"]'))
+        firefox.switch_to.window(second)
+        other.wait_for_text("#twb-guest-notice", "This share has closed")
+        assert not other.find("#twb-advise").is_enabled()
+        assert other.value("#twb-free-text") == "too late"
+    page.click('input[data-option-id="2"]')
+    page.click("#twb-submit")
+    page.result()

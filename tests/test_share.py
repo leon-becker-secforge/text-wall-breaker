@@ -8,6 +8,7 @@ fetches the link.
 from __future__ import annotations
 
 import json
+import os
 import re
 import socket
 import threading
@@ -420,3 +421,127 @@ def test_an_ask_from_the_command_can_be_shared(monkeypatch, capfdbinary):
     assert _port_of(link) == port and fetch(link).status == 200
     page.answer()
     assert statuses == [ExitCode.ANSWERED] and not listening(port)
+
+
+def _advise(link: str, *answers: dict[str, Any], name: object = "Mira") -> Reply:
+    return fetch(f"{link}/advice", {"name": name, "answers": list(answers)})
+
+
+def test_advice_reaches_the_operator_under_the_guests_name_and_closes_the_share(operator):
+    page = operator()
+    link = page.share("start", address="127.0.0.1")["link"]
+    assert _advise(link, {"selected": ["redis"], "free_text": " Took 10 ms. "}).status == 200
+    wait_until(lambda: not listening(_port_of(link)))
+    state = page.share("state")
+    assert state["link"] is None
+    assert state["advice"] == [
+        {"name": "Mira", "answers": [{"selected": ["redis"], "free_text": "Took 10 ms."}]}
+    ]
+
+
+def _raw_advice(link: str, body: bytes) -> Reply:
+    return fetch(f"{link}/advice", raw=body)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"name": "  ", "answers": [{"selected": ["redis"]}]},
+        {"name": ["Mira"], "answers": [{"selected": ["redis"]}]},
+        {"name": "M" * 41, "answers": [{"selected": ["redis"]}]},
+        {"name": "Mira", "answers": [{"selected": [], "free_text": " \n "}]},
+        {"name": "Mira", "answers": [{"selected": ["elsewhere", ["redis"], {}]}]},
+        {"name": "Mira", "answers": [{"free_text": "x" * 10_001}]},
+        {"name": "Mira"},
+        [],
+        b"not json",
+        b"[" * 100_000,
+    ],
+)
+def test_what_is_no_advice_is_refused_and_the_share_stays_open(operator, body):
+    page = operator()
+    link = page.share("start", address="127.0.0.1")["link"]
+    raw = body if isinstance(body, bytes) else json.dumps(body).encode()
+    reply = _raw_advice(link, raw)
+    assert reply.status == 400, reply.body
+    assert json.loads(reply.body)["error"]
+    state = page.share("state")
+    assert (state["link"], state["advice"]) == (link, [])
+
+
+def test_advice_is_kept_as_plain_text_without_control_characters(operator):
+    """What could not come from the guest's page: picks of a radio, hidden characters."""
+    page = operator()
+    link = page.share("start", address="127.0.0.1")["link"]
+    text = "<b>bold</b>\r\n**not**\x00\x1b\ud800\u202e"
+    sent = {"selected": ["redis", "pg"], "free_text": text}
+    assert _advise(link, sent, name=" <i>Mira</i>\n\x07Ops ").status == 200
+    [advice] = page.share("state")["advice"]
+    assert advice["name"] == "<i>Mira</i> Ops"
+    assert advice["answers"] == [{"selected": ["redis"], "free_text": "<b>bold</b>\n**not**"}]
+
+
+def test_advice_covers_any_question_and_a_ranking_only_if_moved(operator):
+    ranked = [Option(id=i, label=i.upper()) for i in ("a", "b", "c")]
+    request = AskRequest(
+        questions=[
+            Question(question="Order?", options=ranked, rank=True),
+            Question(question="Tiers?", options=ranked, rank=["Now", "Later"]),
+            Question(question="Still?", options=ranked, rank=True),
+            Question(question="Free?"),
+        ]
+    )
+    page = operator(request)
+    link = page.share("start", address="127.0.0.1")["link"]
+    unmoved = {"order": ["a", "b", "c"], "excluded": []}
+    assert _advise(link, unmoved, {"tiers": {"Now": [], "Later": []}}, unmoved).status == 400
+    moved = {"order": ["c", "a"], "excluded": ["b", {}]}
+    sorted_ = {"tiers": {"Now": ["b", ["a"]], "Later": []}}
+    assert _advise(link, moved, sorted_, {**unmoved, "free_text": "as it is"}).status == 200
+    [advice] = page.share("state")["advice"]
+    assert advice["answers"] == [
+        {"order": ["c", "a"], "excluded": ["b"], "free_text": ""},
+        {"tiers": {"Now": ["b"], "Later": []}, "unsorted": ["a", "c"], "free_text": ""},
+        {"free_text": "as it is"},
+        {},
+    ]
+
+
+def test_of_two_pieces_of_advice_that_arrive_at_once_one_is_taken(operator):
+    page = operator()
+    link = page.share("start", address="127.0.0.1")["link"]
+    parts = urlsplit(link)
+    body = json.dumps({"name": "Mira", "answers": [{"selected": ["pg"]}]}).encode()
+    head = f"POST {parts.path}/advice HTTP/1.1\r\nHost: {parts.netloc}\r\n"
+    head += f"Content-Length: {len(body)}\r\n\r\n"
+    conns = [socket.create_connection((parts.hostname, parts.port), timeout=5) for _ in "ab"]
+    try:
+        # Both are past the accept and in their body when the last bytes go out.
+        for conn in conns:
+            conn.sendall(head.encode() + body[:-1])
+        assert fetch(link).status == 200
+        for conn in conns:
+            conn.sendall(body[-1:])
+        statuses = sorted(int(conn.makefile("rb").readline().split()[1]) for conn in conns)
+    finally:
+        for conn in conns:
+            conn.close()
+    assert statuses == [200, 409]
+    assert len(page.share("state")["advice"]) == 1
+
+
+def test_shared_again_the_ask_keeps_earlier_advice_and_nothing_tells_of_it(operator, tmp_path):
+    """Neither the result nor the question history, which lives under XDG_STATE_HOME."""
+    page = operator()
+    first = page.share("start", address="127.0.0.1")["link"]
+    _advise(first, {"free_text": "zanzibar"}, name="Quentin")
+    second = page.share("start", address="127.0.0.1")["link"]
+    assert second != first
+    assert _advise(second, {"selected": ["redis"]}, name="Jonas").status == 200
+    assert [a["name"] for a in page.share("state")["advice"]] == ["Quentin", "Jonas"]
+    result = page.answer()
+    assert set(result) == {"selected", "free_text", "expanded", "changed_from"}
+    assert (result["selected"], result["free_text"]) == (["pg"], "")
+    kept = [p.read_bytes() for p in Path(os.environ["XDG_STATE_HOME"]).rglob("*") if p.is_file()]
+    assert kept
+    assert not any(b"zanzibar" in data or b"Quentin" in data for data in kept)

@@ -212,10 +212,21 @@ While the share is open, the panel shows the link and Stop sharing, also after a
 
 The person who opens the link, the guest, reads the whole `ask` with its header and origin
 line, opened at the question the user was on. The guest's page starts with nothing picked
-or typed, and has no Stop, share or download control. The guest cannot send anything.
+or typed, and has no Stop, share or download control. The guest sends advice, never an
+answer: they enter a name, answer what they can and press Send advice. It takes a name and
+a pick, a moved ranking or a text on at least one question.
 
-The share closes on Stop sharing and when the `ask` is answered, stopped or abandoned. An
-`ask` has at most one open share, and a closed link never opens again. Only the user can
+The advice appears on the user's page without a reload, beside their own answer: the
+guest's name on each option they chose, and their text below the free-text box, as plain
+text. Nothing the user entered changes. The tab's icon and title change until the user
+returns to the page. The result does not mention the guest or the advice, and the question
+history does not record it.
+
+The first advice closes the share, and the guest's page says that it arrived. Another page
+with the link open says that the share has closed. The share also closes on Stop sharing
+and when the `ask` is answered, stopped or abandoned. An `ask` has at most one open share,
+and a closed link never opens again. Shared once more, it gets a new link, and earlier
+advice stays on the page. Only the user can
 start a share: no tool argument does. [`--no-share`](reference.md#sharing) removes the
 icon.
 

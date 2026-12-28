@@ -41,6 +41,7 @@ from typing import Annotated, Any, cast
 from pydantic import BaseModel, Field, PrivateAttr, model_validator
 
 from . import config, history
+from .advice import Advice, read_advice
 from .glossary import load as load_glossary
 from .history import RecordedAnswer, RecordedOption, RecordedQuestion
 from .listener import LoopbackListener, SessionListener, Submission, call_cancelled
@@ -370,6 +371,8 @@ class AskRequest(BaseModel):
     _record: str | None = PrivateAttr(default=None)
     # How far the answers reached that a resumed ask starts with.
     _reached: int = PrivateAttr(default=0)
+    # What guests sent to a share of this ask. Never part of the result or the history.
+    _advice: list[Advice] = PrivateAttr(default_factory=list)
 
     @model_validator(mode="after")
     def _fold_header_into_single_question(self) -> AskRequest:
@@ -634,7 +637,55 @@ def _share_of(request: AskRequest, steps: list[Question]) -> Share | None:
             request, steps, submit_url=None, generation=page_id, guest=True, start=step
         )
 
-    return Share(build_page, ports=config.current.share_ports)
+    def answer_of(index: int, raw: object) -> dict[str, Any]:
+        return _advised(steps[index], raw)
+
+    return Share(
+        build_page,
+        ports=config.current.share_ports,
+        read_advice=lambda body: read_advice(body, answer_of, len(steps)),
+        advice=request._advice,
+    )
+
+
+def _ids_only(raw: object) -> object:
+    """Return a guest's `raw` answer without what is no string where option ids belong.
+
+    A list or object there cannot be hashed, which reading an answer does with ids.
+    """
+    if not isinstance(raw, dict):
+        return raw
+
+    def strings(value: object) -> list[str]:
+        return [i for i in value if isinstance(i, str)] if isinstance(value, list) else []
+
+    tiers = raw.get("tiers")
+    return {
+        **raw,
+        **{key: strings(raw.get(key)) for key in ("selected", "order", "excluded", "expanded")},
+        "changed_from": [],
+        "tiers": {name: strings(ids) for name, ids in tiers.items()}
+        if isinstance(tiers, dict)
+        else {},
+    }
+
+
+def _advised(step: Question, raw: object) -> dict[str, Any]:
+    """Return what a guest's `raw` answer to `step` holds, or {} if it holds nothing."""
+    answer = _extract_answer(step, _ids_only(raw))
+    if not step.allow_free_text:
+        answer["free_text"] = ""
+    if not _entered(step, answer):
+        return {}
+    if not step.ranked:
+        # A radio page sends one pick at most.
+        selected = answer["selected"] if step.multi_select else answer["selected"][:1]
+        return {"selected": selected, "free_text": answer["free_text"]}
+    # An unmoved ranking is no advice on the order, even beside a text.
+    if not _entered(step, {**answer, "free_text": ""}):
+        return {"free_text": answer["free_text"]}
+    keys = ("order", "excluded", "tiers", "unsorted", "free_text")
+    return {key: answer[key] for key in keys if key in answer}
 
 
 def _extract_answers(steps: list[Question], raw_answers: object) -> list[dict[str, Any]]:
