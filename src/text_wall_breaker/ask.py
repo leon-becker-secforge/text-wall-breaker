@@ -56,6 +56,7 @@ from .page import (
     read_saved_theme,
 )
 from .session import get_shared_session
+from .share import Share
 
 __all__ = [
     "AskRequest",
@@ -538,23 +539,43 @@ def _page_option(option: Option) -> dict[str, object]:
     return {**option.model_dump(), "numbered": option._numbered}
 
 
+def _without_entries(step: Question) -> Question:
+    """Return `step` as a guest starts it: no option picked, nothing typed or sorted."""
+    blank = step.model_copy(
+        update={
+            "options": [option.model_copy(update={"selected": False}) for option in step.options],
+            "free_text": None,
+        }
+    )
+    blank._rank_prefill = None
+    return blank
+
+
 def _build_html(
     request: AskRequest,
     steps: list[Question],
     *,
-    submit_url: str,
+    submit_url: str | None,
     status_url: str | None = None,
     generation: int = 0,
     live: str = "off",
+    guest: bool = False,
+    start: int = 0,
 ) -> str:
     """Return the page for `request`, single-question or multi- as it calls for.
 
     `status_url`/`generation`/`live` are only set on the shared-session path, see
     `_run_ask_reusing_tab`, and default to "not reused, no discussion" for the one-shot
     path. `live` is "offer" (the operator may start a discussion) or "on" (one has started).
+    `guest` builds a share's page, opened at question `start`; it has no `submit_url`.
     """
     glossary = load_glossary(request.project) if config.current.glossary else None
     origin = render_origin(request.agent, request.project)
+    share = config.current.share and not guest
+    # The operator's saved theme is not the guest's.
+    theme = None if guest else read_saved_theme()
+    if guest:
+        steps = [_without_entries(step) for step in steps]
     if request.questions is None:
         step = steps[0]
         return build_page(
@@ -565,12 +586,14 @@ def _build_html(
             free_text_prefill=step.free_text or "",
             submit_url=submit_url,
             accent=config.current.accent,
-            theme=read_saved_theme(),
+            theme=theme,
             status_url=status_url,
             generation=generation,
             live=live,
             glossary=glossary,
             origin=origin,
+            share=share,
+            guest=guest,
         )
     return build_multi_page(
         questions=[
@@ -588,14 +611,30 @@ def _build_html(
         header=request.header,
         submit_url=submit_url,
         accent=config.current.accent,
-        theme=read_saved_theme(),
+        theme=theme,
         status_url=status_url,
         generation=generation,
         live=live,
         glossary=glossary,
         origin=origin,
-        reached=request._reached,
+        reached=0 if guest else request._reached,
+        share=share,
+        guest=guest,
+        start=max(0, min(start, len(steps) - 1)),
     )
+
+
+def _share_of(request: AskRequest, steps: list[Question]) -> Share | None:
+    """Return the share this ask's page can open, or None with `--no-share`."""
+    if not config.current.share:
+        return None
+
+    def build_page(step: int, page_id: int) -> str:
+        return _build_html(
+            request, steps, submit_url=None, generation=page_id, guest=True, start=step
+        )
+
+    return Share(build_page, ports=config.current.share_ports)
 
 
 def _extract_answers(steps: list[Question], raw_answers: object) -> list[dict[str, Any]]:
@@ -999,6 +1038,7 @@ def _run_ask_reusing_tab(
     """Answer `request` on `session`'s already-claimed, possibly already-open tab."""
     submit_url, status_url = session.submit_url, session.status_url
 
+    session.share = _share_of(request, steps)
     generation = session.publish(
         lambda generation: _build_html(
             request,
@@ -1009,15 +1049,16 @@ def _run_ask_reusing_tab(
             live="on" if request.live else "offer",
         )
     )
-    # An already-open tab picks up the new content on its own (see page.py's
-    # startReusePolling); show_in_tab only opens one if it doesn't.
-    if not session.show_in_tab(generation, open_in_browser):
-        return not_delivered()
-    if request.live:
-        return _start_live(request, steps, session, generation)
-
     started = False
     try:
+        # An already-open tab picks up the new content on its own (see page.py's
+        # startReusePolling); show_in_tab only opens one if it doesn't.
+        if not session.show_in_tab(generation, open_in_browser):
+            return not_delivered()
+        if request.live:
+            result = _start_live(request, steps, session, generation)
+            started = True
+            return result
         submission = session.wait_for_answer()
         started = submission is not None and submission.kind == "live_start"
     finally:
@@ -1045,6 +1086,7 @@ def _run_ask_with_new_tab(request: AskRequest, steps: list[Question]) -> dict[st
     # Bind before writing: the page needs the port baked into its submit URL, and a port
     # chosen any other way is a race against whatever else is starting on this machine.
     with LoopbackListener(token) as listener:
+        listener.share = _share_of(request, steps)
         submit_url = listener.submit_url
         html = _build_html(request, steps, submit_url=submit_url)
 

@@ -1,0 +1,422 @@
+# Any: replies and results are JSON dicts.
+"""Sharing an ask: the operator's actions on the page's submit route, and the guest's link.
+
+A fake operator reads the one-off page and posts what its script would; a fake guest
+fetches the link.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import socket
+import threading
+from collections.abc import Callable
+from contextlib import suppress
+from ipaddress import IPv4Network
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
+
+import pytest
+from support import Reply, fetch, wait_until
+
+from text_wall_breaker import address, config
+from text_wall_breaker import ask as ask_module
+from text_wall_breaker import listener as listener_module
+from text_wall_breaker.ask import AskRequest, Option, Question, run_ask
+from text_wall_breaker.cli import ExitCode, main
+from text_wall_breaker.config import Config
+from text_wall_breaker.live_ask import LiveAsk
+from text_wall_breaker.page import save_theme
+from text_wall_breaker.session import live_for
+
+
+def _request(**changes: Any) -> AskRequest:
+    fields: dict[str, Any] = {
+        "question": "Where should the cart live?",
+        "options": [Option(id="redis", label="Redis"), Option(id="pg", label="Postgres")],
+    }
+    return AskRequest(**{**fields, **changes})
+
+
+def _found(pattern: str, html: str) -> str:
+    match = re.search(pattern, html)
+    assert match, pattern
+    return match[1]
+
+
+class Operator:
+    """The operator's page of one running ask."""
+
+    def __init__(self, call: Callable[[], dict[str, Any]], opened: list[str]) -> None:
+        self.results: list[dict[str, Any]] = []
+        self.thread = threading.Thread(target=lambda: self.results.append(call()), daemon=True)
+        self.thread.start()
+        wait_until(lambda: bool(opened))
+        self.html = opened[0]
+        self.submit_url = _found(r'var SUBMIT_URL = "([^"]+)"', self.html)
+        self.token = self.submit_url.split("t=")[1]
+
+    def post(self, kind: str, data: dict[str, Any], generation: int = 0) -> Reply:
+        payload = {"kind": kind, "data": data, "generation": generation}
+        return fetch(self.submit_url, payload)
+
+    def share(self, action: str, **data: Any) -> dict[str, Any]:
+        reply = self.post("share", {"action": action, **data})
+        assert reply.status == 200, reply.body
+        return json.loads(reply.body)
+
+    def answer(self, kind: str = "submit") -> dict[str, Any]:
+        self.post(kind, {"selected": ["pg"]})
+        self.thread.join(timeout=5)
+        return self.results[0]
+
+
+@pytest.fixture
+def operator(monkeypatch):
+    started: list[Operator] = []
+
+    def start(request: AskRequest | None = None) -> Operator:
+        opened: list[str] = []
+        monkeypatch.setattr(
+            ask_module,
+            "open_in_browser",
+            lambda path: opened.append(Path(path).read_text(encoding="utf-8")),
+        )
+        request = request or _request()
+        started.append(Operator(lambda: run_ask(request, own_tab=True), opened))
+        return started[-1]
+
+    yield start
+    for each in started:
+        if each.thread.is_alive():
+            each.answer()
+
+
+def test_a_confirmed_share_serves_the_ask_under_its_link(operator):
+    page = operator()
+    assert page.share("state")["link"] is None
+    link = page.share("start", address="127.0.0.1")["link"]
+    reply = fetch(link)
+    assert reply.status == 200
+    assert b"Where should the cart live?" in reply.body and b"Postgres" in reply.body
+    assert page.share("state")["link"] == link
+
+
+def listening(port: int) -> bool:
+    with socket.socket() as probe:
+        return probe.connect_ex(("127.0.0.1", port)) == 0
+
+
+def _port_of(link: str) -> int:
+    port = urlsplit(link).port
+    assert port is not None
+    return port
+
+
+def _taken_and_free_port() -> tuple[socket.socket, int]:
+    """Return a listening socket on a port whose successor is free."""
+    while True:
+        taken = socket.socket()
+        taken.bind(("127.0.0.1", 0))
+        taken.listen()
+        port = taken.getsockname()[1]
+        with socket.socket() as probe:
+            try:
+                probe.bind(("127.0.0.1", port + 1))
+            except (OSError, OverflowError):
+                taken.close()
+                continue
+        return taken, port
+
+
+def _use_ports(monkeypatch, low: int, high: int) -> None:
+    monkeypatch.setattr(config, "current", Config(share_ports=(low, high)))
+
+
+def test_nothing_listens_until_the_operator_confirms(operator, monkeypatch):
+    taken, port = _taken_and_free_port()
+    taken.close()
+    _use_ports(monkeypatch, port, port)
+    page = operator()
+    page.share("state")
+    assert not listening(port)
+    page.share("start", address="127.0.0.1")
+    assert listening(port)
+
+
+def test_stop_sharing_closes_the_port_and_the_ask_goes_on(operator):
+    page = operator()
+    port = _port_of(page.share("start", address="127.0.0.1")["link"])
+    assert page.share("stop")["link"] is None
+    assert not listening(port)
+    assert page.answer()["selected"] == ["pg"]
+
+
+def test_the_link_of_a_closed_share_never_opens_a_later_one(operator, monkeypatch):
+    taken, port = _taken_and_free_port()
+    taken.close()
+    _use_ports(monkeypatch, port, port)
+    page = operator()
+    first = page.share("start", address="127.0.0.1")["link"]
+    page.share("stop")
+    second = page.share("start", address="127.0.0.1")["link"]
+    assert _port_of(first) == _port_of(second) and first != second
+    assert (fetch(first).status, fetch(second).status) == (403, 200)
+
+
+def test_an_ask_has_one_open_share(operator):
+    page = operator()
+    first = page.share("start", address="127.0.0.1")["link"]
+    assert page.share("start", address="127.0.0.1")["link"] == first
+
+
+@pytest.mark.parametrize("kind", ["submit", "stop"])
+def test_the_share_closes_when_the_ask_is_answered_or_stopped(operator, kind):
+    page = operator()
+    port = _port_of(page.share("start", address="127.0.0.1")["link"])
+    page.answer(kind)
+    assert not listening(port)
+
+
+def test_the_share_closes_when_the_ask_is_abandoned_though_a_guest_still_reads(
+    operator, monkeypatch
+):
+    """A guest's requests must not keep the ask open. Takes the shortened abandonment."""
+    monkeypatch.setattr(listener_module, "ABANDON_SECONDS", 1.0)
+    page = operator()
+    link = page.share("start", address="127.0.0.1")["link"]
+
+    def abandoned() -> bool:
+        # The port closes between one request and the next.
+        with suppress(OSError):
+            fetch(link)
+        return bool(page.results)
+
+    wait_until(abandoned, timeout=4)
+    assert page.results[0] == {"abandoned": True}
+    assert not listening(_port_of(link))
+
+
+def test_the_share_closes_when_the_client_cancels_the_call(monkeypatch):
+    opened: list[str] = []
+    monkeypatch.setattr(
+        ask_module,
+        "open_in_browser",
+        lambda path: opened.append(Path(path).read_text(encoding="utf-8")),
+    )
+    cancel = threading.Event()
+
+    def call() -> dict[str, Any]:
+        with listener_module.cancellable(cancel):
+            return run_ask(_request(), own_tab=True)
+
+    page = Operator(call, opened)
+    port = _port_of(page.share("start", address="127.0.0.1")["link"])
+    cancel.set()
+    page.thread.join(timeout=5)
+    assert page.results and not listening(port)
+
+
+def test_the_share_takes_the_first_free_port_of_the_range(operator, monkeypatch):
+    taken, port = _taken_and_free_port()
+    with taken:
+        _use_ports(monkeypatch, port, port + 1)
+        page = operator()
+        assert _port_of(page.share("start", address="127.0.0.1")["link"]) == port + 1
+
+
+def test_a_range_without_a_free_port_is_reported_with_the_option_to_change_it(
+    operator, monkeypatch
+):
+    taken, port = _taken_and_free_port()
+    with taken:
+        _use_ports(monkeypatch, port, port)
+        state = operator().share("start", address="127.0.0.1")
+    assert state["link"] is None
+    assert str(port) in state["error"] and "--share-port" in state["error"]
+
+
+def test_another_error_on_opening_the_port_is_reported(operator, monkeypatch):
+    # An address this machine does not have: binding it fails with something else than
+    # "in use".
+    elsewhere = address.Network(
+        default_route=lambda: "192.0.2.7", private=(IPv4Network("192.0.2.0/24"),)
+    )
+    monkeypatch.setattr(address, "current", elsewhere)
+    state = operator().share("start", address="192.0.2.7")
+    assert state["link"] is None
+    assert "could not be opened" in state["error"] and "--share-port" not in state["error"]
+
+
+@pytest.mark.parametrize("asked", ["0.0.0.0", "192.168.1.5", None])  # noqa: S104 - refused, never bound
+def test_an_address_that_is_not_offered_is_refused(operator, asked):
+    page = operator()
+    assert page.post("share", {"action": "start", "address": asked}).status == 400
+    assert page.share("state")["link"] is None
+
+
+def test_with_no_share_a_request_to_start_one_is_refused(operator, monkeypatch):
+    monkeypatch.setattr(config, "current", Config(share=False))
+    page = operator()
+    reply = page.post("share", {"action": "start", "address": "127.0.0.1"})
+    assert reply.status == 409
+    assert "twb-share-btn" not in page.html
+
+
+def test_the_guest_page_holds_nothing_of_the_operators_tab(operator, tmp_path):
+    """Neither the token nor the submit URL, the operator's theme or a prefilled entry."""
+    save_theme("dark")
+    request = AskRequest(
+        header="Settled: we host it ourselves.",
+        project=str(tmp_path),
+        agent="planner",
+        questions=[
+            Question(question="One?", options=[Option(label="Yes", selected=True)]),
+            Question(question="Two?", free_text="typed before"),
+        ],
+    )
+    page = operator(request)
+    guest = fetch(page.share("start", address="127.0.0.1")["link"]).body.decode()
+    assert "Settled: we host it ourselves." in guest and "planner" in guest
+    assert "Two?" in guest
+    assert page.token not in guest and page.submit_url not in guest
+    assert "typed before" not in guest
+    assert not re.search(r"<input[^>]* checked[ >]", guest)
+    assert "data-theme=" not in guest.split("<head>")[0]
+
+
+def _raw(link: str, path: str, *, host: str | None = None, method: str = "GET") -> int:
+    parts = urlsplit(link)
+    with socket.create_connection((parts.hostname, parts.port), timeout=5) as conn:
+        head = f"{method} {path} HTTP/1.1\r\nHost: {host or parts.netloc}\r\n"
+        conn.sendall(f"{head}Connection: close\r\nContent-Length: 0\r\n\r\n".encode())
+        return int(conn.makefile("rb").readline().split()[1])
+
+
+def test_a_request_without_the_secret_or_for_another_host_is_refused(operator):
+    link = operator().share("start", address="127.0.0.1")["link"]
+    path = urlsplit(link).path
+    assert _raw(link, path) == 200
+    assert [_raw(link, other) for other in ("/", "/s/", "/s/0000", path + "0")] == [403] * 4
+    port = _port_of(link)
+    assert _raw(link, path, host=f"evil.example:{port}") == 421
+    assert _raw(link, path, host=f"127.0.0.1:{port + 1}") == 421
+
+
+def test_a_share_offers_no_way_to_answer_or_stop_the_ask(operator):
+    page = operator()
+    link = page.share("start", address="127.0.0.1")["link"]
+    base = link.rsplit("/s/", 1)[0]
+    payload = {"kind": "submit", "data": {"selected": ["redis"]}, "generation": 0}
+    statuses = [
+        fetch(url, payload).status
+        for url in (link, link + "/submit", f"{base}/submit?t={page.token}")
+    ]
+    assert statuses == [404, 404, 403]
+    assert page.answer()["selected"] == ["pg"]
+
+
+@pytest.mark.parametrize(("length", "status"), [(2 << 20, 413), (10, 408)])
+def test_the_limits_on_a_body_hold_for_the_share(operator, monkeypatch, length, status):
+    monkeypatch.setattr(listener_module, "_BODY_SECONDS", 0.1)
+    link = operator().share("start", address="127.0.0.1")["link"]
+    parts = urlsplit(link)
+    head = f"POST {parts.path} HTTP/1.1\r\nHost: {parts.netloc}\r\nContent-Length: {length}"
+    with socket.create_connection((parts.hostname, parts.port), timeout=5) as conn:
+        conn.sendall(f"{head}\r\n\r\n".encode())
+        if status == 408:
+            # One byte after the deadline: the check runs between reads.
+            threading.Timer(0.3, conn.sendall, [b"x"]).start()
+        assert int(conn.makefile("rb").readline().split()[1]) == status
+
+
+def test_the_limit_on_connections_holds_for_the_share(operator, monkeypatch):
+    monkeypatch.setattr(listener_module, "_MAX_CONNECTIONS", 2)
+    link = operator().share("start", address="127.0.0.1")["link"]
+    idle = [socket.create_connection(("127.0.0.1", _port_of(link)), timeout=5) for _ in range(2)]
+    try:
+        assert fetch(link).status == 200
+        # The oldest connection without the secret made room.
+        assert idle[0].recv(1) == b""
+    finally:
+        for each in idle:
+            each.close()
+
+
+class SharedTab(Operator):
+    """The operator's side of an ask on the shared tab, read as the tab loads it."""
+
+    def __init__(self, request: AskRequest, monkeypatch) -> None:
+        opened: list[str] = []
+        monkeypatch.setattr(
+            ask_module, "open_in_browser", lambda url: opened.append(fetch(url).body.decode())
+        )
+        super().__init__(lambda: run_ask(request), opened)
+        self.generation = int(_found(r"var GENERATION = (\d+)", self.html))
+
+    def post(self, kind: str, data: dict[str, Any], generation: int | None = None) -> Reply:
+        return super().post(kind, data, self.generation if generation is None else generation)
+
+
+def test_the_shared_tab_shares_its_current_ask_only(monkeypatch):
+    first = SharedTab(_request(), monkeypatch)
+    port = _port_of(first.share("start", address="127.0.0.1")["link"])
+    first.answer()
+    assert not listening(port)
+    opened: list[str] = []
+    monkeypatch.setattr(ask_module, "open_in_browser", lambda url: opened.append(url))
+    monkeypatch.setattr(listener_module, "REUSE_GRACE_SECONDS", 0.01)
+    results: list[dict[str, Any]] = []
+    call = threading.Thread(target=lambda: results.append(run_ask(_request())), daemon=True)
+    call.start()
+    wait_until(lambda: bool(opened))
+    current = fetch(opened[0]).body.decode()
+    generation = int(_found(r"var GENERATION = (\d+)", current))
+    stale = first.post("share", {"action": "start", "address": "127.0.0.1"}, first.generation)
+    assert stale.status == 409
+    first.post("submit", {"selected": ["pg"]}, generation)
+    call.join(timeout=5)
+    assert results
+
+
+@pytest.mark.parametrize("opened_live", [False, True])
+def test_a_live_session_keeps_the_share_until_the_answer(monkeypatch, opened_live):
+    tab = SharedTab(_request(live=opened_live), monkeypatch)
+    if opened_live:
+        tab.thread.join(timeout=5)
+    link = tab.share("start", address="127.0.0.1")["link"]
+    if not opened_live:
+        tab.post("live_start", {})
+        tab.thread.join(timeout=5)
+    live = live_for(tab.results[0]["live"]["session"])
+    assert isinstance(live, LiveAsk)
+    assert fetch(link).status == 200 and tab.share("state")["link"] == link
+    tab.post("submit", {"selected": ["pg"]})
+    # Closed by the answer itself, before the agent asks for it.
+    assert not listening(_port_of(link))
+
+
+def test_an_ask_from_the_command_can_be_shared(monkeypatch, capfdbinary):
+    opened: list[str] = []
+    monkeypatch.setattr(config, "current", config.current)
+    monkeypatch.setattr(
+        ask_module,
+        "open_in_browser",
+        lambda path: opened.append(Path(path).read_text(encoding="utf-8")),
+    )
+    statuses: list[int] = []
+    taken, port = _taken_and_free_port()
+    taken.close()
+
+    def command() -> dict[str, Any]:
+        argv = ["ask", "--question", "Q?", "--opener", "true", "--share-port", str(port)]
+        statuses.append(main(argv))
+        return {}
+
+    page = Operator(command, opened)
+    link = page.share("start", address="127.0.0.1")["link"]
+    assert _port_of(link) == port and fetch(link).status == 200
+    page.answer()
+    assert statuses == [ExitCode.ANSWERED] and not listening(port)

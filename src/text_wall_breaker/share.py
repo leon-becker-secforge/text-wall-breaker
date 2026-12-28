@@ -1,0 +1,201 @@
+# Any: the operator page's requests and their replies are JSON dicts.
+"""Sharing one ask with a guest on the local network (ADR 0011).
+
+`Share` belongs to one ask and takes the operator page's requests; `_ShareListener` serves
+the guest, with a secret and routes of its own.
+"""
+
+from __future__ import annotations
+
+import errno
+import os
+import secrets
+import socketserver
+import threading
+from collections.abc import Callable
+from typing import Any, cast
+from urllib.parse import urlsplit
+
+from .address import offered_addresses
+from .listener import BaseHandler, ThreadedServer
+from .log import logger
+
+__all__ = ["PageBuilder", "Share"]
+
+# Builds the guest's page: given the question the operator is on, from 0, and a number
+# that tells the pages of different shares apart.
+type PageBuilder = Callable[[int, int], str]
+
+# Windows reports a taken port with a code of its own.
+_PORT_TAKEN = {errno.EADDRINUSE, getattr(errno, "WSAEADDRINUSE", errno.EADDRINUSE)}
+
+_GUEST_HEADERS = (("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"))
+
+
+class _ShareServer(ThreadedServer):
+    # On Windows the option would let a second process take a port that is in use.
+    allow_reuse_address = os.name != "nt"
+
+    listener: _ShareListener
+
+    def server_bind(self) -> None:
+        # Not HTTPServer's: it also looks up the address's host name, which can stall
+        # for seconds on a LAN.
+        socketserver.TCPServer.server_bind(self)
+
+
+class _ShareHandler(BaseHandler):
+    @property
+    def listener(self) -> _ShareListener:
+        # cast: the handler class is only ever served by _ShareServer, typed as BaseServer.
+        return cast("_ShareServer", self.server).listener
+
+    def _route(self) -> str | None:
+        """Return the path below the share's link ("" for the link itself).
+
+        None after answering a request that is not for this share.
+        """
+        listener = self.listener
+        if self._foreign_host(listener.address):
+            return None
+        parts = urlsplit(self.path).path.split("/", 3)
+        if (
+            len(parts) < 3
+            or parts[1] != "s"
+            or not secrets.compare_digest(parts[2].encode(), listener.secret.encode())
+        ):
+            self.close_connection = True
+            self._respond(403, cors=False)
+            return None
+        self._trust()
+        return parts[3] if len(parts) == 4 else ""
+
+    def do_GET(self) -> None:
+        route = self._route()
+        if route is None:
+            return
+        if route:
+            self._respond(404, cors=False)
+            return
+        self._respond(
+            200,
+            self.listener.page,
+            content_type="text/html; charset=utf-8",
+            cors=False,
+            headers=_GUEST_HEADERS,
+        )
+
+    def do_POST(self) -> None:
+        if self._route() is None or self._read_body() is None:
+            return
+        self._respond(404, cors=False)
+
+
+class _ShareListener:
+    """Serve one share on the first free port of `ports`, until `close`."""
+
+    def __init__(self, address: str, ports: tuple[int, int], page: bytes) -> None:
+        self.address = address
+        self.page = page
+        self.secret = secrets.token_hex(16)
+        self._httpd = self._bind(address, ports)
+        self._httpd.listener = self
+        self._thread = threading.Thread(target=self._httpd.serve_forever, args=(0.05,), daemon=True)
+        self._thread.start()
+
+    @staticmethod
+    def _bind(address: str, ports: tuple[int, int]) -> _ShareServer:
+        low, high = ports
+        for port in range(low, high):
+            try:
+                return _ShareServer((address, port), _ShareHandler)
+            except OSError as exc:
+                if exc.errno not in _PORT_TAKEN:
+                    raise
+        return _ShareServer((address, high), _ShareHandler)
+
+    @property
+    def port(self) -> int:
+        return int(self._httpd.server_address[1])
+
+    @property
+    def link(self) -> str:
+        return f"http://{self.address}:{self.port}/s/{self.secret}"
+
+    def close(self) -> None:
+        self._httpd.shutdown()
+        self._httpd.server_close()
+        self._thread.join()
+
+
+class Share:
+    """The share of one ask: at most one open at a time, none once the ask has ended."""
+
+    def __init__(self, build_page: PageBuilder, *, ports: tuple[int, int]) -> None:
+        self._build_page = build_page
+        self._ports = ports
+        self._lock = threading.Lock()
+        self._listener: _ShareListener | None = None
+        self._ended = False
+
+    def handle(self, data: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+        """Take one request of the operator's page: "state", "start" or "stop"."""
+        action = data.get("action")
+        with self._lock:
+            if self._ended:
+                return 409, {"error": "no call waits on this page"}
+            error = None
+            if action == "start":
+                address = data.get("address")
+                if not isinstance(address, str) or address not in offered_addresses():
+                    return 400, {"error": "not an address a share can use"}
+                error = self._start(address, data.get("step"))
+            elif action == "stop":
+                self._close()
+            elif action != "state":
+                return 400, {"error": "unknown action"}
+            return 200, self._state(error)
+
+    def end(self) -> None:
+        """Close the share for good: the ask is over."""
+        with self._lock:
+            self._ended = True
+            self._close()
+
+    def _start(self, address: str, step: object) -> str | None:
+        """Open the share unless one is open; return what to tell the operator if it fails."""
+        if self._listener is not None:
+            return None
+        page = self._build_page(step if isinstance(step, int) else 0, secrets.randbits(31))
+        try:
+            self._listener = _ShareListener(address, self._ports, page.encode("utf-8"))
+        except OSError as exc:
+            logger.warning("cannot share on %s: %s", address, exc)
+            return self._port_error(exc)
+        logger.info("share opened on %s:%s", address, self._listener.port)
+        return None
+
+    def _port_error(self, exc: OSError) -> str:
+        if exc.errno not in _PORT_TAKEN:
+            return f"The share could not be opened: {exc.strerror or exc}."
+        low, high = self._ports
+        taken = (
+            f"Port {low} is not free" if low == high else f"No port from {low} to {high} is free"
+        )
+        return f"{taken}. Start the server with --share-port to use others."
+
+    def _close(self) -> None:
+        if self._listener is None:
+            return
+        self._listener.close()
+        logger.info("share on %s:%s closed", self._listener.address, self._listener.port)
+        self._listener = None
+
+    def _state(self, error: str | None) -> dict[str, Any]:
+        addresses = offered_addresses()
+        return {
+            "link": self._listener.link if self._listener is not None else None,
+            "addresses": [{"address": address} for address in addresses],
+            "preselected": addresses[0] if addresses else None,
+            **({"error": error} if error else {}),
+        }

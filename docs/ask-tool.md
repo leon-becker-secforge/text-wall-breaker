@@ -202,6 +202,23 @@ for example before a long wait could end the call. The page stays open and usabl
 nothing is sent. The Copy button writes to the clipboard on the user's click; the page
 never copies anything on its own. `show` has no icon: the user enters nothing there.
 
+## Sharing an ask
+
+Every `ask` page has a share icon beside the download icon; `show` and `review` pages have
+none. It opens a panel that offers the address of the machine's default route, if that
+address is private, and says that the connection is not encrypted. Nothing listens on the
+network until the user presses Share. The panel then shows the link, with a Copy button.
+While the share is open, the panel shows the link and Stop sharing, also after a reload.
+
+The person who opens the link, the guest, reads the whole `ask` with its header and origin
+line, opened at the question the user was on. The guest's page starts with nothing picked
+or typed, and has no Stop, share or download control. The guest cannot send anything.
+
+The share closes on Stop sharing and when the `ask` is answered, stopped or abandoned. An
+`ask` has at most one open share, and a closed link never opens again. Only the user can
+start a share: no tool argument does. [`--no-share`](reference.md#sharing) removes the
+icon.
+
 ## Long waits and background tasks
 
 Claude Code moves an MCP call still running after 120 s to a background task. The

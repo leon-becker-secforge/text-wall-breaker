@@ -165,3 +165,21 @@ doc = '[Platforms](reference.md#platforms)'
 kind = 'link'
 source = 'docs/reference.md'
 fragment = 'platforms'
+
+[[fact]]
+doc = '''A share has a listener of its own'''
+kind = 'contains'
+source = 'src/text_wall_breaker/share.py'
+pattern = 'class _ShareListener'
+
+[[fact]]
+doc = '''`Host` is not the share's address and port'''
+kind = 'contains'
+source = 'src/text_wall_breaker/share.py'
+pattern = 'self\._foreign_host\(listener\.address\)'
+
+[[fact]]
+doc = '''[ADR 0011](adr/0011-a-share-serves-one-ask-on-the-network-and-returns-advice.md)'''
+kind = 'contains'
+source = 'docs/adr/0011-a-share-serves-one-ask-on-the-network-and-returns-advice.md'
+pattern = 'A share serves one ask'

@@ -57,7 +57,8 @@ In CI (the variable `CI` is set) these are not skipped: a missing tool fails the
 
 Tests live in `tests/`, one file per source module. `tests/support.py` holds the fake
 browser and request helpers, `tests/conftest.py` the shared fixtures. No test data is
-committed beyond what a test writes into `tmp_path`.
+committed beyond what a test writes into `tmp_path`. Every share a test starts listens on
+loopback: `tests/conftest.py` replaces the machine's network with it.
 
 ## Tags
 

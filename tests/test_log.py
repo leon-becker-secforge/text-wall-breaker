@@ -48,6 +48,15 @@ def test_the_token_never_reaches_the_file_in_a_traceback_or_encoded():
     assert _TOKEN not in path.read_text()
 
 
+def test_the_secret_of_a_share_never_reaches_the_file():
+    path = log.configure()
+    assert path is not None
+    secret = "0123456789abcdef" * 2
+    log.logger.info("refused GET http://192.168.1.5:18650/s/%s", secret)
+    _flush()
+    assert secret not in path.read_text() and "/s/…" in path.read_text()
+
+
 def test_a_bad_format_does_not_raise_at_the_call_site(capsys):
     log.configure()
     log.logger.info("two %s %s", "only one")

@@ -5,7 +5,8 @@
 an ephemeral port on 127.0.0.1 *before* the page is written, so the port and a per-call
 token can be baked into the page's submit URL, and closes once the page has answered.
 `SessionListener` serves the shared tab over `http://`, one page after another, for as
-long as the process runs.
+long as the process runs. Both pass the operator's share requests on to the ask's
+`share`, whose listener for the guest is `share.py`'s own.
 
 The token is the whole of the authentication. A `file://` page reports its origin as
 `null`, so an Origin check cannot distinguish our page from any other local page that
@@ -45,6 +46,7 @@ __all__ = [
     "BaseHandler",
     "LoopbackListener",
     "SessionListener",
+    "ShareControl",
     "Submission",
     "ThreadedServer",
     "call_cancelled",
@@ -148,6 +150,7 @@ def _handle_submit_payload(
     deliver: Callable[[Submission, object], bool],
     progress: Callable[[dict[str, Any], object], None] | None = None,
     live: Callable[[dict[str, Any]], tuple[int, dict[str, Any]]] | None = None,
+    share: Callable[[dict[str, Any], object], tuple[int, dict[str, Any]]] | None = None,
 ) -> None:
     """Parse one POST /submit body and act on it via `respond`/`deliver`.
 
@@ -198,6 +201,16 @@ def _handle_submit_payload(
             respond(409, b'{"error":"no live session"}')
             return
         status, body = live(data)
+        respond(status, json.dumps(body).encode("utf-8"))
+        return
+    if kind == "share":
+        # The operator opening or stopping a share (see share.Share.handle); answered
+        # with JSON and never the one submission.
+        data = payload.get("data")
+        if share is None or not isinstance(data, dict):
+            respond(409, b'{"error":"sharing is off"}')
+            return
+        status, body = share(data, payload.get("generation"))
         respond(status, json.dumps(body).encode("utf-8"))
         return
     # "submit" and "stop" are the answer kinds of ask and review; "approve" is review's Approve
@@ -310,13 +323,16 @@ class BaseHandler(BaseHTTPRequestHandler):
         # The handler class is only ever served by ThreadedServer, typed as BaseServer.
         cast("ThreadedServer", self.server).trust(self.request)
 
-    def _foreign_host(self) -> bool:
-        """Answer 421 and return True unless the request names this listener as its Host.
+    def _foreign_host(self, address: str = "127.0.0.1") -> bool:
+        """Answer 421 and return True unless the Host is `address` and this listener's port.
 
-        A page of another site that rebinds its own name to 127.0.0.1 reaches this port
-        with that name as its Host; the token already stops it, this stops it earlier.
+        A page of another site that rebinds its own name to that address reaches this port
+        with that name as its Host; the secret already stops it, this stops it earlier.
         """
-        if self.headers.get("Host") == f"127.0.0.1:{self.connection.getsockname()[1]}":
+        port = self.connection.getsockname()[1]
+        # A browser leaves HTTP's default port out.
+        expected = address if port == 80 else f"{address}:{port}"
+        if self.headers.get("Host") == expected:
             return False
         self.close_connection = True
         self._respond(421, b'{"error":"misdirected request"}', cors=False)
@@ -413,10 +429,22 @@ class _Handler(BaseHandler):
             return taken
 
         try:
-            _handle_submit_payload(raw, self._respond, deliver, listener.set_progress)
+            _handle_submit_payload(
+                raw, self._respond, deliver, listener.set_progress, share=listener.handle_share
+            )
         finally:
             if taken:
                 listener.answer_acknowledged()
+
+
+class ShareControl(Protocol):
+    """What a listener does with the share of its ask (`share.Share`)."""
+
+    def handle(self, data: dict[str, Any]) -> tuple[int, dict[str, Any]]: ...
+    def end(self) -> None: ...
+
+
+_SHARING_OFF = (409, {"error": "sharing is off"})
 
 
 class LoopbackListener:
@@ -434,6 +462,8 @@ class LoopbackListener:
         self._progress: dict[str, Any] | None = None
         self._last_activity = time.monotonic()
         self._seen = False
+        # The share of this page's ask; None if it cannot be shared.
+        self.share: ShareControl | None = None
         # Port 0 lets the OS pick a free port, which removes the pick-then-race that
         # choosing a port ourselves would introduce.
         self._httpd = _Server(("127.0.0.1", 0), _Handler)
@@ -460,7 +490,19 @@ class LoopbackListener:
             if self._submission is not None:
                 return False
             self._submission = submission
-            return True
+        self._end_share()
+        return True
+
+    def handle_share(
+        self,
+        data: dict[str, Any],
+        generation: object = None,  # noqa: ARG002 - same signature as the session listener
+    ) -> tuple[int, dict[str, Any]]:
+        return _SHARING_OFF if self.share is None else self.share.handle(data)
+
+    def _end_share(self) -> None:
+        if self.share is not None:
+            self.share.end()
 
     def answer_acknowledged(self) -> None:
         """End `wait`: the page got the reply to its answer.
@@ -514,6 +556,7 @@ class LoopbackListener:
         return self._submission
 
     def close(self) -> None:
+        self._end_share()
         self._httpd.server_close()
 
     def __enter__(self) -> LoopbackListener:
@@ -604,7 +647,12 @@ class _SessionHandler(BaseHandler):
         session.note_activity()
 
         _handle_submit_payload(
-            raw, self._respond, session.deliver, session.set_progress, session.handle_live
+            raw,
+            self._respond,
+            session.deliver,
+            session.set_progress,
+            session.handle_live,
+            session.handle_share,
         )
 
 
@@ -665,6 +713,9 @@ class SessionListener:
         self._last_poll = 0.0
         # The live session holding this tab, if any; it holds the claim too.
         self.live: LiveHandler | None = None
+        # The share of the ask on the current page. `publish` keeps it: a live session's
+        # refresh is still the same ask.
+        self.share: ShareControl | None = None
         # Port 0 lets the OS pick a free port, same reasoning as LoopbackListener.
         self._httpd = _SessionServer(("127.0.0.1", 0), _SessionHandler)
         self._httpd.session = self
@@ -699,6 +750,18 @@ class SessionListener:
         if live is None:
             return 409, {"error": "no live session"}
         return live.handle(data)
+
+    def handle_share(self, data: dict[str, Any], generation: object) -> tuple[int, dict[str, Any]]:
+        with self._state_lock:
+            # A tab still showing an older ask must not share the current one.
+            current = generation == self._generation and self._open
+        if not current:
+            return 409, {"error": "no call waits on this page"}
+        return _SHARING_OFF if self.share is None else self.share.handle(data)
+
+    def _end_share(self) -> None:
+        if self.share is not None:
+            self.share.end()
 
     def try_claim(self) -> bool:
         """Claim exclusive use of this session for one call. Never blocks.
@@ -856,6 +919,7 @@ class SessionListener:
         with self._state_lock:
             self._open = False
             self._report = None
+        self._end_share()
 
     def publish(self, build_html: Callable[[int], str]) -> int:
         """Swap in the next question's page, built from the generation it will carry.
@@ -893,6 +957,7 @@ class SessionListener:
         """Record that no call waits on the current page any more."""
         with self._state_lock:
             self._open = False
+        self._end_share()
 
     def status(self) -> dict[str, Any]:
         with self._state_lock:
@@ -930,6 +995,8 @@ class SessionListener:
         with live.lock() if live is not None else nullcontext():
             if not self._store(submission, generation):
                 return False
+            if submission.kind != "live_start":
+                self._end_share()
             if live is not None:
                 live.on_submission(submission)
         return True
@@ -966,6 +1033,7 @@ class SessionListener:
                 return None
 
     def close(self) -> None:
+        self._end_share()
         self._httpd.shutdown()
         self._httpd.server_close()
         forget_rendered_assets(self.asset_base_url)

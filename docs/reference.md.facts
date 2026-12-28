@@ -328,3 +328,54 @@ doc = '[README](../README.md#documentation)'
 kind = 'link'
 source = 'README.md'
 fragment = 'documentation'
+
+[[fact]]
+doc = '''| `--no-share` | No `ask` page offers to share it. See [Sharing](#sharing). | sharing offered |'''
+kind = 'contains'
+source = 'src/text_wall_breaker/config.py'
+pattern = 'share: bool = True'
+
+[[fact]]
+doc = '| `--share-port PORT[-PORT]` | Port, or range of ports, a share listens on. See [Sharing](#sharing). | `18650-18659` |'
+kind = 'run'
+command = 'uv run text-wall-breaker-mcp --help'
+pattern = '--share-port PORT\[-PORT\]\s+port[\s\S]*?\(default:\s+18650-18659\)'
+
+[[fact]]
+doc = '''[Sharing an ask](ask-tool.md#sharing-an-ask)'''
+kind = 'contains'
+source = 'docs/ask-tool.md'
+pattern = '## Sharing an ask'
+
+[[fact]]
+doc = '''10.0.0.0/8, 172.16.0.0/12,
+192.168.0.0/16 or 100.64.0.0/10'''
+kind = 'contains'
+source = 'src/text_wall_breaker/address.py'
+pattern = '"10\.0\.0\.0/8", "172\.16\.0\.0/12", "192\.168\.0\.0/16", "100\.64\.0\.0/10"'
+
+[[fact]]
+doc = '''first free port of 18650 to 18659'''
+kind = 'contains'
+source = 'src/text_wall_breaker/config.py'
+pattern = 'share_ports: tuple\[int, int\] = \(18650, 18659\)'
+
+[[fact]]
+doc = '''`--share-port` takes one port (`18650`) or another range (`18700-18709`) within 1 to 65535'''
+kind = 'contains'
+source = 'src/text_wall_breaker/config.py'
+pattern = '1 <= low <= high <= 65535'
+
+[[fact]]
+doc = '''`--no-share` switches sharing off'''
+kind = 'contains'
+source = 'src/text_wall_breaker/config.py'
+pattern = '"--no-share"'
+
+[[exempt]]
+doc = '''sudo ufw allow from 192.168.0.0/16 to any port 18650:18659 proto tcp'''
+reason = 'third-party tool: ufw'
+
+[[exempt]]
+doc = '''With `ufw`'''
+reason = 'third-party tool: ufw'

@@ -50,6 +50,8 @@ __FREE_TEXT__
   // below is then a no-op.
   var STATUS_URL = __STATUS_URL__;
   var GENERATION = __GENERATION__;
+  // A share's page (ADR 0011): read by a guest, who answers and stops nothing.
+  var GUEST = __GUEST__;
 
   // Any image (a gallery thumbnail or one in an option/question body) expands full-size
   // on click, a thumbnail is otherwise too small to actually compare against another.
@@ -381,6 +383,7 @@ __FREE_TEXT__
   }
 
   async function send(kind, data) {
+    if (!SUBMIT_URL) return false;
     var payload = { kind: kind, data: data, generation: GENERATION };
     if ((kind === 'submit' || kind === 'stop') && window.twbAsk.onSend) window.twbAsk.onSend();
     try {
@@ -435,7 +438,7 @@ __FREE_TEXT__
   form.addEventListener('submit', async function (event) {
     event.preventDefault();
     if (stopping) { stopSend.click(); return; }
-    if (submitBtn.disabled) return;
+    if (submitBtn.disabled || GUEST) return;
     var data = collect();
     freeze('Sending\u2026');
     if (await send('submit', data)) {
@@ -499,6 +502,7 @@ __LIGHTBOX_SCRIPT__
 __LIVE_SCRIPT__
 __ANSWERED_SCRIPT__
 __EXPORT_SCRIPT__
+__SHARE_SCRIPT__
 __SAMPLES_SCRIPT__
 __MERMAID__
 </body>
