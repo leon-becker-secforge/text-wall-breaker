@@ -6,6 +6,8 @@
 :root[data-theme="dark"] { --twb-guest: #b79bff; --twb-guest-bg: #2a2438; }
 .twb-guest #twb-stop, .twb-guest #twb-stop-undo, .twb-guest #twb-stop-send,
 .twb-guest #twb-submit { display: none; }
+/* No room beside the name field; the disabled Send advice says what is missing. */
+.twb-guest #twb-status { display: none; }
 .twb-guest-intro { border: 1px solid var(--twb-guest); background: var(--twb-guest-bg);
   border-radius: 8px; padding: 9px 13px; margin: 0 0 16px; font-size: 0.9em; }
 #twb-guest-name { margin-right: auto; font: inherit; font-size: 0.9em; height: 34px;
