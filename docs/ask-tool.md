@@ -180,6 +180,8 @@ to act on the answers and to ask in the chat how to go on.
 A stopped or abandoned `ask` returns `resume` if anything was entered. Passing it to a new
 `ask` reopens the page with those answers filled in. The server keeps them for an hour, for
 the last 20 such asks, and only while it runs. Each `resume` works once, unless its page never reached a browser.
+The reopened page still shows the advice a guest had sent; the result that offers `resume`
+does not say so.
 
 More keys can appear. In `answers`, an entry the user moved past without entering anything has
 `"skipped": true`. `id` is in an answer whose question was given an `id`. `hint`
@@ -230,9 +232,15 @@ the page names a path on the user's machine.
 
 The advice appears on the user's page without a reload, beside their own answer: the
 guest's name on each option they chose, and their text below the free-text box, as plain
-text. Nothing the user entered changes. The tab's icon and title change until the user
-returns to the page. The result does not mention the guest or the advice, and the question
-history does not record it.
+text. Its arrival changes nothing the user entered. The tab's icon and title change until
+the user returns to the page. The result does not mention the guest or the advice, and the
+question history does not record it.
+
+Each row of advice has a Take over button for its question. It sets the user's picks or
+ranking to the guest's, where the guest gave one, and adds the guest's text to the user's as
+a new paragraph, without the guest's name. "taken over" then stands in the button's place,
+also after a reload and on a resumed `ask`, so one piece of advice is taken over once per
+question. What was taken over counts as the user's own answer.
 
 The first advice closes the share, and the guest's page says that it arrived. Another page
 with the link open says that the share has closed. The share also closes on Stop sharing
