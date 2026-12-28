@@ -199,16 +199,28 @@ def render_inline(text: str, *, asset_base_url: str | None = None) -> str:
 _MAX_NESTING = 8
 
 
+# What is left as typed of a link to a local file that is no valid link, such as one around
+# an image or with a space in its path.
+_LOCAL_TARGET = re.compile(r"\]\(\s*+<?file:(?:[^()\n]|\([^()\n]*\))*+\)", re.IGNORECASE)
+
+
+def _literal(text: str) -> str:
+    """Return `text` escaped, on a guest's page without the path of a link in it."""
+    if _shared_image.get() is not None:
+        text = _LOCAL_TARGET.sub("]", text)
+    return _escape(text)
+
+
 def _inline(text: str, asset_base_url: str | None, depth: int) -> str:
     if depth > _MAX_NESTING:
-        return _escape(text)
+        return _literal(text)
     out: list[str] = []
     pos = 0
     for match in _INLINE.finditer(text):
-        out.append(_escape(text[pos : match.start()]))
+        out.append(_literal(text[pos : match.start()]))
         out.append(_render_match(match, asset_base_url, depth + 1))
         pos = match.end()
-    out.append(_escape(text[pos:]))
+    out.append(_literal(text[pos:]))
     return "".join(out)
 
 

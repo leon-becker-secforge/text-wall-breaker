@@ -46,6 +46,11 @@ _SELECTOR = re.compile(f"[{_SELECTORS}]")
 # A long run of these could spell out bytes.
 _JOINING_RUN = re.compile(f"[{_JOINERS}{_SELECTORS}]+")
 
+# Beside the page's own words, one of these would read as said by the page or the agent.
+_RESERVED_NAMES = frozenset(
+    ("agent", "theagent", "operator", "you", "recommended", "claude", "claudecode")
+)
+
 # What the guest's page makes up to tell its own messages from another guest's.
 _GUEST_KEY = re.compile(r"[0-9a-f]{32}")
 
@@ -179,6 +184,10 @@ def _name(payload: dict[str, Any]) -> str:
         raise InvalidAdvice("Enter your name first.")
     if len(name) > NAME_MAX:
         raise InvalidAdvice(f"The name is longer than {NAME_MAX} characters.")
+    # NFKD: also in full-width letters or with accents.
+    letters = "".join(c for c in unicodedata.normalize("NFKD", name) if c.isalnum())
+    if letters.casefold() in _RESERVED_NAMES:
+        raise InvalidAdvice(f"Choose another name: {name} could be mistaken for the page's words.")
     return name
 
 

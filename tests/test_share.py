@@ -722,6 +722,35 @@ def _raw_advice(link: str, body: bytes) -> Reply:
 
 
 @pytest.mark.parametrize(
+    "name", ["Agent", " c l a u d e ", "RECOMMENDED", "You.", "\uff39\uff4f\uff55"]
+)
+def test_a_name_that_poses_as_the_page_is_refused(operator, name):
+    """A chip "Recommended" on an option would read as the agent's recommendation."""
+    page = operator()
+    link = page.share("start", address="127.0.0.1")["link"]
+    reply = _advise(link, {"selected": ["redis"]}, name=name)
+    assert reply.status == 400
+    assert "another name" in json.loads(reply.body)["error"]
+    assert _advise(link, {"selected": ["redis"]}, name="Claudette Young").status == 200
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        "[![](file:///a.png)](file:///home/u/secret(1).txt)",
+        "[notes](file:///home/u/my secret.txt)",
+        "[a [b] c](FILE:///home/u/secret.txt)",
+    ],
+)
+def test_a_link_to_a_local_file_that_does_not_parse_names_no_path(operator, label):
+    request = AskRequest(question=f"Read {label}?", options=[Option(label=label)])
+    page = operator(request)
+    guest = fetch(page.share("start", address="127.0.0.1")["link"]).body.decode()
+    assert "secret" in page.html
+    assert "secret" not in guest
+
+
+@pytest.mark.parametrize(
     "body",
     [
         {"name": "  ", "answers": [{"selected": ["redis"]}]},
