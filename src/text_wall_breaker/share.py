@@ -95,6 +95,14 @@ class _ShareServer(ThreadedServer):
 
 
 class _ShareHandler(BaseHandler):
+    server_version = "server"
+
+    # What the base class answers by itself, such as 501 for a method with no do_*, comes
+    # with a page and reason that tell the server apart.
+    def send_error(self, code: int, message: str | None = None, explain: str | None = None) -> None:  # noqa: ARG002 - signature fixed by BaseHTTPRequestHandler
+        self.close_connection = True
+        self._respond(code, cors=False)
+
     @property
     def listener(self) -> _ShareListener:
         # cast: the handler class is only ever served by _ShareServer, typed as BaseServer.

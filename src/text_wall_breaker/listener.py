@@ -334,6 +334,8 @@ class _Server(ThreadedServer):
 
 class BaseHandler(BaseHTTPRequestHandler):
     server_version = "text-wall-breaker/1"
+    # The default names the Python version, a list of its flaws to whoever asks.
+    sys_version = ""
     # Socket timeout: an idle connection is dropped instead of holding its thread.
     timeout = 10
 

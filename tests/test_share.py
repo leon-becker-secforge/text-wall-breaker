@@ -318,6 +318,40 @@ def test_a_request_without_the_secret_or_for_another_host_is_refused(operator):
     assert _raw(link, path, host=f"127.0.0.1:{port + 1}") == 421
 
 
+def _whole_reply(url: str, method: str) -> tuple[str, str, str]:
+    """Return the status, the head and the body of what `url` answers to `method`."""
+    parts = urlsplit(url)
+    with socket.create_connection((parts.hostname, parts.port), timeout=5) as conn:
+        head = f"{method} {parts.path} HTTP/1.1\r\nHost: {parts.netloc}\r\n"
+        conn.sendall(f"{head}Connection: close\r\n\r\n".encode())
+        reply = conn.makefile("rb").read().decode("latin-1")
+    head, _, body = reply.partition("\r\n\r\n")
+    return head.split()[1], head, body
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "status"),
+    [
+        ("GET", "wrong", "403"),
+        ("HEAD", "right", "501"),
+        ("OPTIONS", "right", "501"),
+        ("PUT", "wrong", "501"),
+        ("BREW", "right", "501"),
+    ],
+)
+def test_a_refusal_tells_nothing_of_what_serves_the_share(operator, method, path, status):
+    link = operator().share("start", address="127.0.0.1")["link"]
+    url = link if path == "right" else link + "0"
+    got, head, body = _whole_reply(url, method)
+    assert (got, body) == (status, "")
+    assert "Python" not in head and "text-wall-breaker" not in head
+
+
+def test_the_operators_listener_does_not_announce_the_python_version(operator):
+    _, head, _ = _whole_reply(operator().submit_url, "GET")
+    assert "Python" not in head
+
+
 def test_a_share_offers_no_way_to_answer_or_stop_the_ask(operator):
     page = operator()
     link = page.share("start", address="127.0.0.1")["link"]
