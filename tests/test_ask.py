@@ -812,6 +812,12 @@ def test_an_ask_with_nothing_entered_has_no_resume_id(browser):
     assert run_ask(AskRequest(question="q", options=_a_b())) == _BARE_STOP
 
 
+def test_rank_on_a_single_question_is_refused_and_says_where_it_goes():
+    options = [Option(label="A"), Option(label="B")]
+    with pytest.raises(ValueError, match=r"rank .* `questions`"):
+        AskRequest(question="q", options=options, rank=True)  # ty: ignore[unknown-argument]
+
+
 @pytest.mark.parametrize("extra", [{"question": "q"}, {"live": True}, {"project": "."}])
 def test_resume_takes_nothing_else(extra):
     with pytest.raises(InvalidAsk, match="takes nothing else"):

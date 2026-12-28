@@ -109,8 +109,6 @@ def _ask_schema() -> dict[str, Any]:
     schema = AskRequest.model_json_schema()
     for key in _ASK_KEYS_LEFT_OUT:
         del schema["properties"][key]
-    for each in (schema, *schema["$defs"].values()):
-        each["additionalProperties"] = False
     schema["title"] = "ask"
     schema["description"] = "Set either question (with options) or questions."
     return schema
@@ -136,7 +134,7 @@ def _ask(args: argparse.Namespace) -> dict[str, Any]:
     for key, reason in _ASK_KEYS_LEFT_OUT.items():
         if isinstance(data, dict) and key in data:
             raise InvalidInput(f"{source}: {key} {reason}")
-    request = _checked(partial(AskRequest.model_validate, data, extra="forbid"), source)
+    request = _checked(partial(AskRequest.model_validate, data), source)
     if args.agent is not None:
         request.agent = args.agent
     result = run_ask(request, own_tab=True)

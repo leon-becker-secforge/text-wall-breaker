@@ -169,6 +169,8 @@ def test_ask_schema_matches_the_agreed_shape():
         ({"question": "q", "questions": [{"question": "a"}]}, "not both"),
         ({"questions": []}, "questions is empty"),
         ({"questions": [{"question": " "}]}, r"questions\[0\]: question is empty"),
+        ({"questions": [{"question": "q", "multiselect": True}]}, "multiselect"),
+        ({"question": "q", "options": [{"label": "a", "caveats": "b"}]}, "caveats"),
     ],
 )
 def test_an_unanswerable_call_fails_before_a_page_is_opened(arguments, match):

@@ -165,7 +165,7 @@ def _entry(call: _Call) -> Entry | None:
     if arguments.get("resume"):
         return None
     asked_at = datetime.fromisoformat(call.time)
-    request = AskRequest.model_validate(arguments).validated()
+    request = AskRequest.model_validate(arguments, extra="ignore").validated()
     if asked_at.tzinfo is None:
         return None
     outcome = _outcome(result)

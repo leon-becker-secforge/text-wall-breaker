@@ -38,7 +38,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Annotated, Any, cast
 
-from pydantic import BaseModel, Field, PrivateAttr, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, model_validator
 
 from . import config, history
 from .advice import Advice, Choice, Choices, read_advice, still_offered
@@ -106,6 +106,9 @@ CAVEAT_MAX_CHARS = 160
 
 class Option(BaseModel):
     """One choice on the page."""
+
+    # A misnamed field must fail the call, not vanish from the page.
+    model_config = ConfigDict(extra="forbid")
 
     id: Annotated[
         str | None,
@@ -184,6 +187,8 @@ _OPTIONS_JSON_IN_TEXT = re.compile(r'"(?:options|label|questions)"\s*:')
 
 class Question(BaseModel):
     """One question on a page: the single-question shape, reused for `questions`."""
+
+    model_config = ConfigDict(extra="forbid")
 
     id: Annotated[
         str | None,
@@ -325,6 +330,8 @@ class AskRequest(BaseModel):
     than a generalisation of the single-question one.
     """
 
+    model_config = ConfigDict(extra="forbid")
+
     question: Annotated[
         str, Field(description="The question, as Markdown. Leave unset when `questions` is used.")
     ] = ""
@@ -374,6 +381,13 @@ class AskRequest(BaseModel):
     _reached: int = PrivateAttr(default=0)
     # What guests sent to a share of this ask. Never part of the result or the history.
     _advice: list[Advice] = PrivateAttr(default_factory=list)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _place_rank(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "rank" in data:
+            raise ValueError("rank belongs to a question in `questions`, also for only one")
+        return data
 
     @model_validator(mode="after")
     def _fold_header_into_single_question(self) -> AskRequest:

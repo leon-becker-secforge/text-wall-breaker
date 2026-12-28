@@ -340,6 +340,12 @@ def test_import_reads_a_call_and_its_answer(importing):
     assert entry.questions[0]["answer"] == {"selected": ["a"]}
 
 
+def test_import_reads_a_call_with_a_field_that_an_option_no_longer_has(importing):
+    asked = {"question": "Which?", "options": [{"id": "a", "label": "A", "colour": "red"}]}
+    done = importing(_call("t1", asked), _result("t1", {"selected": ["a"]}))
+    assert done["imported"] == 1
+
+
 def test_import_follows_an_answer_that_came_later(importing):
     """A call past the client's limit answers through a notification, a live one through `live`."""
     note = "<task-id>k1</task-id> done <result>{}</result>"

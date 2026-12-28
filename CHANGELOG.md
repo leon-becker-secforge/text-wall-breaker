@@ -27,6 +27,12 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
 - `--share-port` sets the port or range a share listens on (default: 18650 to 18659),
   `--no-share` switches sharing off.
 
+### Changed
+
+- `ask`: an unknown field on a question or an option is an error, as it already was beside
+  them. It used to be dropped without a word. `rank` on a single question says that it belongs
+  in `questions`.
+
 ### Fixed
 
 - An option whose label shows no text, such as a link without any, is named "option" for

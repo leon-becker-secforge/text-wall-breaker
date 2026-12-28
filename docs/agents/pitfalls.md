@@ -17,7 +17,5 @@ Costly traps met in this project. Subject first; read the lines that concern you
   (share-ask 02, 06)
 - **Test of a live page**: after the agent replaces the question, wait for the new option's
   text before answering. For a page that loads in a kept tab, pass `reused=True`. (share-ask 08)
-- **Ranking in a test**: put `rank` on a question in `questions`. On a single `question` it is
-  dropped without an error. (share-ask 04)
 - **`uv run` on a machine without Python 3.15**: set `UV_PYTHON=3.13`, else it rebuilds `.venv`
   with a downloaded 3.15. (share-ask)

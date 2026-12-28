@@ -32,12 +32,6 @@ kind = 'contains'
 source = 'tests/test_browser.py'
 pattern = '''reused: bool = False'''
 
-[[fact]]
-doc = '''put `rank` on a question in `questions`. On a single `question`'''
-kind = 'contains'
-source = 'src/text_wall_breaker/ask.py'
-pattern = '''"Questions only: the user ranks'''
-
 [[exempt]]
 doc = '''**`uv run` on a machine'''
 reason = 'third-party tool: uv'
