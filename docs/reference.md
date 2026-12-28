@@ -81,6 +81,8 @@ checks above do. `text-wall-breaker-mcp --help` lists them.
 | `--log-level LEVEL` | `debug`, `info`, `warning`, `error`, `critical`, or `off` for no log file. See [Log file](#log-file). | `info` |
 | `--no-glossary` | Don't define the project's glossary terms on `ask` pages. See [Glossary hints](ask-tool.md#glossary-hints). | glossary on |
 | `--no-history` | Don't record `ask` questions and answers. See [Question history](#question-history). | recorded |
+| `--no-share` | No `ask` page offers to share it. See [Sharing](#sharing). | sharing offered |
+| `--share-port PORT[-PORT]` | Port, or range of ports, a share listens on. See [Sharing](#sharing). | `18650-18659` |
 | `--no-mermaid` | Don't draw mermaid diagrams: a mermaid fence shows as a code block, and no page loads the renderer from jsDelivr. See [Markdown subset](markdown-subset.md). | diagrams on, loaded from jsDelivr |
 
 With `claude mcp add`, everything after `--` is the server's command line:
@@ -139,6 +141,23 @@ The text colour on top of the accent (e.g. the submit button's label) and the ti
 behind a selected option are derived from the colour given, not configured separately.
 A value that isn't a hex colour makes the server refuse to start, rather than open
 pages that silently ignore it.
+
+### Sharing
+
+The user can open an `ask` page to one guest on the local network, see
+[Sharing an ask](ask-tool.md#sharing-an-ask). Such a share listens only while it is open, on
+one address: that of the default route, and only if it lies in 10.0.0.0/8, 172.16.0.0/12,
+192.168.0.0/16 or 100.64.0.0/10. It takes the first free port of 18650 to 18659.
+`--share-port` takes one port (`18650`) or another range (`18700-18709`) within 1 to 65535,
+low end first. It is plain HTTP: whoever can intercept the network's traffic can read the
+shared ask. `--no-share` switches sharing off.
+
+A firewall that blocks incoming connections has to let the range through. With `ufw`, for a
+network in 192.168.0.0/16:
+
+```bash
+sudo ufw allow from 192.168.0.0/16 to any port 18650:18659 proto tcp
+```
 
 ### Log file
 

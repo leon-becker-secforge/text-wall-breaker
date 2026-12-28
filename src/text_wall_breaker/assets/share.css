@@ -1,0 +1,46 @@
+/* The share button beside the export button and the popover it opens (assets/share.js). */
+:root { --twb-share-note: #fdf3e6; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --twb-share-note: #33280f; } }
+:root[data-theme="dark"] { --twb-share-note: #33280f; }
+.twb-origin { padding-right: 108px; }
+.twb-header, .twb-progress { margin-right: 108px; }
+#twb-share-btn { position: absolute; top: -4px; right: 68px; width: 30px; height: 30px; padding: 0;
+  border: none; background: transparent; color: var(--ntw-fg-muted); border-radius: 999px;
+  cursor: pointer; display: flex; align-items: center; justify-content: center; }
+#twb-share-btn:hover, #twb-share-btn[aria-expanded="true"] { background: var(--ntw-border);
+  color: var(--ntw-fg); }
+#twb-share-btn svg { width: 18px; height: 18px; }
+#twb-share-btn.twb-shared { color: var(--ntw-accent); }
+#twb-share-btn.twb-shared::after { content: ""; position: absolute; top: 3px; right: 3px; width: 8px;
+  height: 8px; border-radius: 50%; background: var(--ntw-accent); border: 2px solid var(--ntw-bg); }
+main.twb-answered #twb-share-btn, main.twb-answered #twb-share { display: none; }
+#twb-share { position: absolute; top: 34px; right: 0; z-index: 30;
+  width: min(400px, calc(100vw - 32px)); box-sizing: border-box; padding: 14px 16px;
+  border: 1px solid var(--ntw-border); border-radius: 8px; background: var(--ntw-bg-elevated);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35); }
+#twb-share[hidden] { display: none; }
+#twb-share p { margin: 6px 0; color: var(--ntw-fg-muted); font-size: 0.88em; }
+#twb-share .twb-share-note { border-left: 3px solid var(--ntw-warning); padding: 4px 10px;
+  margin: 10px 0; font-size: 0.86em; background: var(--twb-share-note); }
+#twb-share .twb-share-error { border-left-color: var(--ntw-danger); }
+#twb-share .twb-share-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  justify-content: flex-end; margin-top: 10px; }
+#twb-share .twb-share-address { display: flex; gap: 8px; align-items: center; margin: 4px 0;
+  font-size: 0.9em; }
+#twb-share .twb-share-address input { appearance: none; width: 16px; height: 16px; margin: 0;
+  flex: none; border: 2px solid var(--ntw-fg-muted); border-radius: 50%; }
+#twb-share .twb-share-address input:checked { border-color: var(--ntw-accent);
+  background: radial-gradient(var(--ntw-accent) 0 4px, transparent 4.5px); }
+#twb-share .twb-share-address input:focus-visible { outline: 2px solid var(--ntw-accent);
+  outline-offset: 2px; }
+#twb-share .twb-share-link { flex: 1; min-width: 0; font: 0.8em var(--twb-font-mono); padding: 6px 8px;
+  border: 1px solid var(--ntw-border); border-radius: 6px; background: var(--ntw-bg);
+  color: var(--ntw-fg); }
+#twb-share button { height: 30px; border-radius: 6px; padding: 0 12px; cursor: pointer;
+  font-family: var(--twb-font-mono); font-size: 0.8em; border: 1px solid var(--ntw-fg-muted);
+  background: transparent; color: var(--ntw-fg); white-space: nowrap; }
+#twb-share button:hover { background: var(--twb-btn-tint); }
+#twb-share button.primary { border-color: var(--ntw-accent); background: var(--ntw-accent);
+  color: var(--ntw-accent-contrast); }
+#twb-share button.primary:hover { filter: brightness(0.9); }
+#twb-share button.warn { border-color: var(--ntw-warning); color: var(--ntw-warning); }

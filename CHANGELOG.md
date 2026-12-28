@@ -5,6 +5,15 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 
+### Added
+
+- Sharing: every `ask` page has a Share button. After you confirm, one person on your local
+  network can open the link and read the ask. The connection is not encrypted. Stop sharing,
+  or the end of the ask, closes the port. See
+  [the `ask` tool](docs/ask-tool.md#sharing-an-ask).
+- `--share-port` sets the port or range a share listens on (default: 18650 to 18659),
+  `--no-share` switches sharing off.
+
 ## [0.29.0] - 2026-12-27
 
 Includes everything listed under 0.28.0, which was tagged but has no published release: the

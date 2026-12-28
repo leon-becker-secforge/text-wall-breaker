@@ -10,7 +10,8 @@ from __future__ import annotations
 import os
 import shutil
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -27,13 +28,16 @@ from selenium.webdriver.remote.webelement import WebElement
 from support import DIFF, git, wait_until
 
 from text_wall_breaker import ask as ask_module
+from text_wall_breaker import config
 from text_wall_breaker import review as review_module
 from text_wall_breaker import show as show_module
 from text_wall_breaker.ask import AskRequest, Option, Question, run_ask
+from text_wall_breaker.config import Config
 from text_wall_breaker.listener import SessionListener
 from text_wall_breaker.live import LiveSession, RepoSource, load_repo
 from text_wall_breaker.live_ask import LiveAsk
 from text_wall_breaker.live_common import LiveCall
+from text_wall_breaker.page import read_saved_theme, save_theme
 from text_wall_breaker.review import Page, ReviewRequest, build_live_html
 from text_wall_breaker.session import LiveTarget, live_for
 from text_wall_breaker.show import ShowRequest, run_show
@@ -662,3 +666,131 @@ def test_acknowledge_is_reported_and_changes_the_tab_icon(tab, firefox):
     page.click("#twb-ack")
     assert page.result() == {"acknowledged": True}
     wait_until(lambda: firefox.execute_script(icon) != before)
+
+
+# ---- sharing
+
+
+@pytest.fixture
+def guest(firefox):
+    """Open a share's link in a second window; the operator's stays where it is."""
+    operator = firefox.current_window_handle
+
+    @contextmanager
+    def open_link(link: str) -> Generator[Tab]:
+        firefox.switch_to.new_window("window")
+        try:
+            firefox.get(link)
+            yield Tab(firefox, dict)
+        finally:
+            firefox.close()
+            firefox.switch_to.window(operator)
+
+    return open_link
+
+
+def _visible(page: Tab, selector: str) -> list[str]:
+    """Return the ids of the matches that are shown."""
+    return [
+        str(match.get_attribute("id"))
+        for match in page._driver.find_elements(By.CSS_SELECTOR, selector)
+        if match.is_displayed()
+    ]
+
+
+def _confirm_share(page: Tab) -> str:
+    page.click("#twb-share-btn")
+    page.click("#twb-share button.primary")
+    return page.value("#twb-share .twb-share-link")
+
+
+@pytest.mark.parametrize("own_tab", [True, False])
+def test_the_operator_shares_an_ask_and_stops_again(tab, own_tab):
+    request = AskRequest(question="Q?", options=_options("Yes", "No"))
+    page = tab(lambda: run_ask(request, own_tab=own_tab))
+    page.click("#twb-share-btn")
+    page.wait_for_text("#twb-share", "not encrypted")
+    assert "whole chat" not in page.find("#twb-share").text
+    page.click("#twb-share button.primary")
+    link = page.value("#twb-share .twb-share-link")
+    assert link.startswith("http://127.0.0.1:")
+    page.click("#twb-share .twb-share-row button.primary")
+    page.wait_for_text("#twb-share .twb-share-row button.primary", "Copied")
+    page.reload()
+    page.find("#twb-share-btn.twb-shared")
+    page.click("#twb-share-btn")
+    assert page.value("#twb-share .twb-share-link") == link
+    page.click("#twb-share button.warn")
+    page.wait_for_text("#twb-share", "Share this question")
+    assert not _visible(page, "#twb-share-btn.twb-shared")
+
+
+def test_a_guest_reads_the_ask_from_the_operators_question_and_can_change_nothing(tab, guest):
+    save_theme("light")
+    request = AskRequest(
+        header="Settled: our own servers.",
+        questions=[
+            Question(question="One?", options=_options("Yes", "No")),
+            Question(question="Two?", options=_options("Up", "Down")),
+            Question(question="Three?"),
+        ],
+    )
+    page = tab(lambda: run_ask(request))
+    page.click("#twb-next")
+    link = _confirm_share(page)
+    with guest(link) as other:
+        other.wait_for_text("#twb-progress-label", "Question 2 of 3")
+        assert "our own servers" in other.find("main").text
+        controls = "#twb-stop, #twb-share-btn, #twb-export-btn, #twb-submit, .twb-live-ask"
+        assert _visible(other, controls) == []
+        other.click("#twb-next")
+        other.wait_for_text("#twb-progress-label", "Question 3 of 3")
+        other.type("#twb-free-text-2", Keys.CONTROL + Keys.ENTER)
+        assert _visible(other, "#twb-next, #twb-fallback") == []
+        other.click("#twb-theme")
+    assert read_saved_theme() == "light"
+    page.click("#twb-next")
+    page.click("#twb-next")
+    assert len(page.result()["answers"]) == 3
+
+
+def test_a_guest_cannot_send_a_single_question(tab, guest):
+    page = tab(lambda: run_ask(AskRequest(question="Q?", options=_options("Yes", "No"))))
+    link = _confirm_share(page)
+    with guest(link) as other:
+        other.click('input[data-option-id="1"]')
+        other.type("#twb-free-text", Keys.CONTROL + Keys.ENTER)
+        assert _visible(other, "#twb-stop, #twb-submit, #twb-fallback") == []
+        assert other.find("#twb-free-text").get_attribute("readonly") is None
+    page.click('input[data-option-id="2"]')
+    page.click("#twb-submit")
+    assert page.result()["selected"] == ["2"]
+
+
+def test_the_share_dialog_of_a_live_session_says_the_guest_sees_the_chat(tab):
+    request = AskRequest(question="Q?", options=_options("Yes", "No"), live=True)
+    page = tab(lambda: run_ask(request))
+    page.click("#twb-share-btn")
+    page.wait_for_text("#twb-share", "whole chat")
+    _listener(_session(page)).close()
+
+
+def test_show_review_and_no_share_pages_have_no_share_button(tab, monkeypatch):
+    """Takes three seconds: each answered page asks for the next one once a second."""
+    shown = tab(lambda: run_show(ShowRequest(content="# R", wait_for_acknowledge=True)))
+    shown.find("#twb-ack")
+    assert _visible(shown, "#twb-share-btn") == []
+    shown.click("#twb-ack")
+    shown.result()
+    # The same tab picks the next page up by itself.
+    reviewed = tab(lambda: review_module.run_review(_review(DIFF)), reused=True)
+    reviewed.wait_for_text("#twb-submit", "Approve")
+    assert _visible(reviewed, "#twb-share-btn") == []
+    reviewed.click("#twb-submit")
+    reviewed.result()
+    monkeypatch.setattr(config, "current", Config(share=False))
+    asked = tab(lambda: run_ask(AskRequest(question="Q?")), reused=True)
+    asked.type("#twb-free-text", "x")
+    assert _visible(asked, "#twb-share-btn") == []
+    asked.click("#twb-submit")
+    asked.result()

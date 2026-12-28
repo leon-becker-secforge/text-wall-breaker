@@ -418,3 +418,21 @@ extract = '--[a-z][a-z-]+'
 [[surface.ignore]]
 item = '--help'
 reason = 'argparse built-in'
+
+[[fact]]
+doc = '`--share-port` and `--no-share` work here too'
+kind = 'run'
+command = 'uv run text-wall-breaker ask --help'
+pattern = '--no-share[\s\S]*--share-port'
+
+[[fact]]
+doc = '`--no-mermaid`, `--no-history`, `--no-share`, `--share-port`'
+kind = 'run'
+command = 'uv run text-wall-breaker show --help'
+pattern = '--no-share[\s\S]*--share-port'
+
+[[fact]]
+doc = '''[Sharing an ask](ask-tool.md#sharing-an-ask)'''
+kind = 'contains'
+source = 'docs/ask-tool.md'
+pattern = '## Sharing an ask'

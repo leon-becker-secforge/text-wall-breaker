@@ -499,3 +499,22 @@ extract = '`\w+`'
 name = 'ask result keys'
 command = 'uv run python scripts/tool_surface.py result ask'
 extract = '`\w+`'
+
+[[fact]]
+doc = '''## Sharing an ask'''
+kind = 'contains'
+source = 'src/text_wall_breaker/assets/share.js'
+pattern = 'Share this question'
+
+[[fact]]
+doc = '''`show` and `review` pages have
+none'''
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = 'share = config\.current\.share and not guest'
+
+[[fact]]
+doc = '''[`--no-share`](reference.md#sharing)'''
+kind = 'contains'
+source = 'src/text_wall_breaker/config.py'
+pattern = '"--no-share"'

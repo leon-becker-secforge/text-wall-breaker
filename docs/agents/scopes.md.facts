@@ -233,3 +233,15 @@ reason = 'examples from the commit history'
 name = 'modules'
 command = 'ls src/text_wall_breaker'
 extract = '\b[a-z][a-z_]*\.py\b'
+
+[[fact]]
+doc = '''`share.py`'''
+kind = 'contains'
+source = 'src/text_wall_breaker/share.py'
+pattern = 'class Share:'
+
+[[fact]]
+doc = '''`address.py`'''
+kind = 'contains'
+source = 'src/text_wall_breaker/address.py'
+pattern = 'def offered_addresses'

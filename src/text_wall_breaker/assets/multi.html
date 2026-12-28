@@ -60,6 +60,8 @@ __STEPS__
   // below is then a no-op.
   var STATUS_URL = __STATUS_URL__;
   var GENERATION = __GENERATION__;
+  // A share's page (ADR 0011): read by a guest, who answers and stops nothing.
+  var GUEST = __GUEST__;
 
   // Any image (a gallery thumbnail or one in an option/question body) expands full-size
   // on click, a thumbnail is otherwise too small to actually compare against another.
@@ -400,6 +402,8 @@ __STEPS__
                                : (skipping ? 'Skip' : 'Next');
     nextBtn.disabled = false;
     nextBtn.classList.toggle('twb-skip', skipping);
+    // The last step's button sends, which a guest does not.
+    nextBtn.hidden = GUEST && last;
     reportProgress();
     keep();
   }
@@ -596,6 +600,7 @@ __STEPS__
   }
 
   async function send(kind, data) {
+    if (!SUBMIT_URL) return false;
     var payload = { kind: kind, data: data, generation: GENERATION };
     try {
       var res = await fetch(SUBMIT_URL, {
@@ -713,6 +718,7 @@ __STEPS__
     // The second click of a double click would skip the next question unseen, or send.
     if (nextBtn.disabled || event.detail > 1) return;
     if (current < STEP_COUNT - 1) { goTo(current + 1); return; }
+    if (GUEST) return;
     var data = collect();
     freeze('Sending\u2026');
     if (await send('submit', data)) {
@@ -782,6 +788,7 @@ __STEPS__
     // showStep counts the view again.
     visits[current] -= 1;
   }
+  current = __START__;
   var kept = draft.load();
   if (kept) restore(kept);
   showStep(current);
@@ -809,6 +816,7 @@ __LIGHTBOX_SCRIPT__
 __LIVE_SCRIPT__
 __ANSWERED_SCRIPT__
 __EXPORT_SCRIPT__
+__SHARE_SCRIPT__
 __SAMPLES_SCRIPT__
 __MERMAID__
 </body>

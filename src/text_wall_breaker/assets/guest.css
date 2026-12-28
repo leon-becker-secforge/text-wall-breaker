@@ -1,0 +1,3 @@
+/* The guest's page of a shared ask: nothing that answers or stops the ask. */
+.twb-guest #twb-stop, .twb-guest #twb-stop-undo, .twb-guest #twb-stop-send,
+.twb-guest #twb-submit { display: none; }

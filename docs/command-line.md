@@ -60,6 +60,9 @@ JSON
 editor. An unknown key is an error, so a typo does not go unnoticed. `live` and `resume`
 work only in the MCP server. `--agent` replaces an `agent` in the file.
 
+The page of a command's `ask` can be shared with a guest like the server's, see
+[Sharing an ask](ask-tool.md#sharing-an-ask). `--share-port` and `--no-share` work here too.
+
 ## `show`
 
 ```bash
@@ -129,7 +132,7 @@ page or were not understood. Deleting an entry does not change the transcripts.
 Except on `history`, `--agent NAME` says who is asking, in the [origin line](how-a-call-works.md#the-origin-line).
 `show` and `review` take `--title TEXT` for the browser tab (default: `text-wall-breaker`). The server's
 [options](reference.md#options) (`--opener`, `--accent`, `--log-level`, `--no-glossary`,
-`--no-mermaid`, `--no-history`) go after the command's name. The command writes to the same [log file](reference.md#log-file)
+`--no-mermaid`, `--no-history`, `--no-share`, `--share-port`) go after the command's name. The command writes to the same [log file](reference.md#log-file)
 as the server.
 
 ## Waiting

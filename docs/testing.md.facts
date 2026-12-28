@@ -209,3 +209,9 @@ reason = 'an environment variable of the operating system'
 [[exempt]]
 doc = '`tmp_path`'
 reason = 'third-party tool: pytest'
+
+[[fact]]
+doc = '''`tests/conftest.py` replaces the machine's network with it'''
+kind = 'contains'
+source = 'tests/conftest.py'
+pattern = 'def _loopback_network'

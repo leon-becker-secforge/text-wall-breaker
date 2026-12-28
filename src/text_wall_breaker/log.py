@@ -28,6 +28,8 @@ _BACKUPS = 2
 # A page URL carries the session token, which grants its holder the page's answers; it
 # may also appear percent-encoded, as in an asset URL's `path` parameter.
 _TOKEN = re.compile(r"t(?:=|%3[dD])[0-9a-f]{32}\b")
+# The path of a share's link, whose secret lets its holder read the shared ask.
+_SHARE = re.compile(r"/s/[0-9a-f]{32}\b")
 
 _active: Path | None = None
 
@@ -83,7 +85,7 @@ class _RedactingFormatter(logging.Formatter):
     """
 
     def format(self, record: logging.LogRecord) -> str:
-        return _TOKEN.sub("t=…", super().format(record))
+        return _SHARE.sub("/s/…", _TOKEN.sub("t=…", super().format(record)))
 
 
 def _rotate(path: Path) -> None:

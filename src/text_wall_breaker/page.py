@@ -953,6 +953,8 @@ def _glossary_assets(glossary: list[dict[str, str]] | None) -> tuple[str, str]:
 # - origin.css: the origin line above every page type (origin.py).
 # - markdown.css: what rendered Markdown needs on every page type.
 # - export.css: the export button and popover of ask, the wizard and review (export.js).
+# - share.css and guest.css: the share button and popover of ask and the wizard (share.js),
+#   and what a share's guest page leaves out.
 # - answered.css: ask's and the wizard's answered state, a recap head and the wizard's
 #   recap list (answered.js).
 # - show.css and review.css deliberately duplicate ask.css's palette, font, actions and
@@ -1107,11 +1109,23 @@ def _has_samples(options: list[dict[str, object]]) -> bool:
     return any(option.get("sample") for option in options)
 
 
-def _main_class(*, wide: bool, samples: bool) -> str:
-    """Return the ` class="..."` of an `ask` page's `<main>`, or "" for the narrow column."""
+def _main_class(*, wide: bool, samples: bool, guest: bool = False) -> str:
+    """Return the ` class="..."` of an `ask` page's `<main>`, or "" if it needs none."""
+    names = ["twb-wide"] if wide or samples else []
     if samples:
-        return ' class="twb-wide twb-wide-samples"'
-    return ' class="twb-wide"' if wide else ""
+        names.append("twb-wide-samples")
+    if guest:
+        names.append("twb-guest")
+    return f' class="{" ".join(names)}"' if names else ""
+
+
+def _share_css(*, share: bool, guest: bool) -> str:
+    return (_load_asset("share.css") if share else "") + (_load_asset("guest.css") if guest else "")
+
+
+def _share_script(needed: bool) -> str:
+    """Return the `<script>` of the share button, or ""."""
+    return _script(_load_asset("share.js")) if needed else ""
 
 
 def _samples_script(needed: bool) -> str:
@@ -1359,7 +1373,7 @@ def build_page(
     multi_select: bool,
     allow_free_text: bool,
     free_text_prefill: str = "",
-    submit_url: str,
+    submit_url: str | None,
     title: str = "Claude Code is asking",
     accent: str | None = None,
     theme: str | None = None,
@@ -1368,6 +1382,8 @@ def build_page(
     live: str = "off",
     glossary: list[dict[str, str]] | None = None,
     origin: str = "",
+    share: bool = False,
+    guest: bool = False,
 ) -> str:
     """Return the complete HTML document for one `ask` call.
 
@@ -1383,6 +1399,9 @@ def build_page(
     and reloads the moment the served generation moves past `generation`, landing on the
     next question without a new tab. Leave both at their defaults for the ordinary
     one-shot, `file://`-opened page, where there is nothing to poll.
+
+    `share` adds the button that opens the ask to a guest; `guest` builds that guest's
+    page, which sends nothing while `submit_url` is None.
 
     `live` is "off" (no discussion possible: a one-off tab), "offer" (the operator may
     start one from an option) or "on" (the page belongs to a live session); see
@@ -1402,6 +1421,7 @@ def build_page(
         + _load_asset("answered.css")
         + live_css
         + glossary_css
+        + _share_css(share=share, guest=guest)
     )
     if accent is not None:
         css += _accent_css(accent)
@@ -1443,7 +1463,7 @@ def build_page(
         {
             "__CSS__": css,
             "__THEME_ATTR__": _theme_attr(theme),
-            "__MAIN_EXTRA__": _main_class(wide=wide, samples=samples),
+            "__MAIN_EXTRA__": _main_class(wide=wide, samples=samples, guest=guest),
             "__TITLE__": html.escape(title, quote=True),
             "__ORIGIN__": origin,
             "__QUESTION_BLOCK__": question_block,
@@ -1454,8 +1474,10 @@ def build_page(
             "__STATUS_URL__": _js_string(status_url),
             "__GENERATION__": _js_string(generation),
             "__LIVE_MODE__": _js_string(live),
+            "__GUEST__": _js_string(guest),
             "__LIVE_SCRIPT__": live_script,
-            "__EXPORT_SCRIPT__": _export_script(),
+            "__EXPORT_SCRIPT__": "" if guest else _export_script(),
+            "__SHARE_SCRIPT__": _share_script(share),
             "__SAMPLES_SCRIPT__": _samples_script(samples),
             "__ANSWERED_SCRIPT__": _script(_load_asset("answered.js")),
             "__MERMAID__": _mermaid_script(_needs_mermaid(question_html, options_html)),
@@ -1672,7 +1694,7 @@ def _render_header(header: str, asset_base_url: str | None = None) -> str:
 def build_multi_page(
     *,
     questions: list[dict[str, object]],
-    submit_url: str,
+    submit_url: str | None,
     header: str = "",
     title: str = "Claude Code is asking",
     accent: str | None = None,
@@ -1683,6 +1705,9 @@ def build_multi_page(
     glossary: list[dict[str, str]] | None = None,
     origin: str = "",
     reached: int = 0,
+    share: bool = False,
+    guest: bool = False,
+    start: int = 0,
 ) -> str:
     """Return the complete HTML document for an `ask` call carrying several questions.
 
@@ -1704,7 +1729,8 @@ def build_multi_page(
     `header` is Markdown shown above the progress bar, so on every step; see
     `_render_header`.
 
-    `theme`, `status_url`, `generation` and `live` are as `build_page` takes them.
+    `theme`, `status_url`, `generation`, `live`, `share` and `guest` are as `build_page`
+    takes them. `start` is the question a guest's page opens at.
     """
     live_css, live_script = _ask_live_assets(live)
     glossary_css, glossary_script = _glossary_assets(glossary)
@@ -1721,6 +1747,7 @@ def build_multi_page(
         + _load_asset("answered.css")
         + live_css
         + glossary_css
+        + _share_css(share=share, guest=guest)
     )
     if accent is not None:
         css += _accent_css(accent)
@@ -1750,7 +1777,7 @@ def build_multi_page(
         {
             "__CSS__": css,
             "__THEME_ATTR__": _theme_attr(theme),
-            "__MAIN_EXTRA__": _main_class(wide=wide, samples=samples),
+            "__MAIN_EXTRA__": _main_class(wide=wide, samples=samples, guest=guest),
             "__TITLE__": html.escape(title, quote=True),
             "__ORIGIN__": origin,
             "__HEADER__": header_html,
@@ -1764,8 +1791,11 @@ def build_multi_page(
             "__GENERATION__": _js_string(generation),
             "__REACHED__": _js_string(reached),
             "__LIVE_MODE__": _js_string(live),
+            "__GUEST__": _js_string(guest),
+            "__START__": _js_string(start),
             "__LIVE_SCRIPT__": live_script,
-            "__EXPORT_SCRIPT__": _export_script(),
+            "__EXPORT_SCRIPT__": "" if guest else _export_script(),
+            "__SHARE_SCRIPT__": _share_script(share),
             "__SAMPLES_SCRIPT__": _samples_script(samples),
             "__ANSWERED_SCRIPT__": _script(_load_asset("answered.js")),
             "__MERMAID__": _mermaid_script(_needs_mermaid(header_html, steps_html)),
