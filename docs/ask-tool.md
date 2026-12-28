@@ -85,6 +85,11 @@ one from an option. The session is described in [Live ask](live-tool.md#live-ask
 A question longer than 400 characters (`WIDE_QUESTION_CHARS`) widens the page to the
 wide column. The limit is soft: nothing is rejected.
 
+## Unknown fields
+
+A field that the tool, a question or an option does not know is an error, so that a misspelt
+one does not go unnoticed. `rank` outside `questions` is one, too.
+
 ## Several questions on one page
 
 `questions` (prototype) replaces `question`/`options`/`multi_select`/`allow_free_text`
@@ -230,8 +235,9 @@ agent's order is not marked. What the user enters later does not reach the guest
 the share and starting a new one takes the entries of that moment.
 
 Local images the `ask` shows load on the guest's page under numbered URLs of the share,
-which serves no other file. A link to a local file is left as its text there, so no URL on
-the page names a path on the user's machine.
+which serves no other file. A link to a local file is left as its text there, also where it is
+no valid link, so no link or image on the page names a path on the user's machine. A path that
+the `ask` shows as text, such as in a code block, is shown to the guest too.
 
 The advice appears on the user's page without a reload, beside their own answer: the
 guest's name on each option they chose, and their text below the free-text box, as plain

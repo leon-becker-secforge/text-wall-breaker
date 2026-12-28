@@ -19,7 +19,7 @@ import anyio
 import anyio.to_thread
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, create_model, model_validator
 
 from . import config
 from .ask import (
@@ -28,6 +28,7 @@ from .ask import (
     InvalidAsk,
     Option,
     Question,
+    refuse_rank,
     run_ask,
 )
 from .descriptions import (
@@ -535,6 +536,12 @@ def _reject_unknown_arguments() -> None:
     # would otherwise be dropped while the call still succeeds.
     for tool in server._tool_manager.list_tools():
         model = tool.fn_metadata.arg_model
+        if tool.name == "ask":
+            # These arguments are checked before AskRequest sees them.
+            # cast: pydantic types its validators as callables, and returns a descriptor.
+            check = cast(Callable[..., Any], model_validator(mode="before")(refuse_rank))
+            model = create_model(model.__name__, __base__=model, __validators__={"rank": check})
+            tool.fn_metadata.arg_model = model
         model.model_config["extra"] = "forbid"
         model.model_rebuild(force=True)
         tool.parameters = model.model_json_schema(by_alias=True)

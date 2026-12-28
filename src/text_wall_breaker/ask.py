@@ -321,6 +321,13 @@ class Question(BaseModel):
             raise InvalidAsk(f"{label}: rank has a duplicate tier name")
 
 
+def refuse_rank(data: Any) -> Any:
+    """Return the arguments of an ask, or raise if they rank outside `questions`."""
+    if isinstance(data, dict) and "rank" in data:
+        raise ValueError("rank belongs to a question in `questions`, also for only one")
+    return data
+
+
 class AskRequest(BaseModel):
     """A validated `ask` call.
 
@@ -382,12 +389,7 @@ class AskRequest(BaseModel):
     # What guests sent to a share of this ask. Never part of the result or the history.
     _advice: list[Advice] = PrivateAttr(default_factory=list)
 
-    @model_validator(mode="before")
-    @classmethod
-    def _place_rank(cls, data: Any) -> Any:
-        if isinstance(data, dict) and "rank" in data:
-            raise ValueError("rank belongs to a question in `questions`, also for only one")
-        return data
+    _place_rank = model_validator(mode="before")(refuse_rank)
 
     @model_validator(mode="after")
     def _fold_header_into_single_question(self) -> AskRequest:

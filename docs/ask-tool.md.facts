@@ -555,3 +555,15 @@ doc = '''holds only the terms that the
 kind = 'contains'
 source = 'src/text_wall_breaker/ask.py'
 pattern = 'glossary = used_in\(glossary, _texts\(request\.header, steps\)\)'
+
+[[fact]]
+doc = '''A field that the tool, a question or an option does not know is an error'''
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = 'model_config = ConfigDict\(extra="forbid"\)'
+
+[[fact]]
+doc = '''`rank` outside `questions` is one, too'''
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = 'raise ValueError\("rank belongs to a question in `questions`'
