@@ -60,5 +60,11 @@ main.twb-answered #twb-share-btn, main.twb-answered #twb-share { display: none; 
 .twb-advice-name { font-weight: 600; color: var(--twb-guest); max-width: 14em;
   overflow-wrap: anywhere; }
 .twb-advice-text { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; font-size: 0.9em; }
+.twb-advice-take { height: 30px; border-radius: 6px; padding: 0 12px; cursor: pointer;
+  font-family: var(--twb-font-mono); font-size: 0.8em; border: 1px solid var(--ntw-fg-muted);
+  background: transparent; color: var(--ntw-fg); white-space: nowrap; }
+.twb-advice-take:hover { background: var(--twb-btn-tint); }
+.twb-advice-taken { color: var(--ntw-fg-muted); font-size: 0.82em; white-space: nowrap; }
+main.twb-answered .twb-advice-take { display: none; }
 .twb-advice-said { position: absolute; width: 1px; height: 1px; overflow: hidden;
   clip-path: inset(50%); white-space: nowrap; }

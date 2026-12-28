@@ -1,7 +1,8 @@
 // Shows the advice guests sent beside the operator's own answer: their name on the options
-// they chose, their text in a row below the free-text box. It only adds, and touches nothing
-// the operator has entered. assets/share.js fetches the advice and hands it over. Everything
-// in it comes from a guest, so it is set as text, never as markup.
+// they chose, their text in a row below the free-text box. Showing it touches nothing the
+// operator has entered; only Take over in that row does. assets/share.js fetches the advice
+// and hands it over. Everything in it comes from a guest, so it is set as text, never as
+// markup.
 window.twbAdvice = (function () {
   var main = document.querySelector('main');
   var steps = document.querySelectorAll('.twb-step');
@@ -45,6 +46,68 @@ window.twbAdvice = (function () {
     return made;
   }
 
+  // Enters a guest's answer to one question as the operator's own: it replaces the picks or
+  // the ranking where the guest gave one, and adds the text as a paragraph of its own. The
+  // events are those of the operator's own input, which the page script follows.
+  function enter(root, answer) {
+    function option(id) { return root.querySelector('[data-option-id="' + CSS.escape(id) + '"]'); }
+    function move(into, id) {
+      var item = option(id);
+      if (item) into.appendChild(item);
+    }
+    if (answer.selected && answer.selected.length) {
+      var changed = [];
+      root.querySelectorAll('input[data-option-id]').forEach(function (input) {
+        var on = answer.selected.indexOf(input.dataset.optionId) >= 0;
+        if (input.checked === on) return;
+        input.checked = on;
+        changed.push(input);
+      });
+      changed.forEach(function (input) {
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    }
+    var rank = root.querySelector('.twb-rank');
+    if (rank && answer.order) {
+      answer.order.forEach(function (id) { move(rank, id); });
+      rank.appendChild(rank.querySelector('.twb-rank-cut'));
+      answer.excluded.forEach(function (id) { move(rank, id); });
+    }
+    if (answer.tiers) {
+      root.querySelectorAll('.twb-tier').forEach(function (tier) {
+        var name = tier.dataset.tier;
+        var into = tier.querySelector('.twb-tier-items');
+        (name ? answer.tiers[name] || [] : answer.unsorted).forEach(function (id) { move(into, id); });
+      });
+    }
+    var text = root.querySelector('textarea');
+    if (text && answer.free_text) {
+      var mine = text.value.trimEnd();
+      text.value = mine ? mine + '\n\n' + answer.free_text : answer.free_text;
+      text.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  }
+
+  function takenMark() { return el('span', 'twb-advice-taken', '\u2713 taken over'); }
+
+  function takeButton(root, answer, index, q) {
+    var take = el('button', 'twb-advice-take', 'Take over');
+    take.type = 'button';
+    take.addEventListener('click', function () {
+      var page = window.twbAsk;
+      if (page.isFrozen()) return;
+      enter(root, answer);
+      page.changed();
+      api.onTake(index, q);
+      var mark = takenMark();
+      take.replaceWith(mark);
+      // Focus would fall back to the body with the button gone.
+      mark.tabIndex = -1;
+      mark.focus();
+    });
+    return take;
+  }
+
   function add(advice, index) {
     advice.answers.forEach(function (answer, q) {
       if (!Object.keys(answer).length) return;
@@ -61,6 +124,8 @@ window.twbAdvice = (function () {
       item.dataset.question = q;
       item.appendChild(el('span', 'twb-advice-name', name));
       item.appendChild(el('div', 'twb-advice-text', answer.free_text));
+      item.appendChild(advice.taken.indexOf(q) >= 0
+        ? takenMark() : takeButton(root, answer, index, q));
       box(root).appendChild(item);
     });
   }
@@ -92,7 +157,9 @@ window.twbAdvice = (function () {
   document.addEventListener('pointerdown', seen, true);
   document.addEventListener('keydown', seen, true);
 
-  return {
+  var api = {
+    // Set by assets/share.js, which tells the server what was taken over.
+    onTake: null,
     // `list` is all advice of the ask, oldest first; it only grows.
     show: function (list) {
       var fresh = list.slice(shown || 0);
@@ -102,4 +169,5 @@ window.twbAdvice = (function () {
       shown = list.length;
     }
   };
+  return api;
 }());

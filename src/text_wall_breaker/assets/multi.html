@@ -413,9 +413,17 @@ __STEPS__
   var progressTimer = null;
   function reportProgress() {
     clearTimeout(progressTimer);
-    progressTimer = setTimeout(function () {
-      send('progress', { answers: collect().answers.slice(0, furthest + 1) });
-    }, 400);
+    progressTimer = setTimeout(sendProgress, 400);
+  }
+  function sendProgress() {
+    send('progress', { answers: collect().answers.slice(0, furthest + 1) });
+  }
+  // For what another script entered: reported at once, not only after the debounce, as
+  // the tab may be gone by then while the server already counts it as entered.
+  function changed() {
+    refresh();
+    clearTimeout(progressTimer);
+    sendProgress();
   }
 
   // The page's side of the shared Stop script below.
@@ -806,7 +814,7 @@ __STEPS__
   // What assets/ask_live.js (the live discussion, ADR 0005) works through.
   window.twbAsk = {
     liveMode: __LIVE_MODE__, submitUrl: SUBMIT_URL, statusUrl: STATUS_URL,
-    collect: collect, send: send, isFrozen: function () { return frozen; }, liveStarted: false,
+    collect: collect, send: send, changed: changed, isFrozen: function () { return frozen; }, liveStarted: false,
     generation: GENERATION, currentStep: function () { return current; }, stepCount: STEP_COUNT,
     onStep: null
   };

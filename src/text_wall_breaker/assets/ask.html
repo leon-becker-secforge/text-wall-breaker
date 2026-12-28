@@ -161,6 +161,13 @@ __FREE_TEXT__
     clearTimeout(progressTimer);
     progressTimer = setTimeout(function () { send('progress', collect()); }, 400);
   }
+  // For what another script entered: reported at once, not only after the debounce, as
+  // the tab may be gone by then while the server already counts it as entered.
+  function changed() {
+    refresh();
+    clearTimeout(progressTimer);
+    send('progress', collect());
+  }
 
   inputs.forEach(function (i) { i.addEventListener('change', refresh); });
   // A radio has no native way back to nothing picked, so a click on the one already
@@ -493,7 +500,7 @@ __FREE_TEXT__
   // What assets/ask_live.js (the live discussion, ADR 0005) works through.
   window.twbAsk = {
     liveMode: __LIVE_MODE__, submitUrl: SUBMIT_URL, statusUrl: STATUS_URL,
-    collect: collect, send: send, isFrozen: function () { return frozen; }, liveStarted: false,
+    collect: collect, send: send, changed: changed, isFrozen: function () { return frozen; }, liveStarted: false,
     generation: GENERATION, currentStep: function () { return 0; }, stepCount: 1, onStep: null
   };
 }());
