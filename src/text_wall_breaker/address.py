@@ -9,6 +9,7 @@ import socket
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import cache
 
 from .log import logger
 
@@ -130,13 +131,19 @@ class Network:
 current = Network()
 
 
+@cache
+def _warn_unlisted(reason: str) -> None:
+    """Log once per reason: an open share asks for the addresses every second."""
+    logger.warning("cannot list this machine's addresses: %s", reason)
+
+
 def offered_addresses() -> list[Offered]:
     """Return the addresses a share can be started on, the preselected one first."""
     default = current.default_route()
     try:
         listed = current.interfaces()
     except OSError as exc:
-        logger.warning("cannot list this machine's addresses: %s", exc)
+        _warn_unlisted(str(exc))
         listed = []
     names = {each.address: each.name for each in listed}
     if default is not None:

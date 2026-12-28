@@ -149,6 +149,9 @@ whole words, case-insensitive, outside code and an option's `sample`. The file f
 worktree or a session started elsewhere. Start the server with `--no-glossary` to turn the
 hints off (see [Options](reference.md#options)).
 
+The page of a guest (see [Sharing an ask](#sharing-an-ask)) holds only the terms that the
+`ask` itself uses, not the rest of the glossary.
+
 ## Result
 
 Exactly one of:

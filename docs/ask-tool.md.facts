@@ -510,8 +510,8 @@ pattern = 'Share this question'
 doc = '''`show` and `review` pages have
 none'''
 kind = 'contains'
-source = 'src/text_wall_breaker/ask.py'
-pattern = 'share = config\.current\.share and not guest'
+source = 'tests/test_browser.py'
+pattern = 'def test_show_review_and_no_share_pages_have_no_share_button'
 
 [[fact]]
 doc = '''[`--no-share`](reference.md#sharing)'''
@@ -548,3 +548,10 @@ doc = '[live session](live-tool.md#a-guest-in-a-live-ask)'
 kind = 'link'
 source = 'docs/live-tool.md'
 fragment = 'a-guest-in-a-live-ask'
+
+[[fact]]
+doc = '''holds only the terms that the
+`ask` itself uses'''
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = 'glossary = used_in\(glossary, _texts\(request\.header, steps\)\)'

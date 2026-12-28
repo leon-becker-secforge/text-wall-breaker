@@ -243,3 +243,16 @@ doc = '''It answers `changed` once the agent has replaced the question or its'''
 kind = 'contains'
 source = 'src/text_wall_breaker/share.py'
 pattern = '''or \("changed" if changed\(\) else None\)'''
+
+[[fact]]
+doc = '''The guest's page asks for the
+chat once a second'''
+kind = 'contains'
+source = 'src/text_wall_breaker/assets/guest_chat.js'
+pattern = '''setTimeout\(poll, 1000\)'''
+
+[[fact]]
+doc = '''The user's page asks for new advice once a second while the share is open'''
+kind = 'contains'
+source = 'src/text_wall_breaker/assets/share.js'
+pattern = '''setTimeout\(poll, 1000\)'''

@@ -33,7 +33,7 @@ import shutil
 import tempfile
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Generator
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Annotated, Any, cast
@@ -43,6 +43,7 @@ from pydantic import BaseModel, Field, PrivateAttr, model_validator
 from . import config, history
 from .advice import Advice, Choice, Choices, read_advice, still_offered
 from .glossary import load as load_glossary
+from .glossary import used_in
 from .history import RecordedAnswer, RecordedOption, RecordedQuestion
 from .listener import LoopbackListener, SessionListener, Submission, call_cancelled
 from .live_ask import ASK_ATTACH_INSTRUCTION, LiveAsk
@@ -577,6 +578,15 @@ def _theirs(step: Question, answer: dict[str, Any]) -> tuple[dict[str, str], str
     return marks, answer["free_text"] if step.allow_free_text else ""
 
 
+def _texts(header: str, steps: list[Question]) -> Generator[str]:
+    """Yield the Markdown an ask shows, without its samples: those define no terms."""
+    yield header
+    for step in steps:
+        yield step.question
+        for option in step.options:
+            yield from (option.label, option.body or "", option.caveat or "")
+
+
 def _build_html(
     request: AskRequest,
     steps: list[Question],
@@ -602,6 +612,8 @@ def _build_html(
     `version` counts how often the questions were replaced.
     """
     glossary = load_glossary(request.project) if config.current.glossary else None
+    if guest and glossary:
+        glossary = used_in(glossary, _texts(request.header, steps))
     origin = render_origin(request.agent, request.project)
     share = config.current.share and not guest
     # The operator's saved theme is not the guest's.

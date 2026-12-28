@@ -215,3 +215,14 @@ doc = '''`tests/conftest.py` replaces the machine's network with it'''
 kind = 'contains'
 source = 'tests/conftest.py'
 pattern = 'def _loopback_network'
+
+[[fact]]
+doc = '''**Share over loopback HTTP** (`share.py`)'''
+kind = 'exists'
+source = 'src/text_wall_breaker/share.py'
+
+[[fact]]
+doc = '''the secret and `Host` checks'''
+kind = 'contains'
+source = 'src/text_wall_breaker/listener.py'
+pattern = '"Host"'

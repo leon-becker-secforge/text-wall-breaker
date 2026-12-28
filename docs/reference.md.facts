@@ -376,7 +376,7 @@ pattern = '"--no-share"'
 doc = '''of interfaces that are up and have a link'''
 kind = 'contains'
 source = 'src/text_wall_breaker/address.py'
-pattern = '_IFF_LIVE = 0x1 \| 0x40'
+pattern = 'entry\.flags & _IFF_LIVE == _IFF_LIVE'
 
 [[fact]]
 doc = '''Windows shows no
@@ -389,9 +389,11 @@ pattern = 'Interface\(name=None, address='
 doc = '''Under WSL, the address offered is usually one that only the Windows host reaches'''
 reason = 'outside world: the network WSL gives its distributions'
 
-[[exempt]]
+[[fact]]
 doc = '''sudo ufw allow from 192.168.0.0/16 to any port 18650:18659 proto tcp'''
-reason = 'third-party tool: ufw'
+kind = 'contains'
+source = 'src/text_wall_breaker/config.py'
+pattern = 'share_ports: tuple\[int, int\] = \(18650, 18659\)'
 
 [[exempt]]
 doc = '''With `ufw`'''

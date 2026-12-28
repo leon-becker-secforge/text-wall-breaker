@@ -55,6 +55,7 @@ __all__ = [
     "forget_rendered_assets",
     "image_src",
     "is_rendered_asset",
+    "plain_label",
     "render_inline",
     "render_markdown",
     "sharing_images",
