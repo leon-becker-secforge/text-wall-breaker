@@ -31,8 +31,20 @@ __all__ = [
 NAME_MAX = 40
 TEXT_MAX = 10_000
 
-# Controls that reorder the text around them, so that it reads other than it is.
-_BIDI_CONTROLS = frozenset("\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
+# A model reads what a page does not show, so a guest could instruct the agent unseen
+# through text the operator takes over. Besides controls, surrogates and format characters
+# (with the bidi controls among them), these are invisible without being in such a category:
+# the fillers, and the plane of tag characters and supplementary variation selectors.
+_UNSEEN = re.compile(
+    "[\u034f\u115f\u1160\u17b4\u17b5\u2065\u3164\uffa0\ufff0-\ufff8\U000e0000-\U000e0fff]"
+)
+
+# Format characters too, but scripts and emoji need them.
+_JOINERS = "\u200c\u200d"
+_SELECTORS = "\u180b\u180c\u180d\u180f\ufe00-\ufe0f"
+_SELECTOR = re.compile(f"[{_SELECTORS}]")
+# A long run of these could spell out bytes.
+_JOINING_RUN = re.compile(f"[{_JOINERS}{_SELECTORS}]+")
 
 # What the guest's page makes up to tell its own messages from another guest's.
 _GUEST_KEY = re.compile(r"[0-9a-f]{32}")
@@ -110,12 +122,29 @@ def advice_on(advice: Advice, now: tuple[Choices, ...]) -> dict[str, Any]:
 
 
 def _plain(text: str) -> str:
-    """Return `text` without control characters, lone surrogates and bidi controls."""
-    return "".join(
-        c
-        for c in text.replace("\r\n", "\n")
-        if c in "\n\t" or (unicodedata.category(c) not in ("Cc", "Cs") and c not in _BIDI_CONTROLS)
-    ).strip()
+    """Return `text` with its lines ended by "\\n" and without what would not be seen."""
+    kept = []
+    for c in text.replace("\r\n", "\n"):
+        if c in "\u2028\u2029":
+            kept.append("\n")
+        elif c in "\n\t" or c in _JOINERS:
+            kept.append(c)
+        elif unicodedata.category(c) not in ("Cc", "Cf", "Cs") and not _UNSEEN.match(c):
+            kept.append(c)
+    return _JOINING_RUN.sub(_one_of_each, "".join(kept)).strip()
+
+
+def _one_of_each(run: re.Match[str]) -> str:
+    """Return at most one variation selector and one joiner of `run`, where they do something."""
+    text = run.string
+    # A selector varies the character before it, a joiner also needs one after it.
+    before = text[run.start() - 1] if run.start() else " "
+    after = text[run.end() : run.end() + 1]
+    if before.isspace():
+        return ""
+    selector = run[0][0] if _SELECTOR.match(run[0]) else ""
+    joiner = next((c for c in run[0] if c in _JOINERS), "") if after.strip() else ""
+    return selector + joiner
 
 
 def is_guest_key(key: object) -> bool:

@@ -245,6 +245,11 @@ question. What was taken over counts as the user's own answer.
 In a [live session](live-tool.md#a-guest-in-a-live-ask), the guest also follows the chat and
 writes in it, and the user decides which of those messages reach the agent.
 
+The guest's name, text and chat messages arrive as plain text. Control characters and
+characters that do not show are removed, so that the user sees all of what Take over or Pass on
+hands to the agent. Emoji and scripts that need a joiner keep it. The flags of England,
+Scotland and Wales are built from such characters and arrive as a black flag.
+
 The first advice closes the share, and the guest's page says that it arrived. Another page
 with the link open says that the share has closed. The share also closes on Stop sharing
 and when the `ask` is answered, stopped or abandoned. An `ask` has at most one open share,
