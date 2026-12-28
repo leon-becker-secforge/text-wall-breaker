@@ -214,6 +214,16 @@ The person who opens the link, the guest, reads the whole `ask` with its header 
 line, opened at the question the user was on. The guest's page starts with nothing picked
 or typed, and has no Stop, share or download control. The guest cannot send anything.
 
+Beside those empty controls, the page shows what the user had entered when the share
+started: "their pick" on a picked option, "theirs: 1" on a ranked one (or the tier's name),
+and the user's text above the text box, after "They wrote:". A ranking the user left in the
+agent's order is not marked. What the user enters later does not reach the guest; stopping
+the share and starting a new one takes the entries of that moment.
+
+Local images the `ask` shows load on the guest's page under numbered URLs of the share,
+which serves no other file. A link to a local file is left as its text there, so no URL on
+the page names a path on the user's machine.
+
 The share closes on Stop sharing and when the `ask` is answered, stopped or abandoned. An
 `ask` has at most one open share, and a closed link never opens again. Only the user can
 start a share: no tool argument does. [`--no-share`](reference.md#sharing) removes the

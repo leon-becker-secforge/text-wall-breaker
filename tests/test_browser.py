@@ -794,3 +794,37 @@ def test_show_review_and_no_share_pages_have_no_share_button(tab, monkeypatch):
     assert _visible(asked, "#twb-share-btn") == []
     asked.click("#twb-submit")
     asked.result()
+
+
+def test_the_guest_sees_what_the_operator_had_entered_and_the_images(tab, guest, tmp_path):
+    """Takes two seconds: an operator and a guest window."""
+    (tmp_path / "shot.svg").write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20">'
+        '<rect width="40" height="20" fill="teal"/></svg>',
+        encoding="utf-8",
+    )
+    request = AskRequest(
+        questions=[
+            Question(
+                question=f"Where?\n\n![shot]({tmp_path}/shot.svg)", options=_options("A", "B")
+            ),
+            Question(question="Order?", options=_options("C", "D"), rank=True),
+        ]
+    )
+    page = tab(lambda: run_ask(request))
+    page.click('input[data-option-id="2"]')
+    page.type("#twb-free-text-0", "only with a backup")
+    page.click("#twb-next")
+    page.click('[data-option-id="2"] .twb-rank-move[data-move="-1"]')
+    page.click("#twb-share-btn")
+    page.click("#twb-share button.primary")
+    link = page.value("#twb-share .twb-share-link")
+    with guest(link) as other:
+        other.wait_for_text(".twb-step-active .twb-rank", "theirs: 2")
+        assert other.find('[data-option-id="2"] .twb-theirs').text == "theirs: 1"
+        other.click("#twb-back")
+        other.wait_for_text(".twb-step-active .twb-theirs-text", "only with a backup")
+        assert other.find(".twb-step-active .twb-theirs").text == "their pick"
+        assert other.checked() == [] and other.value("#twb-free-text-0") == ""
+        loaded = "return document.querySelector('img[alt=shot]').naturalWidth"
+        wait_until(lambda: other._driver.execute_script(loaded) == 40)

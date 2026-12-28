@@ -121,7 +121,8 @@
       var chosen = box.querySelector('input[name="twb-share-address"]:checked');
       if (!chosen) return;
       confirm.disabled = true;
-      request({ action: 'start', address: chosen.value, step: A.currentStep() });
+      // The guest sees what is entered now, not what is entered later.
+      request({ action: 'start', address: chosen.value, step: A.currentStep(), entries: A.collect() });
     });
     box.appendChild(row(button('Cancel', '', close), confirm));
   }

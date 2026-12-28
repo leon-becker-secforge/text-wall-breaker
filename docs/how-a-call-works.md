@@ -86,7 +86,8 @@ since the report itself is still on screen either way.
 ## A shared ask
 
 A share has a listener of its own, apart from the page's, on the machine's private address
-and a secret in the link's path. It serves the guest's page and nothing else: it takes no
+and a secret in the link's path. It serves the guest's page and the local images that page
+shows, each under a number below the link (`asset/0`), and nothing else: it takes no
 answer, and the guest's requests do not count as the page's, so they keep no abandoned call
 waiting. A request without the secret, or whose `Host` is not the share's address and port,
 is refused. The user's page starts and stops the share through the same token-matched POST

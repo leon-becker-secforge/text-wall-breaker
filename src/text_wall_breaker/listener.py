@@ -43,6 +43,7 @@ from .markdown import forget_rendered_assets, is_rendered_asset
 from .page import save_theme
 
 __all__ = [
+    "ASSET_HEADERS",
     "BaseHandler",
     "LoopbackListener",
     "SessionListener",
@@ -50,6 +51,7 @@ __all__ = [
     "Submission",
     "ThreadedServer",
     "call_cancelled",
+    "read_image",
 ]
 
 # Extensions `GET /asset` (see `SessionListener.read_asset`) will actually read and
@@ -68,7 +70,7 @@ _ASSET_CONTENT_TYPES = {
 
 # An SVG opened on its own would run its scripts on the page's origin, which holds the
 # token; sandboxed with no sources, it renders as an image and nothing more.
-_ASSET_HEADERS = (
+ASSET_HEADERS = (
     ("X-Content-Type-Options", "nosniff"),
     ("Content-Security-Policy", "sandbox; default-src 'none'; style-src 'unsafe-inline'"),
 )
@@ -298,6 +300,30 @@ class ThreadedServer(ThreadingHTTPServer):
         # The default prints a traceback to stderr, which the MCP client keeps as its
         # log; an evicted or reset connection is routine here.
         logger.debug("connection failed", exc_info=True)
+
+
+def read_image(path: str) -> tuple[int, bytes, str]:
+    """Return (status, body, content_type) of an image file a page asks for by its path.
+
+    A closed set of image extensions, regular files reached without a symlink, and a
+    size cap. Which paths a page may ask for is the caller's to limit.
+    """
+    candidate = Path(path)
+    content_type = _ASSET_CONTENT_TYPES.get(candidate.suffix.lower())
+    if content_type is None or not candidate.is_absolute():
+        return 404, b"", ""
+    try:
+        # O_NOFOLLOW: a symlink named like an image could point at any file.
+        fd = os.open(candidate, os.O_RDONLY | os.O_NOFOLLOW)
+    except OSError:
+        return 404, b"", ""
+    with os.fdopen(fd, "rb") as file:
+        info = os.fstat(file.fileno())
+        if not stat.S_ISREG(info.st_mode):
+            return 404, b"", ""
+        if info.st_size > _MAX_ASSET_BYTES:
+            return 413, b"", ""
+        return 200, file.read(), content_type
 
 
 class _Server(ThreadedServer):
@@ -624,7 +650,7 @@ class _SessionHandler(BaseHandler):
                 body,
                 content_type=content_type or "application/octet-stream",
                 cors=False,
-                headers=_ASSET_HEADERS,
+                headers=ASSET_HEADERS,
             )
             return
         self._respond(404)
@@ -832,31 +858,13 @@ class SessionListener:
         `path` is the absolute filesystem path a `file://` image URL held (see
         `markdown.image_src`), this is what stands in for the browser loading it
         directly, which it refuses to do from an `http://` document. Restricted to paths
-        a rendered page references (`markdown.is_rendered_asset`), a closed set of image
-        extensions, regular files reached without a symlink, and a size cap: the token
-        gates who can reach this route at all, but that's no reason to let it double as
-        an arbitrary local file read.
+        a rendered page references (`markdown.is_rendered_asset`) and to what
+        `read_image` reads: the token gates who can reach this route at all, but that's
+        no reason to let it double as an arbitrary local file read.
         """
-        candidate = Path(path)
-        content_type = _ASSET_CONTENT_TYPES.get(candidate.suffix.lower())
-        if (
-            content_type is None
-            or not candidate.is_absolute()
-            or not is_rendered_asset(self.asset_base_url, path)
-        ):
+        if not is_rendered_asset(self.asset_base_url, path):
             return 404, b"", ""
-        try:
-            # O_NOFOLLOW: a symlink named like an image could point at any file.
-            fd = os.open(candidate, os.O_RDONLY | os.O_NOFOLLOW)
-        except OSError:
-            return 404, b"", ""
-        with os.fdopen(fd, "rb") as file:
-            info = os.fstat(file.fileno())
-            if not stat.S_ISREG(info.st_mode):
-                return 404, b"", ""
-            if info.st_size > _MAX_ASSET_BYTES:
-                return 413, b"", ""
-            return 200, file.read(), content_type
+        return read_image(path)
 
     def current_page(self) -> tuple[bytes, int]:
         with self._state_lock:
