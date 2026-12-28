@@ -7,6 +7,7 @@ fetches the link.
 
 from __future__ import annotations
 
+import base64
 import json
 import re
 import socket
@@ -17,7 +18,7 @@ from contextlib import suppress
 from ipaddress import IPv4Network
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 import pytest
 from support import Reply, fetch, wait_until
@@ -427,6 +428,167 @@ def test_an_ask_from_the_command_can_be_shared(monkeypatch, capfdbinary):
     assert _port_of(link) == port and fetch(link).status == 200
     page.answer()
     assert statuses == [ExitCode.ANSWERED] and not listening(port)
+
+
+def _guest_text(page: Operator, entries: object = None) -> str:
+    link = page.share("start", address="127.0.0.1", entries=entries)["link"]
+    return fetch(link).body.decode()
+
+
+def _marked(html: str) -> list[tuple[str, str]]:
+    """Return each operator's mark on the guest page with the option it sits on."""
+    rows = re.split(r"data-option-id=", html.split("<body>")[1].split("<script")[0])[1:]
+    return [
+        (row.split('"')[1], mark)
+        for row in rows
+        for mark in re.findall(r'class="twb-theirs"[^>]*>([^<]*)<', row)
+    ]
+
+
+def test_the_guest_page_shows_what_the_operator_had_entered_beside_empty_controls(operator):
+    request = AskRequest(
+        questions=[
+            Question(question="Store?", options=[Option(id="redis", label="Redis")]),
+            Question(
+                question="Order?",
+                rank=True,
+                options=[Option(id="de", label="DE"), Option(id="at", label="AT")],
+            ),
+            Question(
+                question="Tiers?",
+                rank=["S", "A"],
+                options=[Option(id="go", label="Go"), Option(id="c", label="C")],
+            ),
+        ]
+    )
+    entries = {
+        "answers": [
+            {"selected": ["redis"], "free_text": "only with a backup"},
+            {"order": ["at"], "excluded": ["de"], "free_text": ""},
+            {"tiers": {"S": [], "A": ["c"]}, "free_text": ""},
+        ]
+    }
+    guest = _guest_text(operator(request), entries)
+    assert _marked(guest) == [
+        ("redis", "their pick"),
+        # The guest's own ranking starts in the agent's order, not the operator's.
+        ("de", "theirs: left out"),
+        ("at", "theirs: 1"),
+        ("c", "theirs: A"),
+    ]
+    assert "only with a backup" in guest
+    assert not re.search(r"<input[^>]* checked[ >]", guest)
+    assert re.findall(r"<textarea id=\"twb-free-text-0\"[^>]*>\n?([^<]*)</textarea>", guest) == [""]
+
+
+def test_a_ranking_the_operator_did_not_move_is_not_shown_as_theirs(operator):
+    options = [Option(id="de", label="DE"), Option(id="at", label="AT")]
+    request = AskRequest(questions=[Question(question="Order?", rank=True, options=options)])
+    entries = {"answers": [{"order": ["de", "at"], "excluded": [], "free_text": "no idea"}]}
+    guest = _guest_text(operator(request), entries)
+    assert "no idea" in guest and _marked(guest) == []
+
+
+def test_what_the_operator_enters_after_sharing_does_not_reach_the_guest(operator):
+    page = operator()
+    _guest_text(page, {"selected": ["redis"]})
+    later = _guest_text(page, {"selected": ["pg"], "free_text": "changed my mind"})
+    assert _marked(later) == [("redis", "their pick")]
+    assert "changed my mind" not in later
+
+
+def test_the_operators_entries_are_checked_against_the_questions_and_shown_as_text(operator):
+    page = operator()
+    entries = {
+        "selected": ["mysql", '"><img src=x>', "pg", 7],
+        "free_text": "</textarea><script>alert(1)</script> **bold**",
+    }
+    guest = _guest_text(page, entries)
+    assert _marked(guest) == [("pg", "their pick")]
+    assert "<script>alert(1)" not in guest and "<img src=x>" not in guest
+    assert "&lt;/textarea&gt;&lt;script&gt;alert(1)&lt;/script&gt; **bold**" in guest
+
+
+@pytest.mark.parametrize("entries", ["junk", {"answers": "junk"}])
+def test_entries_of_the_wrong_shape_show_nothing(operator, entries):
+    request = AskRequest(questions=[Question(question="One?", options=[Option(label="Yes")])])
+    assert _marked(_guest_text(operator(request), entries)) == []
+
+
+_PIXEL = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+)
+
+
+def _picture_request(folder: Path) -> AskRequest:
+    """One image in each place an ask shows Markdown, a linked file and a non-image."""
+    for name in ("question", "label", "caveat", "body", "sample", "rank", "header"):
+        (folder / f"{name}.png").write_bytes(_PIXEL + name.encode())
+    (folder / "notes.txt").write_text("not for the guest", encoding="utf-8")
+
+    def image(name: str) -> str:
+        return f"![{name}]({folder / name}.png)"
+
+    option = Option(
+        label=f"L {image('label')}",
+        caveat=image("caveat"),
+        body=f"{image('body')} [the notes](file://{folder}/notes.txt)",
+        sample=image("sample"),
+    )
+    return AskRequest(
+        header=f"{image('header')} ![text](file://{folder}/notes.txt)",
+        questions=[
+            Question(question=f"One? {image('question')}", options=[option]),
+            Question(
+                question="Two?",
+                rank=True,
+                options=[Option(label=image("rank")), Option(label="plain")],
+            ),
+        ],
+    )
+
+
+def test_the_guest_page_loads_the_images_of_the_ask_and_names_no_local_path(operator, tmp_path):
+    page = operator(_picture_request(tmp_path))
+    link = page.share("start", address="127.0.0.1")["link"]
+    guest = fetch(link).body.decode()
+    assert str(tmp_path) not in guest and "file://" not in guest
+    assert "the notes" in guest
+    base = link.rsplit("/s/", 1)[0]
+    loaded = {}
+    for alt in ("question", "label", "caveat", "body", "sample", "rank", "header", "text"):
+        reply = fetch(base + _found(rf'<img src="([^"]+)" alt="{alt}">', guest))
+        loaded[alt] = reply.body.removeprefix(_PIXEL) if reply.status == 200 else reply.status
+    # The text file is shown as an image by the ask, and still not handed out.
+    assert loaded.pop("text") == 404
+    assert loaded == {name: name.encode() for name in loaded}
+
+
+def test_a_share_hands_out_no_other_file(operator, tmp_path):
+    """Not by another number, a path, the operator's route or without the secret."""
+    shown, other = tmp_path / "shown.png", tmp_path / "other.png"
+    shown.write_bytes(_PIXEL)
+    other.write_bytes(_PIXEL)
+    page = operator(_request(question=f"![shown]({shown})"))
+    link = page.share("start", address="127.0.0.1")["link"]
+    src = _found(r'<img src="([^"]+)" alt="shown">', fetch(link).body.decode())
+    base = link.rsplit("/s/", 1)[0]
+    assert fetch(base + src).status == 200
+    folder = src.rsplit("/", 1)[0]
+    refused = [f"{folder}/1", f"{folder}/{quote(str(other), safe='')}", folder]
+    assert [fetch(base + path).status for path in refused] == [404] * 3
+    assert fetch(f"{link}/asset?path={quote(str(other), safe='')}").status == 404
+    assert fetch(f"{base}/asset?t={page.token}&path={quote(str(shown), safe='')}").status == 403
+    assert fetch(base + src.replace(urlsplit(link).path, "/s/0000")).status == 403
+
+
+def test_an_image_that_is_a_link_to_another_file_is_refused(operator, tmp_path):
+    (tmp_path / "secret").write_bytes(b"secret")
+    (tmp_path / "shot.png").symlink_to(tmp_path / "secret")
+    page = operator(_request(question=f"![shot]({tmp_path}/shot.png)"))
+    link = page.share("start", address="127.0.0.1")["link"]
+    src = _found(r'<img src="([^"]+)" alt="shot">', fetch(link).body.decode())
+    assert fetch(link.rsplit("/s/", 1)[0] + src).status == 404
 
 
 @_SECOND_LOOPBACK

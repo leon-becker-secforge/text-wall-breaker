@@ -518,3 +518,27 @@ doc = '''[`--no-share`](reference.md#sharing)'''
 kind = 'contains'
 source = 'src/text_wall_breaker/config.py'
 pattern = '"--no-share"'
+
+[[fact]]
+doc = '''"their pick"'''
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '"their pick"'
+
+[[fact]]
+doc = '''"theirs: 1"'''
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = 'f"theirs: \{at\}"'
+
+[[fact]]
+doc = '''"They wrote:"'''
+kind = 'contains'
+source = 'src/text_wall_breaker/page.py'
+pattern = 'They wrote: '
+
+[[fact]]
+doc = '''under numbered URLs of the share'''
+kind = 'contains'
+source = 'src/text_wall_breaker/share.py'
+pattern = 'route = f"asset/\{len\(images\)\}"'

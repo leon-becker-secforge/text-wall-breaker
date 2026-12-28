@@ -32,7 +32,8 @@ A report is in scope when it concerns one of these parts:
 - the loopback listener and its check of the session token,
 - the checks of the `Host` header that turn away DNS rebinding,
 - the listener of a shared `ask`, which other machines on the local network can reach: its
-  check of the link's secret, and anything it lets a guest do beyond reading that `ask`,
+  check of the link's secret, and anything it lets a guest do beyond reading that `ask` and
+  the images it shows,
 - the Content Security Policy of the generated pages,
 - the rendering of untrusted Markdown, AsciiDoc and diffs, for example script
   injection into a page,

@@ -17,14 +17,15 @@ from typing import Any, cast
 from urllib.parse import urlsplit
 
 from .address import offered_addresses
-from .listener import BaseHandler, ThreadedServer
+from .listener import ASSET_HEADERS, BaseHandler, ThreadedServer, read_image
 from .log import logger
+from .markdown import sharing_images
 
 __all__ = ["PageBuilder", "Share"]
 
-# Builds the guest's page: given the question the operator is on, from 0, and a number
-# that tells the pages of different shares apart.
-type PageBuilder = Callable[[int, int], str]
+# Builds the guest's page: given the question the operator is on, from 0, a number that
+# tells the pages of different shares apart, and what the operator had entered, unchecked.
+type PageBuilder = Callable[[int, int, object], str]
 
 # Windows reports a taken port with a code of its own.
 _PORT_TAKEN = {errno.EADDRINUSE, getattr(errno, "WSAEADDRINUSE", errno.EADDRINUSE)}
@@ -75,7 +76,7 @@ class _ShareHandler(BaseHandler):
         if route is None:
             return
         if route:
-            self._respond(404, cors=False)
+            self._serve_image(route)
             return
         self._respond(
             200,
@@ -83,6 +84,18 @@ class _ShareHandler(BaseHandler):
             content_type="text/html; charset=utf-8",
             cors=False,
             headers=_GUEST_HEADERS,
+        )
+
+    def _serve_image(self, route: str) -> None:
+        # Looked up, never parsed: the request names no path.
+        path = self.listener.images.get(route)
+        status, body, content_type = read_image(path) if path else (404, b"", "")
+        self._respond(
+            status,
+            body,
+            content_type=content_type or "application/json",
+            cors=False,
+            headers=(("Cache-Control", "no-store"), *ASSET_HEADERS),
         )
 
     def do_POST(self) -> None:
@@ -94,10 +107,20 @@ class _ShareHandler(BaseHandler):
 class _ShareListener:
     """Serve one share on the first free port of `ports`, until `close`."""
 
-    def __init__(self, address: str, ports: tuple[int, int], page: bytes) -> None:
+    def __init__(
+        self,
+        address: str,
+        ports: tuple[int, int],
+        *,
+        secret: str,
+        page: bytes,
+        images: dict[str, str],
+    ) -> None:
         self.address = address
         self.page = page
-        self.secret = secrets.token_hex(16)
+        # Route below the link -> the local image it serves.
+        self.images = images
+        self.secret = secret
         self._httpd = self._bind(address, ports)
         self._httpd.listener = self
         self._thread = threading.Thread(target=self._httpd.serve_forever, args=(0.05,), daemon=True)
@@ -149,7 +172,7 @@ class Share:
                 address = data.get("address")
                 if address not in [each.address for each in offered_addresses()]:
                     return 400, {"error": "not an address a share can use"}
-                error = self._start(str(address), data.get("step"))
+                error = self._start(str(address), data.get("step"), data.get("entries"))
             elif action == "stop":
                 self._close()
             elif action != "state":
@@ -162,13 +185,31 @@ class Share:
             self._ended = True
             self._close()
 
-    def _start(self, address: str, step: object) -> str | None:
+    def _start(self, address: str, step: object, entries: object) -> str | None:
         """Open the share unless one is open; return what to tell the operator if it fails."""
         if self._listener is not None:
             return None
-        page = self._build_page(step if isinstance(step, int) else 0, secrets.randbits(31))
+        secret = secrets.token_hex(16)
+        images: dict[str, str] = {}
+
+        def image_url(path: str) -> str:
+            # Numbered, so that the URL tells nothing of the path.
+            route = f"asset/{len(images)}"
+            images[route] = path
+            return f"/s/{secret}/{route}"
+
+        with sharing_images(image_url):
+            page = self._build_page(
+                step if isinstance(step, int) else 0, secrets.randbits(31), entries
+            )
         try:
-            self._listener = _ShareListener(address, self._ports, page.encode("utf-8"))
+            self._listener = _ShareListener(
+                address,
+                self._ports,
+                secret=secret,
+                page=page.encode("utf-8"),
+                images=images,
+            )
         except OSError as exc:
             logger.warning("cannot share on %s: %s", address, exc)
             return self._port_error(exc)
