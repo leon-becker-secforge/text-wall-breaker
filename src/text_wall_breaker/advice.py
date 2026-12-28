@@ -125,7 +125,8 @@ def is_guest_key(key: object) -> bool:
 def _payload(body: bytes, unreadable: str) -> dict[str, Any]:
     try:
         payload = json.loads(body.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
+    # ValueError: not UTF-8, not JSON, or an integer with more digits than int() takes.
+    except (ValueError, RecursionError) as exc:
         raise InvalidAdvice(unreadable) from exc
     if not isinstance(payload, dict):
         raise InvalidAdvice(unreadable)

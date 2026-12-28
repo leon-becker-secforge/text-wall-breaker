@@ -665,6 +665,8 @@ def _raw_advice(link: str, body: bytes) -> Reply:
         [],
         b"not json",
         b"[" * 100_000,
+        # More digits than Python turns into an int.
+        b'{"name": "Mira", "answers": ' + b"9" * 5_000 + b"}",
     ],
 )
 def test_what_is_no_advice_is_refused_and_the_share_stays_open(operator, body):
@@ -676,6 +678,12 @@ def test_what_is_no_advice_is_refused_and_the_share_stays_open(operator, body):
     assert json.loads(reply.body)["error"]
     state = page.share("state")
     assert (state["link"], state["advice"]) == (link, [])
+
+
+def test_a_version_too_long_to_read_as_a_number_is_answered(operator):
+    """int() refuses thousands of digits, which `isdecimal` lets through."""
+    link = operator().share("start", address="127.0.0.1")["link"]
+    assert fetch(f"{link}/open?v={'9' * 5_000}").status == 204
 
 
 def test_advice_is_kept_as_plain_text_without_control_characters(operator):

@@ -126,7 +126,8 @@ class _ShareHandler(BaseHandler):
             return
         if route == "open":
             seen = parse_qs(urlsplit(self.path).query).get("v", [""])[0]
-            self._tell_whether_open(int(seen) if seen.isdecimal() else None)
+            # Bounded: int() raises on thousands of digits.
+            self._tell_whether_open(int(seen) if seen.isdecimal() and len(seen) < 20 else None)
             return
         if route == "chat":
             guest = parse_qs(urlsplit(self.path).query).get("guest", [""])[0]
