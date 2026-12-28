@@ -103,7 +103,8 @@ seconds and answers 204; as it closes, it answers the held ones with `settled` o
 waiting up to a second for that before it frees the port. A guest page without a reply for ten
 seconds counts the share as lost and tries again every two seconds. The user's page says
 goodbye when it is closed or reloaded; the share then closes after five seconds unless the
-page is heard from again.
+page is heard from again. A browser can drop the goodbye, or crash; the share then closes when
+the silent page counts as abandoned, after 3 minutes.
 
 See [ADR 0011](adr/0011-a-share-serves-one-ask-on-the-network-and-returns-advice.md).
 

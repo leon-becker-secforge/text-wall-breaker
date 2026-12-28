@@ -251,8 +251,9 @@ start a share: no tool argument does. [`--no-share`](reference.md#sharing) remov
 icon.
 
 Closing the user's tab closes the share a few seconds later; reloading it does not. The
-`ask` itself goes on waiting. A browser that crashes says nothing, so then the share closes
-when the `ask` is abandoned.
+`ask` itself goes on waiting. A browser that crashes says nothing, and now and then one that
+closes a tab does not either: the share then closes when the `ask` is abandoned, after 3
+minutes.
 
 The guest's page notices that the share closed, without a reload. It says "The question is
 settled" after the user sent or stopped the `ask`, and "This share has closed" otherwise. In
