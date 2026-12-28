@@ -623,6 +623,59 @@ def test_a_label_without_text_reads_as_a_word_not_as_its_markdown(operator, tmp_
     assert str(tmp_path) not in guest and "[](" not in guest.split("<body")[1].split("<script")[0]
 
 
+_SECRET_FILE = "/home/u/secret-folder/plan.png"
+
+# The ways Markdown can name a local file, those that are no valid link among them.
+_NAMING_A_FILE = {
+    "link": "[t](file://{path})",
+    "link without text": "[](file://{path})",
+    "bold link without text": "**[](file://{path})**",
+    "link with a title": '[t](file://{path} "title")',
+    "link around an image": "[![](file://{path})](file://{path})",
+    "link around brackets": "[a [b] c](file://{path})",
+    "link in angle brackets": "[t](<file://{path}>)",
+    "upper-case link": "[t](FILE://{path})",
+    "space and brackets in the path": "[t](file://{path} (1).txt)",
+    "image": "![](file://{path})",
+    "image by its path": "![]({path})",
+    "image with a description": "![t](file://{path})",
+    "missing image": "![](file://{path}.png)",
+}
+
+
+@pytest.mark.parametrize("form", _NAMING_A_FILE.values(), ids=_NAMING_A_FILE)
+def test_no_markdown_names_a_local_path_to_a_guest(operator, form):
+    """In every field of an ask. Three leaks had each come through a form no test held."""
+    text = form.format(path=_SECRET_FILE)
+
+    def full() -> Option:
+        body = f"{text}\n\n- {text}\n\n| a |\n|---|\n| {text} |"
+        return Option(label=text, caveat=text, body=body)
+
+    page = operator(
+        AskRequest(
+            header=text,
+            questions=[
+                Question(question=text, options=[full(), Option(label="b", sample=text)]),
+                Question(question=f"# {text}", rank=True, options=[Option(label=text), full()]),
+                Question(question=f"> {text}", rank=["Now"], options=[full(), full()]),
+            ],
+        )
+    )
+    guest = fetch(page.share("start", address="127.0.0.1")["link"]).body.decode()
+    assert "secret-folder" in page.html
+    assert "secret-folder" not in guest
+
+
+@pytest.mark.parametrize("form", _NAMING_A_FILE.values(), ids=_NAMING_A_FILE)
+def test_no_markdown_in_the_chat_names_a_local_path_to_a_guest(chat, form):
+    shared = chat()
+    shared.agent(form.format(path=_SECRET_FILE))
+    seen = shared.seen().body.decode()
+    assert '"from": "agent"' in seen
+    assert "secret-folder" not in seen
+
+
 def test_the_guest_page_defines_only_the_terms_the_ask_uses(operator, tmp_path):
     (tmp_path / "GLOSSARY.md").write_text(
         "**Cart**: What a visitor collects.\n\n**Shelf**: Where goods wait.\n\n"

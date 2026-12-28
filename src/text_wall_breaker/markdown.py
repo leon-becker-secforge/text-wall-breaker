@@ -294,7 +294,7 @@ def _render_match(match: re.Match[str], asset_base_url: str | None, depth: int) 
     if match.group("badge_value") is not None:
         value = match.group("badge_value").lower()
         if value not in _BADGE_VALUES:
-            return _escape(match.group(0))
+            return _literal(match.group(0))
         text = _inline(match.group("badge_text"), asset_base_url, depth)
         return f'<span class="badge" data-axis="severity" data-value="{value}">{text}</span>'
 
@@ -303,14 +303,14 @@ def _render_match(match: re.Match[str], asset_base_url: str | None, depth: int) 
         alt = _escape(match.group("img_alt"))
         # A remote image would tell its server the page was opened, and from where.
         if url is None or url.lower().startswith(("http://", "https://")):
-            return _escape(match.group(0))
+            return _literal(match.group(0))
         src = image_src(url, asset_base_url)
         return f'<img src="{_escape(src)}" alt="{alt}">'
 
     if match.group("link_url") is not None:
         url = _safe_url(match.group("link_url"))
         if url is None:
-            return _escape(match.group(0))
+            return _literal(match.group(0))
         link_text = _inline(match.group("link_text"), asset_base_url, depth)
         if _shared_image.get() is not None and url.lower().startswith("file:"):
             return link_text
