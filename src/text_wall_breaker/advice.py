@@ -43,6 +43,8 @@ class Advice:
     # One per question, in order: `free_text`, plus `selected`, `order` and `excluded`,
     # or `tiers` and `unsorted` where the guest picked or sorted something.
     answers: tuple[dict[str, Any], ...]
+    # The questions the operator has taken this over on, by position.
+    taken: frozenset[int] = frozenset()
 
 
 def _plain(text: str) -> str:

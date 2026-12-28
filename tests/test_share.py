@@ -632,7 +632,11 @@ def test_advice_reaches_the_operator_under_the_guests_name_and_closes_the_share(
     state = page.share("state")
     assert state["link"] is None
     assert state["advice"] == [
-        {"name": "Mira", "answers": [{"selected": ["redis"], "free_text": "Took 10 ms."}]}
+        {
+            "name": "Mira",
+            "answers": [{"selected": ["redis"], "free_text": "Took 10 ms."}],
+            "taken": [],
+        }
     ]
 
 
@@ -992,6 +996,37 @@ def test_no_message_is_taken_before_a_live_session(monkeypatch):
     message = {"guest": GUEST, "name": "Mira", "q": 0, "text": "hi"}
     assert fetch(f"{link}/chat", message).status == 409
     tab.answer()
+
+
+def test_a_take_over_is_remembered_per_advice_and_question(operator):
+    """The page asks what it has taken over already, so that a reload offers it no second time."""
+    page = operator()
+    for name in ("Mira", "Jonas"):
+        _advise(page.share("start", address="127.0.0.1")["link"], {"selected": ["pg"]}, name=name)
+    page.share("take", advice=1, question=0)
+    taken = [advice["taken"] for advice in page.share("state")["advice"]]
+    assert taken == [[], [0]]
+    for sent in ({"advice": 2, "question": 0}, {"advice": 0, "question": 1}, {"advice": "0"}):
+        assert page.post("share", {"action": "take", **sent}).status == 400, sent
+    assert [advice["taken"] for advice in page.share("state")["advice"]] == taken
+
+
+def test_a_resumed_ask_still_has_the_advice_and_the_result_does_not_tell(operator):
+    page = operator()
+    _advise(page.share("start", address="127.0.0.1")["link"], {"selected": ["pg"]})
+    page.share("take", advice=0, question=0)
+    stopped = page.answer("stop")
+    assert set(stopped) == {
+        "selected",
+        "free_text",
+        "expanded",
+        "changed_from",
+        "stopped",
+        "resume",
+    }
+    resumed = operator(AskRequest(resume=stopped["resume"]))
+    [advice] = resumed.share("state")["advice"]
+    assert (advice["name"], advice["taken"]) == ("Mira", [0])
 
 
 class Guest:

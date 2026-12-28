@@ -94,7 +94,9 @@ session it also serves the chat and takes the guest's messages, which the server
 from the chat the agent reads until the user passes one on. The guest's page asks for the
 chat once a second. It takes no
 answer, and the guest's requests do not count as the page's, so they keep no abandoned call
-waiting. The user's page asks for new advice once a second while the share is open. A request
+waiting. The user's page asks for new advice once a second while the share is open, and tells
+the server which advice it took over on which question, so that a reload or a resumed `ask`
+offers it no second time. A request
 without the secret, or whose `Host` is not the share's address and port,
 is refused. The user's page starts and stops the share through the same token-matched POST
 it answers with.

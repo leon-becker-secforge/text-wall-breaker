@@ -1102,6 +1102,125 @@ def test_the_guest_gets_the_chat_when_a_live_session_starts_and_keeps_text_after
     _answer_live(page, session)
 
 
+def _values(page: Tab, step: int) -> tuple[list[str], str]:
+    """Return what the operator has entered on a question: the picks or ranking, the text."""
+    script = (
+        "const step = document.querySelectorAll('.twb-step')[arguments[0]];"
+        "const rank = step.querySelector('.twb-rank');"
+        "const tiers = step.querySelector('.twb-tiers');"
+        "const id = n => n.dataset.optionId || '|';"
+        "const entered = rank ? [...rank.children].map(id)"
+        " : tiers ? [...tiers.querySelectorAll('.twb-tier')].flatMap(t =>"
+        "     [...t.querySelectorAll('[data-option-id]')].map(n => t.dataset.tier + ':' + id(n)))"
+        " : [...step.querySelectorAll('input:checked')].map(id);"
+        "return [entered, step.querySelector('textarea')?.value || ''];"
+    )
+    entered, text = page._driver.execute_script(script, step)
+    return entered, text
+
+
+def test_take_over_enters_the_advice_as_the_operators_own_answer_once(tab, firefox):
+    """Takes three seconds: two guests, each in a window of their own."""
+    request = AskRequest(
+        questions=[
+            Question(question="Store?", options=_options("Redis", "Postgres")),
+            Question(question="Events?", options=_options("paid", "cancel"), multi_select=True),
+            Question(question="Order?", options=_options("de", "at", "fr"), rank=True),
+            Question(question="When?", options=_options("x", "y"), rank=["Now", "Later"]),
+            Question(question="Why?", options=_options("Yes", "No")),
+        ]
+    )
+    page = tab(lambda: run_ask(request))
+    page.click('input[data-step="0"][data-option-id="2"]')
+    page.type("#twb-free-text-0", "mine")
+    page.click("#twb-next")
+    page.click('input[data-step="1"][data-option-id="1"]')
+
+    def mira(other: Tab) -> None:
+        # The guest starts where the operator is, on the second question.
+        other.click("#twb-back")
+        other.click('input[data-step="0"][data-option-id="1"]')
+        other.type("#twb-free-text-0", "theirs")
+        other.click("#twb-next")
+        other.click('input[data-step="1"][data-option-id="2"]')
+        other.click("#twb-next")
+        other.click('.twb-step-active .twb-rank-cut [data-move="-1"]')
+        other.click('.twb-step-active [data-option-id="2"] [data-move="-1"]')
+        other.click("#twb-next")
+        other.click('.twb-step-active [data-option-id="2"] [data-move="-1"]')
+        other.click('.twb-step-active [data-option-id="2"] [data-move="-1"]')
+        other.click("#twb-next")
+        other.type("#twb-free-text-4", "words only")
+
+    _send_advice(_confirm_share(page), firefox, mira)
+    page.find(".twb-advice-item")
+    page.click("#twb-share-btn")
+    _send_advice(
+        _confirm_share(page), firefox, lambda other: other.type("#twb-free-text-1", "second"), "Jo"
+    )
+    page.find('.twb-advice-item[data-advice="1"]')
+    take = '.twb-step-active .twb-advice-item[data-advice="{}"] .twb-advice-take'.format
+
+    page.click(take(0))
+    page.click(take(1))
+    assert _values(page, 1) == (["2"], "second")
+    page.click("#twb-back")
+    page.click(take(0))
+    assert _values(page, 0) == (["1"], "mine\n\ntheirs")
+    page.click("#twb-next")
+    page.click("#twb-next")
+    page.click(take(0))
+    assert _values(page, 2) == (["2", "1", "|", "3"], "")
+    page.click("#twb-next")
+    assert page.find("#twb-next").text == "Skip"
+    page.click(take(0))
+    assert _values(page, 3) == (["Now:2", ":1"], "")
+    assert page.find("#twb-next").text == "Next"
+    page.find(".twb-seg-cur.twb-seg-done")
+    page.click("#twb-next")
+    page.click('input[data-step="4"][data-option-id="2"]')
+    page.click(take(0))
+    assert _values(page, 4) == (["2"], "words only")
+
+    page.reload()
+    page.wait_for_text(".twb-step-active .twb-advice-item", "taken over")
+    assert _visible(page, ".twb-advice-take") == []
+    assert _values(page, 4) == (["2"], "words only")
+    page.click("#twb-next")
+    one, two, three, four, five = page.result()["answers"]
+    assert (one["selected"], one["free_text"]) == (["1"], "mine\n\ntheirs")
+    assert (two["selected"], two["free_text"]) == (["2"], "second")
+    assert (three["order"], three["excluded"]) == (["2", "1"], ["3"])
+    assert four["tiers"] == {"Now": ["2"], "Later": []}
+    assert (five["selected"], five["free_text"]) == (["2"], "words only")
+
+
+def test_a_resumed_ask_does_not_take_the_same_advice_over_twice(tab, firefox):
+    """Takes two seconds: the answered page asks for the next question once a second."""
+    first = tab(lambda: run_ask(AskRequest(question="Q?", options=_options("Yes", "No"))))
+
+    def advise(other: Tab) -> None:
+        other.click('input[data-option-id="1"]')
+        other.type("#twb-free-text", "theirs")
+
+    _send_advice(_confirm_share(first), firefox, advise)
+    send = first.find("#twb-submit")
+    assert not send.is_enabled()
+    first.click(".twb-advice-take")
+    assert send.is_enabled()
+    first.click("#twb-stop")
+    first.click("#twb-stop-send")
+    resume = first.result()["resume"]
+    page = tab(lambda: run_ask(AskRequest(resume=resume)), reused=True)
+    # The tab still shows the stopped page until the resumed one has loaded.
+    page.find("#twb-stop:not([disabled])")
+    page.wait_for_text(".twb-advice-item", "taken over")
+    assert _visible(page, ".twb-advice-take") == []
+    assert (page.checked(), page.value("#twb-free-text")) == (["1"], "theirs")
+    page.click("#twb-submit")
+    assert page.result()["free_text"] == "theirs"
+
+
 # ---- a share's end
 
 

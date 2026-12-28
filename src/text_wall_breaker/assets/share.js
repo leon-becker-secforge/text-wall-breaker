@@ -189,6 +189,11 @@
     request({ action: 'state' });
   }
 
+  // Past request(): its reply changes nothing here, and must not overtake another request.
+  window.twbAdvice.onTake = function (advice, question) {
+    fetchShare({ action: 'take', advice: advice, question: question });
+  };
+
   btn.addEventListener('click', function () { show(box.hidden); });
   document.addEventListener('keydown', function (event) {
     if (event.key === 'Escape' && !box.hidden) close();

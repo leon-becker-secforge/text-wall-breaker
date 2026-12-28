@@ -15,7 +15,7 @@ import socketserver
 import threading
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from typing import Any, Protocol, cast
 from urllib.parse import parse_qs, urlsplit
 
@@ -292,7 +292,7 @@ class Share:
         self._farewell: threading.Timer | None = None
 
     def handle(self, data: dict[str, Any]) -> tuple[int, dict[str, Any]]:
-        """Take one request of the operator's page: "state", "start", "stop" or "goodbye"."""
+        """Take a request of the operator's page: "state", "start", "stop", "take" or "goodbye"."""
         action = data.get("action")
         with self._lock:
             if self._ended:
@@ -306,6 +306,9 @@ class Share:
                 error = self._start(str(address), data.get("step"), data.get("entries"))
             elif action == "stop":
                 self._close()
+            elif action == "take":
+                if not self._take_over(data.get("advice"), data.get("question")):
+                    return 400, {"error": "no such advice"}
             elif action == "goodbye":
                 self._leave()
             elif action != "state":
@@ -372,6 +375,16 @@ class Share:
             self._listener = None
         logger.info("advice arrived, share on %s:%s closed", listener.address, listener.port)
         return 200, {"ok": True}
+
+    def _take_over(self, index: object, question: object) -> bool:
+        """Note that the operator took advice `index` over on `question`."""
+        if type(index) is not int or not 0 <= index < len(self._advice):
+            return False
+        advice = self._advice[index]
+        if type(question) is not int or not 0 <= question < len(advice.answers):
+            return False
+        self._advice[index] = replace(advice, taken=advice.taken | {question})
+        return True
 
     def _leave(self) -> None:
         """Close the share soon: the operator's page is closing or reloading."""
@@ -447,6 +460,6 @@ class Share:
                 for each in addresses
             ],
             "preselected": next((each.address for each in addresses if each.preselected), None),
-            "advice": [asdict(advice) for advice in self._advice],
+            "advice": [{**asdict(each), "taken": sorted(each.taken)} for each in self._advice],
             **({"error": error} if error else {}),
         }

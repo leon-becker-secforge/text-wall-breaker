@@ -34,7 +34,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Annotated, Any, cast
 
@@ -766,6 +766,8 @@ class _Draft:
     project: str | None
     agent: str | None
     record: str | None = None
+    # The ask's own list, so that a resumed ask shows what had arrived.
+    advice: list[Advice] = field(default_factory=list)
 
 
 _drafts: dict[str, _Draft] = {}
@@ -848,6 +850,7 @@ def _resumed_request(draft: _Draft) -> AskRequest:
         )
         resumed._reached = max(0, min(len(draft.answers), len(steps)) - 1)
         resumed._record = draft.record
+        resumed._advice = draft.advice
         return resumed
     only = steps[0]
     resumed = AskRequest(
@@ -860,6 +863,7 @@ def _resumed_request(draft: _Draft) -> AskRequest:
         agent=draft.agent,
     )
     resumed._record = draft.record
+    resumed._advice = draft.advice
     return resumed
 
 
@@ -986,6 +990,7 @@ def _answer_from_submission(
     project: str | None = None,
     agent: str | None = None,
     record: str | None = None,
+    advice: list[Advice],
 ) -> dict[str, Any]:
     """Return the result of an ask that ended with `submission`, and record it."""
     _record_end(record, steps, submission, multi=multi, header=header, progress=progress)
@@ -1001,6 +1006,7 @@ def _answer_from_submission(
     with _drafts_lock:
         if draft := _drafts.get(result.get("resume", "")):
             draft.record = record
+            draft.advice = advice
     return result
 
 
@@ -1116,6 +1122,7 @@ def _start_live(
             project=request.project,
             agent=request.agent,
             record=request._record,
+            advice=request._advice,
         ),
         prepare_refresh=prepare_refresh,
         record_end=lambda submission: _record_end(
@@ -1176,6 +1183,7 @@ def _run_ask_reusing_tab(
         project=request.project,
         agent=request.agent,
         record=request._record,
+        advice=request._advice,
     )
 
 
@@ -1225,6 +1233,7 @@ def _run_ask_with_new_tab(request: AskRequest, steps: list[Question]) -> dict[st
         project=request.project,
         agent=request.agent,
         record=request._record,
+        advice=request._advice,
     )
 
 
