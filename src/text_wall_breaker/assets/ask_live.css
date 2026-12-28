@@ -83,6 +83,10 @@
 #twb-live-panel[data-state="silent"] .twb-live-status { color: var(--twb-live-amber); }
 .twb-live-list { flex: 1; min-height: 40px; overflow: auto; padding: 10px 12px;
   border-top: 1px solid var(--ntw-border); display: flex; flex-direction: column; gap: 10px; }
+.twb-live-below { flex: none; font: inherit; font-size: .85em; padding: 3px 12px; cursor: pointer;
+  border: 0; border-top: 1px solid var(--ntw-border); background: transparent;
+  color: var(--ntw-accent); }
+.twb-live-below[hidden] { display: none; }
 /* Chat bubbles: the operator's on the right in the accent colour, the agent's on the left. */
 .twb-live-msg { max-width: 86%; }
 .twb-live-msg.op { align-self: flex-end; }
@@ -129,7 +133,8 @@
 .twb-live-hint { padding: 0 12px 10px; font-size: .78em; color: var(--ntw-fg-muted); }
 #twb-live-panel.is-folded .twb-live-subject, #twb-live-panel.is-folded .twb-live-status,
 #twb-live-panel.is-folded .twb-live-list, #twb-live-panel.is-folded .twb-live-in,
-#twb-live-panel.is-folded .twb-live-hint { display: none; }
+#twb-live-panel.is-folded .twb-live-hint,
+#twb-live-panel.is-folded .twb-live-below { display: none; }
 #twb-live-panel.is-folded .twb-live-head { padding-bottom: 9px; }
 @media (min-width: 1672px) { #twb-live-panel.is-folded { bottom: auto; } }
 

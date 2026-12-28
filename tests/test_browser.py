@@ -1044,6 +1044,109 @@ def test_a_guests_message_waits_for_the_operator_to_pass_it_on_or_dismiss_it(tab
     _answer_live(page, session)
 
 
+def _hold(link: str, *texts: str) -> None:
+    """Send chat messages as a guest of `link`, for the operator to pass on."""
+    for text in texts:
+        message = {"guest": "a" * 32, "name": "Mira", "q": 0, "text": text}
+        assert fetch(f"{link}/chat", message).status == 200
+
+
+def _aim_at_pass_on(page: Tab, text: str) -> None:
+    """Put the pointer's place on the "Pass on" of the held message `text`, without pressing."""
+    page._driver.execute_script(
+        "const card = [...document.querySelectorAll('.twb-held')]"
+        " .find(c => c.querySelector('.twb-held-text').textContent === arguments[0]);"
+        "const button = card.querySelector('button.primary');"
+        "const list = card.parentNode;"
+        "list.scrollTop += button.getBoundingClientRect().top - list.getBoundingClientRect().top"
+        " - 40;"
+        "button.scrollIntoView({ block: 'center' });"
+        "const box = button.getBoundingClientRect();"
+        "window.aim = [box.x + box.width / 2, box.y + box.height / 2, button];",
+        text,
+    )
+    assert _still_aimed(page)
+
+
+def _still_aimed(page: Tab) -> bool:
+    script = "const [x, y, button] = window.aim; return document.elementFromPoint(x, y) === button"
+    return page._driver.execute_script(script)
+
+
+def _in_the_chat_view(page: Tab, text: str) -> bool:
+    """Whether the chat list shows the whole of the message `text`."""
+    script = (
+        "const list = document.querySelector('.twb-live-list');"
+        "const node = [...list.children].find(n => n.textContent.includes(arguments[0]));"
+        "if (!node) return false;"
+        "const a = node.getBoundingClientRect(), b = list.getBoundingClientRect();"
+        "return a.top >= b.top - 1 && a.bottom <= b.bottom + 1;"
+    )
+    return page._driver.execute_script(script, text)
+
+
+def _shared_live_ask(tab) -> tuple[Tab, LiveAsk, str]:
+    request = AskRequest(question="Where?", options=_options("Redis", "Postgres"), live=True)
+    page = tab(lambda: run_ask(request))
+    session = _live_ask_of(page)
+    return page, session, _confirm_share(page)
+
+
+def test_a_new_message_does_not_move_a_held_one_under_the_pointer(tab):
+    """A press on "Pass on" must release the message the operator read. Takes some seconds:
+    the page polls once a second."""
+    page, session, link = _shared_live_ask(tab)
+    _hold(link, "one", "two", "three", "four", "five")
+    page.wait_for_text(".twb-live-list", "five")
+    assert _visible(page, ".twb-live-below") == []
+    _aim_at_pass_on(page, "two")
+
+    _hold(link, "six")
+    wait_until(lambda: len(_visible_texts(page, ".twb-held")) == 6)
+    assert _still_aimed(page)
+    page.wait_for_text(".twb-live-below", "New message below")
+    _agent(session, "An answer of the agent.")
+    page.wait_for_text(".twb-live-list", "An answer of the agent.")
+    assert _still_aimed(page)
+
+    page.click(".twb-live-below")
+    wait_until(lambda: _in_the_chat_view(page, "An answer of the agent."))
+    wait_until(lambda: _visible(page, ".twb-live-below") == [])
+    _answer_live(page, session)
+
+
+def test_the_agents_answer_does_not_move_a_held_message_below_its_typing_dots(tab):
+    """The dots stand above the cards while the agent owes an answer. Takes some seconds."""
+    page, session, link = _shared_live_ask(tab)
+    page.type("#twb-live-panel textarea", "Which one?" + Keys.ENTER)
+    page.find(".twb-live-typing")
+    _hold(link, "one", "two", "three", "four", "five")
+    page.wait_for_text(".twb-live-list", "five")
+    _aim_at_pass_on(page, "two")
+    _agent(session, "Redis.")
+    page.wait_for_text(".twb-live-list", "Redis.")
+    assert _still_aimed(page)
+    assert _visible(page, ".twb-live-typing") == []
+    _answer_live(page, session)
+
+
+def test_the_chat_follows_new_messages_while_none_is_held(tab):
+    """Takes some seconds: the page polls once a second."""
+    page, session, link = _shared_live_ask(tab)
+    for number in range(8):
+        _agent(session, f"Answer {number}.")
+    wait_until(lambda: _in_the_chat_view(page, "Answer 7."))
+    _agent(session, "Answer 8.")
+    wait_until(lambda: _in_the_chat_view(page, "Answer 8."))
+    _hold(link, "held")
+    wait_until(lambda: _in_the_chat_view(page, "held"))
+    page.click(".twb-held button:not(.primary)")
+    wait_until(lambda: not _visible_texts(page, ".twb-held"))
+    _agent(session, "Answer 9.")
+    wait_until(lambda: _in_the_chat_view(page, "Answer 9."))
+    _answer_live(page, session)
+
+
 def _answer_live(page: Tab, session: LiveAsk) -> None:
     """Send an answer, which ends the session and its share."""
     page.click('input[data-option-id="1"]')
