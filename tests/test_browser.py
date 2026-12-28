@@ -220,7 +220,23 @@ def tab(firefox, monkeypatch):
         return opened.start() if reused else opened.open()
 
     yield open_tab
+    assert not _cut_off_text_boxes(firefox)
     firefox.get("about:blank")
+
+
+def _cut_off_text_boxes(firefox: webdriver.Firefox) -> list[str]:
+    """Return the shown text boxes lower than a line of their text.
+
+    Checked after every test, since no test of what a page does notices it.
+    """
+    return firefox.execute_script(
+        "return [...document.querySelectorAll('textarea')].filter(box => {"
+        " const style = getComputedStyle(box);"
+        " const room = box.clientHeight"
+        "  - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);"
+        " return box.checkVisibility() && room < parseFloat(style.fontSize);"
+        "}).map(box => box.getAttribute('aria-label') || box.id || box.className)"
+    )
 
 
 def _session(page: Tab) -> LiveTarget:
