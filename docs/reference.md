@@ -146,11 +146,17 @@ pages that silently ignore it.
 
 The user can open an `ask` page to one guest on the local network, see
 [Sharing an ask](ask-tool.md#sharing-an-ask). Such a share listens only while it is open, on
-one address: that of the default route, and only if it lies in 10.0.0.0/8, 172.16.0.0/12,
-192.168.0.0/16 or 100.64.0.0/10. It takes the first free port of 18650 to 18659.
+the one address the user chose. Offered are the machine's IPv4 addresses in 10.0.0.0/8,
+172.16.0.0/12, 192.168.0.0/16 or 100.64.0.0/10, of interfaces that are up and have a link.
+The address of the default route is preselected, if it is one of them. Windows shows no
+interface names. Where the addresses cannot be listed, only that of the default route is
+offered. It takes the first free port of 18650 to 18659.
 `--share-port` takes one port (`18650`) or another range (`18700-18709`) within 1 to 65535,
 low end first. It is plain HTTP: whoever can intercept the network's traffic can read the
 shared ask. `--no-share` switches sharing off.
+
+Under WSL, the address offered is usually one that only the Windows host reaches, so a
+coworker cannot open the link.
 
 A firewall that blocks incoming connections has to let the range through. With `ufw`, for a
 network in 192.168.0.0/16:
