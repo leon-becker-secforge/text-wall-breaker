@@ -9,13 +9,16 @@ from __future__ import annotations
 
 import os
 import shutil
+import socket
 import sys
 import threading
+import time
 from collections.abc import Callable, Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from ipaddress import IPv4Network
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import pytest
 from selenium import webdriver
@@ -27,11 +30,12 @@ from selenium.common.exceptions import (
 from selenium.webdriver import ActionChains, Keys
 from selenium.webdriver.common.by import By
 from selenium.webdriver.remote.webelement import WebElement
-from support import DIFF, git, wait_until
+from support import DIFF, fetch, git, wait_until
 
 from text_wall_breaker import address, config
 from text_wall_breaker import ask as ask_module
 from text_wall_breaker import review as review_module
+from text_wall_breaker import share as share_module
 from text_wall_breaker import show as show_module
 from text_wall_breaker.ask import AskRequest, Option, Question, run_ask
 from text_wall_breaker.config import Config
@@ -980,9 +984,174 @@ def test_another_guest_with_the_link_open_is_told_that_the_share_closed(tab, fir
         second = firefox.current_window_handle
         _send_advice(link, firefox, lambda first: first.click('input[data-option-id="1"]'))
         firefox.switch_to.window(second)
-        other.wait_for_text("#twb-guest-notice", "This share has closed")
-        assert not other.find("#twb-advise").is_enabled()
-        assert other.value("#twb-free-text") == "too late"
+        other.wait_for_text("#twb-guest-end", "This share has closed")
+        assert _visible(other, "#twb-advise") == []
+        assert "too late" in other.value("#twb-guest-end textarea")
     page.click('input[data-option-id="2"]')
     page.click("#twb-submit")
     page.result()
+
+
+# ---- a share's end
+
+
+class Relay:
+    """The network between a guest and a share, which a test can cut.
+
+    It gives the share the Host it expects, so that the guest may open the relay's port.
+    """
+
+    def __init__(self, link: str) -> None:
+        parts = urlsplit(link)
+        self._target = (str(parts.hostname), int(parts.port or 0))
+        self._server = socket.create_server(("127.0.0.1", 0))
+        self._open: list[socket.socket] = []
+        self.cut = False
+        port = self._server.getsockname()[1]
+        self.link = f"http://127.0.0.1:{port}{parts.path}"
+        self._hosts = (f"Host: 127.0.0.1:{port}".encode(), f"Host: {parts.netloc}".encode())
+        threading.Thread(target=self._accept, daemon=True).start()
+
+    def _accept(self) -> None:
+        with suppress(OSError):
+            while True:
+                near, _ = self._server.accept()
+                if self.cut:
+                    near.close()
+                    continue
+                far = socket.create_connection(self._target)
+                self._open += [near, far]
+                for source, sink in ((near, far), (far, near)):
+                    threading.Thread(target=self._pump, args=(source, sink), daemon=True).start()
+
+    def _pump(self, source: socket.socket, sink: socket.socket) -> None:
+        with suppress(OSError):
+            while data := source.recv(65536):
+                sink.sendall(data.replace(*self._hosts))
+        with suppress(OSError):
+            sink.shutdown(socket.SHUT_RDWR)
+
+    def lose(self) -> None:
+        self.cut = True
+        self._drop()
+
+    def _drop(self) -> None:
+        for each in self._open:
+            with suppress(OSError):
+                each.shutdown(socket.SHUT_RDWR)
+
+    def close(self) -> None:
+        self._server.close()
+        self._drop()
+        for each in self._open:
+            each.close()
+
+
+@contextmanager
+def _operator_window(driver: webdriver.Firefox) -> Generator[None]:
+    """Work in the operator's window while a guest's is open, then return to the guest's."""
+    guests = driver.current_window_handle
+    driver.switch_to.window(driver.window_handles[0])
+    try:
+        yield
+    finally:
+        driver.switch_to.window(guests)
+
+
+@pytest.mark.parametrize(
+    ("own_tab", "button", "heading"),
+    [
+        (True, "#twb-submit", "The question is settled"),
+        (False, "#twb-stop", "The question is settled"),
+        (False, "#twb-share button.warn", "This share has closed"),
+    ],
+)
+def test_a_guest_learns_why_the_share_closed_and_keeps_their_text(
+    tab, guest, firefox, own_tab, button, heading
+):
+    request = AskRequest(question="Where should the cart live?", options=_options("Redis", "PG"))
+    page = tab(lambda: run_ask(request, own_tab=own_tab))
+    link = _confirm_share(page)
+    with guest(link) as other:
+        other.type("#twb-free-text", "PG was fine until 10,000 carts.")
+        with _operator_window(firefox):
+            page.click('input[data-option-id="1"]')
+            if button == "#twb-stop":
+                page.click(button)
+                page.click("#twb-stop-send")
+            else:
+                if button != "#twb-submit":
+                    page.click("#twb-share-btn")
+                page.click(button)
+        other.wait_for_text("#twb-guest-end", heading)
+        assert _visible(other, "#twb-form") == []
+        kept = other.value("#twb-guest-end textarea")
+        assert "Where should the cart live?" in kept and "until 10,000 carts." in kept
+        other.click("#twb-guest-end button")
+        other.wait_for_text("#twb-guest-end button", "Copied")
+    if button.startswith("#twb-share"):
+        page.click("#twb-submit")
+    page.result()
+
+
+def test_a_guest_who_loses_the_share_sees_it_closed_until_it_answers_again(tab, guest):
+    """Takes four seconds: the guest page retries every two."""
+    request = AskRequest(
+        questions=[
+            Question(question="One?", options=_options("Yes", "No")),
+            Question(question="Two?"),
+        ]
+    )
+    page = tab(lambda: run_ask(request))
+    relay = Relay(_confirm_share(page))
+    try:
+        with guest(relay.link) as other:
+            other.click("#twb-next")
+            other.type("#twb-free-text-1", "Ask Mira.")
+            relay.lose()
+            other.wait_for_text("#twb-guest-end", "This share has closed")
+            assert "Ask Mira." in other.value("#twb-guest-end textarea")
+            relay.cut = False
+            other.find("#twb-free-text-1")
+            assert _visible(other, "#twb-guest-end") == []
+            assert other.value("#twb-free-text-1") == "Ask Mira."
+    finally:
+        relay.close()
+    page.click("#twb-next")
+    page.click("#twb-next")
+    page.result()
+
+
+@pytest.mark.parametrize("own_tab", [True, False])
+def test_closing_the_operators_tab_closes_the_share_and_reloading_it_does_not(
+    tab, firefox, monkeypatch, own_tab
+):
+    """Takes three seconds: the wait for a reload is shortened to one and waited out."""
+    monkeypatch.setattr(share_module, "_GOODBYE_SECONDS", 1.0)
+    first = firefox.current_window_handle
+    firefox.switch_to.new_window("window")
+    operators = firefox.current_window_handle
+    page = tab(lambda: run_ask(AskRequest(question="Q?"), own_tab=own_tab))
+    link = _confirm_share(page)
+    page.reload()
+    page.find("#twb-share-btn.twb-shared")
+    time.sleep(1.5)
+    assert fetch(link).status == 200
+    assert firefox.current_window_handle == operators
+    firefox.close()
+    firefox.switch_to.window(first)
+    wait_until(lambda: not _answers(link))
+    # The ask goes on: the same page, opened again, still sends.
+    assert page.address is not None
+    firefox.get(page.address)
+    page.type("#twb-free-text", "x")
+    page.click("#twb-submit")
+    assert page.result()["free_text"] == "x"
+
+
+def _answers(link: str) -> bool:
+    try:
+        fetch(link)
+    except OSError:
+        return False
+    return True

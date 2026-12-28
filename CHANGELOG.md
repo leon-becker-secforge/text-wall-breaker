@@ -11,8 +11,10 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
   network can open the link, read the ask and send advice under a name, which appears beside
   your own answer and is never sent to the agent. You choose among this computer's private
   addresses, so that a guest on a VPN can be reached. The connection is not encrypted. The
-  first advice, Stop sharing or the end of the ask closes the port. The guest sees what you had
-  picked, ranked and typed when the share started, and the local images of the ask. See
+  first advice, Stop sharing, closing your tab, or the end of the ask closes the port. The
+  guest's page then says whether the question is settled, and keeps what the guest typed for
+  copying. The guest sees what you had picked, ranked and typed when the share started, and
+  the local images of the ask. See
   [the `ask` tool](docs/ask-tool.md#sharing-an-ask).
 - `--share-port` sets the port or range a share listens on (default: 18650 to 18659),
   `--no-share` switches sharing off.

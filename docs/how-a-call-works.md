@@ -94,7 +94,16 @@ answer, and the guest's requests do not count as the page's, so they keep no aba
 waiting. The user's page asks for new advice once a second while the share is open. A request
 without the secret, or whose `Host` is not the share's address and port,
 is refused. The user's page starts and stops the share through the same token-matched POST
-it answers with. See [ADR 0011](adr/0011-a-share-serves-one-ask-on-the-network-and-returns-advice.md).
+it answers with.
+
+The guest's page asks `open` again and again. The share holds each such request for two
+seconds and answers 204; as it closes, it answers the held ones with `settled` or `closed`,
+waiting up to a second for that before it frees the port. A guest page without a reply for ten
+seconds counts the share as lost and tries again every two seconds. The user's page says
+goodbye when it is closed or reloaded; the share then closes after five seconds unless the
+page is heard from again.
+
+See [ADR 0011](adr/0011-a-share-serves-one-ask-on-the-network-and-returns-advice.md).
 
 ## The origin line
 
