@@ -361,7 +361,9 @@ class Share:
             if action == "start":
                 address = data.get("address")
                 if address not in [each.address for each in offered_addresses()]:
-                    return 400, {"error": "not an address a share can use"}
+                    # A network can drop while the dialog is open.
+                    error = "That address is no longer available. Choose another."
+                    return 200, self._state(error)
                 error = self._start(str(address), data.get("step"), data.get("entries"))
             elif action == "stop":
                 self._close()

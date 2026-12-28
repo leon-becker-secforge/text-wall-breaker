@@ -87,6 +87,17 @@ def test_where_listing_fails_only_the_default_route_address_is_offered(monkeypat
     assert _offered() == [("192.168.1.2", None, True)]
 
 
+def test_a_failing_listing_is_logged_once_not_on_every_poll(monkeypatch, caplog):
+    def fail() -> list[address.Interface]:
+        raise OSError("still no listing")
+
+    network = address.Network(default_route=lambda: "192.168.1.2", interfaces=fail)
+    monkeypatch.setattr(address, "current", network)
+    for _ in range(3):
+        _offered()
+    assert caplog.text.count("still no listing") == 1
+
+
 # A `struct sockaddr_in` for 192.168.1.2: the family, the port, the address, padding. Linux
 # starts with a 16-bit family, macOS and the BSDs with a length byte and an 8-bit family.
 @pytest.mark.parametrize(
