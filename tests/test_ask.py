@@ -813,9 +813,9 @@ def test_an_ask_with_nothing_entered_has_no_resume_id(browser):
 
 
 def test_rank_on_a_single_question_is_refused_and_says_where_it_goes():
-    options = [Option(label="A"), Option(label="B")]
+    asked = {"question": "q", "options": [{"label": "A"}, {"label": "B"}], "rank": True}
     with pytest.raises(ValueError, match=r"rank .* `questions`"):
-        AskRequest(question="q", options=options, rank=True)  # ty: ignore[unknown-argument]
+        AskRequest.model_validate(asked)
 
 
 @pytest.mark.parametrize("extra", [{"question": "q"}, {"live": True}, {"project": "."}])

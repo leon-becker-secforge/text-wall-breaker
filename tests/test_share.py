@@ -623,7 +623,7 @@ def test_a_label_without_text_reads_as_a_word_not_as_its_markdown(operator, tmp_
     assert str(tmp_path) not in guest and "[](" not in guest.split("<body")[1].split("<script")[0]
 
 
-_SECRET_FILE = "/home/u/secret-folder/plan.png"
+_LOCAL_FILE = "/home/u/secret-folder/plan.png"
 
 # The ways Markdown can name a local file, those that are no valid link among them.
 _NAMING_A_FILE = {
@@ -646,7 +646,7 @@ _NAMING_A_FILE = {
 @pytest.mark.parametrize("form", _NAMING_A_FILE.values(), ids=_NAMING_A_FILE)
 def test_no_markdown_names_a_local_path_to_a_guest(operator, form):
     """In every field of an ask. Three leaks had each come through a form no test held."""
-    text = form.format(path=_SECRET_FILE)
+    text = form.format(path=_LOCAL_FILE)
 
     def full() -> Option:
         body = f"{text}\n\n- {text}\n\n| a |\n|---|\n| {text} |"
@@ -670,7 +670,7 @@ def test_no_markdown_names_a_local_path_to_a_guest(operator, form):
 @pytest.mark.parametrize("form", _NAMING_A_FILE.values(), ids=_NAMING_A_FILE)
 def test_no_markdown_in_the_chat_names_a_local_path_to_a_guest(chat, form):
     shared = chat()
-    shared.agent(form.format(path=_SECRET_FILE))
+    shared.agent(form.format(path=_LOCAL_FILE))
     seen = shared.seen().body.decode()
     assert '"from": "agent"' in seen
     assert "secret-folder" not in seen
