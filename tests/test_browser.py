@@ -1355,8 +1355,9 @@ def test_a_guest_who_loses_the_share_sees_it_closed_until_it_answers_again(tab, 
 def test_closing_the_operators_tab_closes_the_share_and_reloading_it_does_not(
     tab, firefox, monkeypatch, own_tab
 ):
-    """Takes three seconds: the wait for a reload is shortened to one and waited out."""
-    monkeypatch.setattr(share_module, "_GOODBYE_SECONDS", 1.0)
+    """Takes five seconds: the wait for a reload is shortened to two and waited out."""
+    # Not shorter: on a busy machine the reload itself takes more than a second.
+    monkeypatch.setattr(share_module, "_GOODBYE_SECONDS", 2.0)
     first = firefox.current_window_handle
     firefox.switch_to.new_window("window")
     operators = firefox.current_window_handle
@@ -1364,7 +1365,7 @@ def test_closing_the_operators_tab_closes_the_share_and_reloading_it_does_not(
     link = _confirm_share(page)
     page.reload()
     page.find("#twb-share-btn.twb-shared")
-    time.sleep(1.5)
+    time.sleep(2.5)
     assert fetch(link).status == 200
     assert firefox.current_window_handle == operators
     firefox.close()
@@ -1380,7 +1381,7 @@ def test_closing_the_operators_tab_closes_the_share_and_reloading_it_does_not(
 
 def _answers(link: str) -> bool:
     try:
-        fetch(link)
+        # Another test run may have taken the freed port: it refuses this link.
+        return fetch(link).status == 200
     except OSError:
         return False
-    return True

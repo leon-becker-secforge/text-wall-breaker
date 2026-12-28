@@ -290,6 +290,8 @@ class Share:
         self._steps = steps
         # Closes the share unless the operator's page is heard from again.
         self._farewell: threading.Timer | None = None
+        # The page load that said goodbye last, by the id its requests carry.
+        self._gone_page: object = None
 
     def handle(self, data: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         """Take a request of the operator's page: "state", "start", "stop", "take" or "goodbye"."""
@@ -297,7 +299,14 @@ class Share:
         with self._lock:
             if self._ended:
                 return 409, {"error": "no call waits on this page"}
-            self._stay()
+            page = data.get("page")
+            if action == "goodbye":
+                self._gone_page = page
+            # Requests of a closing page can overtake its goodbye or be overtaken by it, so
+            # nothing it sent counts as a sign that someone is still there.
+            gone = action == "goodbye" or (page is not None and page == self._gone_page)
+            if not gone:
+                self._stay()
             error = None
             if action == "start":
                 address = data.get("address")
@@ -309,10 +318,10 @@ class Share:
             elif action == "take":
                 if not self._take_over(data.get("advice"), data.get("question")):
                     return 400, {"error": "no such advice"}
-            elif action == "goodbye":
-                self._leave()
-            elif action != "state":
+            elif action not in ("state", "goodbye"):
                 return 400, {"error": "unknown action"}
+            if gone:
+                self._leave()
             return 200, self._state(error)
 
     def end(self, *, settled: bool) -> None:
@@ -388,16 +397,17 @@ class Share:
 
     def _leave(self) -> None:
         """Close the share soon: the operator's page is closing or reloading."""
-        if self._listener is None:
+        if self._listener is None or self._farewell is not None:
             return
 
-        def gone() -> None:
+        def close() -> None:
             with self._lock:
                 # A request may have come in while this waited for the lock.
                 if self._farewell is farewell:
+                    self._farewell = None
                     self._close()
 
-        farewell = threading.Timer(_GOODBYE_SECONDS, gone)
+        farewell = threading.Timer(_GOODBYE_SECONDS, close)
         farewell.daemon = True
         farewell.start()
         self._farewell = farewell
