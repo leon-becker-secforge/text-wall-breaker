@@ -265,9 +265,10 @@ def test_another_error_on_opening_the_port_is_reported(operator, monkeypatch):
 
 @pytest.mark.parametrize("asked", ["0.0.0.0", "192.168.1.5", None])  # noqa: S104 - refused, never bound
 def test_an_address_that_is_not_offered_is_refused(operator, asked):
-    page = operator()
-    assert page.post("share", {"action": "start", "address": asked}).status == 400
-    assert page.share("state")["link"] is None
+    """Such as one of a VPN that dropped while the dialog was open: the dialog says so."""
+    state = operator().share("start", address=asked)
+    assert state["link"] is None
+    assert "no longer available" in state["error"]
 
 
 def test_with_no_share_a_request_to_start_one_is_refused(operator, monkeypatch):
@@ -570,6 +571,24 @@ def test_the_guest_page_loads_the_images_of_the_ask_and_names_no_local_path(oper
     # The text file is shown as an image by the ask, and still not handed out.
     assert loaded.pop("text") == 404
     assert loaded == {name: name.encode() for name in loaded}
+
+
+def test_the_guest_page_defines_only_the_terms_the_ask_uses(operator, tmp_path):
+    (tmp_path / "GLOSSARY.md").write_text(
+        "**Cart**: What a visitor collects.\n\n**Shelf**: Where goods wait.\n\n"
+        "**Ledger**: The internal books.\n",
+        encoding="utf-8",
+    )
+    request = AskRequest(
+        question="Where do carts live?",
+        options=[Option(label="Redis", body="Next to the shelf.")],
+        project=str(tmp_path),
+    )
+    page = operator(request)
+    guest = fetch(page.share("start", address="127.0.0.1")["link"]).body.decode()
+    assert "The internal books." in page.html
+    assert "What a visitor collects." in guest and "Where goods wait." in guest
+    assert "Ledger" not in guest and "internal books" not in guest
 
 
 def test_a_share_hands_out_no_other_file(operator, tmp_path):
