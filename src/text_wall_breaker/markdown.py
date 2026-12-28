@@ -199,9 +199,13 @@ def render_inline(text: str, *, asset_base_url: str | None = None) -> str:
 _MAX_NESTING = 8
 
 
-# What is left as typed of a link to a local file that is no valid link, such as one around
-# an image or with a space in its path.
-_LOCAL_TARGET = re.compile(r"\]\(\s*+<?file:(?:[^()\n]|\([^()\n]*\))*+\)", re.IGNORECASE)
+# The target of a link or image to a local file that is no valid one and so stays as typed:
+# a plain path, a title or space after it, brackets that do not pair up.
+_LOCAL_TARGET = re.compile(
+    r"\]\(\s*+<?\s*+(?:file:|[a-z]:[\\/]|~|\.{0,2}/)"
+    r"(?:(?:[^()\n]|\([^()\n]*\))*+\)|\S*)",
+    re.IGNORECASE,
+)
 
 
 def _literal(text: str) -> str:

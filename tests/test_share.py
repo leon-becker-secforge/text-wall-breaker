@@ -640,17 +640,28 @@ _NAMING_A_FILE = {
     "image by its path": "![]({path})",
     "image with a description": "![t](file://{path})",
     "missing image": "![](file://{path}.png)",
+    "image with a title": '![]({path} "title")',
+    "image in angle brackets": "![](<{path}>)",
+    "link by its path": "[t]({path})",
+    "link by its path in angle brackets": "[**t**](<{path}>)",
+    "link from the home folder": "[t](~/secret-folder/plan.md)",
+    "link from the folder above": "[t](../secret-folder/plan.md)",
+    "link to a Windows path": "[t](C:\\secret-folder\\plan.md)",
+    "nested brackets in the path": "[t](file://{path}((1)))",
+    "unclosed bracket in the path": "[t](file://{path}(1.txt)",
+    "unclosed link": "[t](file://{path}",
+    "line break in the link": "[t](file://{path}\n)",
 }
 
 
 @pytest.mark.parametrize("form", _NAMING_A_FILE.values(), ids=_NAMING_A_FILE)
 def test_no_markdown_names_a_local_path_to_a_guest(operator, form):
-    """In every field of an ask. Three leaks had each come through a form no test held."""
+    """In every field of an ask. A path written as text is no link, and is shown as written."""
     text = form.format(path=_LOCAL_FILE)
 
     def full() -> Option:
         body = f"{text}\n\n- {text}\n\n| a |\n|---|\n| {text} |"
-        return Option(label=text, caveat=text, body=body)
+        return Option(label=text, caveat=text.replace("\n", " "), body=body)
 
     page = operator(
         AskRequest(
