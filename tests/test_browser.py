@@ -1448,6 +1448,26 @@ def test_advice_sent_as_the_options_change_is_kept_to_be_sent_again(tab, guest, 
     _answer_live(page, session)
 
 
+def test_a_guests_name_on_a_ranked_option_is_no_part_of_the_recap(tab, firefox):
+    request = AskRequest(
+        questions=[Question(question="Order?", options=_options("Redis", "Files"), rank=True)]
+    )
+    page = tab(lambda: run_ask(request))
+
+    def advise(other: Tab) -> None:
+        assert "Your advice in words" in other.find(".twb-free-text").text
+        other.click('[data-option-id="2"] .twb-rank-move[data-move="-1"]')
+
+    _send_advice(_confirm_share(page), firefox, advise)
+    page.wait_for_text(".twb-rank-item .twb-option-label", "Mira: ")
+    page.click(".twb-advice-take")
+    page.click("#twb-next")
+    page.result()
+    page.wait_for_text("main", "sent")
+    recap = page.find("main").text
+    assert "Files" in recap and "Mira: " not in recap
+
+
 def test_take_over_skips_a_pick_whose_option_is_gone_and_says_so(tab, firefox):
     """Takes several seconds: a guest window and the operator's page reloading."""
     request = AskRequest(

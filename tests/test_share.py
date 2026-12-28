@@ -527,7 +527,7 @@ _PIXEL = base64.b64decode(
 
 def _picture_request(folder: Path) -> AskRequest:
     """One image in each place an ask shows Markdown, a linked file and a non-image."""
-    for name in ("question", "label", "caveat", "body", "sample", "rank", "header"):
+    for name in ("question", "label", "lone", "caveat", "body", "sample", "rank", "header"):
         (folder / f"{name}.png").write_bytes(_PIXEL + name.encode())
     (folder / "notes.txt").write_text("not for the guest", encoding="utf-8")
 
@@ -543,7 +543,10 @@ def _picture_request(folder: Path) -> AskRequest:
     return AskRequest(
         header=f"{image('header')} ![text](file://{folder}/notes.txt)",
         questions=[
-            Question(question=f"One? {image('question')}", options=[option]),
+            Question(
+                question=f"One? {image('question')}",
+                options=[option, Option(label=image("lone"))],
+            ),
             Question(
                 question="Two?",
                 rank=True,
@@ -561,7 +564,7 @@ def test_the_guest_page_loads_the_images_of_the_ask_and_names_no_local_path(oper
     assert "the notes" in guest
     base = link.rsplit("/s/", 1)[0]
     loaded = {}
-    for alt in ("question", "label", "caveat", "body", "sample", "rank", "header", "text"):
+    for alt in ("question", "label", "lone", "caveat", "body", "sample", "rank", "header", "text"):
         reply = fetch(base + _found(rf'<img src="([^"]+)" alt="{alt}">', guest))
         loaded[alt] = reply.body.removeprefix(_PIXEL) if reply.status == 200 else reply.status
     # The text file is shown as an image by the ask, and still not handed out.

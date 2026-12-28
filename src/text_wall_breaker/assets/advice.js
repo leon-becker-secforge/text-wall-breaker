@@ -32,8 +32,7 @@ window.twbAdvice = (function () {
     var row = input ? input.closest('.twb-option')
       : root.querySelector('.twb-rank-item' + at + ', .twb-tier-chip' + at);
     var label = row && row.querySelector('.twb-option-label');
-    // Beside the label, not in it: the page reads an option's name from the label.
-    if (label) label.after(el('span', 'twb-advice-chip', text));
+    if (label) label.appendChild(el('span', 'twb-advice-chip', text));
   }
 
   function box(root) {

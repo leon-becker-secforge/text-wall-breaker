@@ -157,7 +157,7 @@ __STEPS__
     var announce = document.getElementById('twb-announce');
     function describeMove(item) {
       var name = item.classList.contains('twb-rank-cut')
-        ? 'Cut line' : item.querySelector('.twb-option-label').textContent.trim();
+        ? 'Cut line' : labelText(item);
       if (tiered) return name + ' moved to ' + (item.closest('.twb-tier').dataset.tier || 'Unsorted');
       var rows = Array.prototype.slice.call(widget.children);
       var cut = rows.findIndex(function (r) { return r.classList.contains('twb-rank-cut'); });
@@ -650,8 +650,9 @@ __STEPS__
     var label = node.querySelector('.twb-option-label');
     if (!label) return node.dataset.optionId;
     var copy = label.cloneNode(true);
-    var tags = copy.querySelector('.twb-option-tags');
-    if (tags) tags.remove();
+    // What the page adds to a label, a guest's name or the operator's pick, is not its text.
+    copy.querySelectorAll('.twb-option-tags, .twb-advice-chip, .twb-theirs')
+      .forEach(function (n) { n.remove(); });
     return copy.textContent.trim() || node.dataset.optionId;
   }
   function answerText(step) {

@@ -380,10 +380,10 @@
   // whole label goes into the message, so two options sharing a prefix stay apart in the chat.
   function labelOf(node, id) {
     var label = node.querySelector('.twb-option-label');
-    // The label holds the Recommended tag and Details pill; their text is not the name.
+    // The label holds the Recommended tag, the Details pill and guests' names; their text is
+    // not the option's name.
     var text = label.cloneNode(true);
-    var tags = text.querySelector('.twb-option-tags');
-    if (tags) tags.remove();
+    text.querySelectorAll('.twb-option-tags, .twb-advice-chip').forEach(function (n) { n.remove(); });
     return text.textContent.trim() || id;  // an image-only label has no text
   }
   // A press on a bubble is the question: it sends one at once, so the agent answers

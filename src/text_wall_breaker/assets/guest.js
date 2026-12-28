@@ -40,6 +40,9 @@
   var actions = form.querySelector('.twb-actions');
   actions.prepend(nameIn);
   actions.querySelector('.twb-actions-end').appendChild(sendBtn);
+  form.querySelectorAll('.twb-free-text').forEach(function (label) {
+    label.firstChild.nodeValue = 'Your advice in words';
+  });
   var notice = el('div', 'twb-guest-box');
   notice.id = 'twb-guest-notice';
   notice.setAttribute('role', 'alert');
