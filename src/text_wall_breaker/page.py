@@ -23,6 +23,7 @@ that comes from the caller (option labels, ids) is escaped at the point of inter
 from __future__ import annotations
 
 import functools
+import hashlib
 import html
 import json
 import os
@@ -45,6 +46,7 @@ from .markdown import (
     bold_lead,
     first_paragraph,
     mermaid_enabled,
+    plain_label,
     render_inline,
     render_markdown,
 )
@@ -1135,13 +1137,14 @@ def _share_script(needed: bool) -> str:
     return _script(_load_asset("advice.js")) + _script(_load_asset("share.js"))
 
 
-def _guest_script(orders: list[list[str] | None]) -> str:
+def _guest_script(orders: list[list[str] | None], version: int) -> str:
     """Return the `<script>` with which a guest sends advice.
 
     `orders` holds, per question, the option ids a ranking starts in, or None: the page's
-    own script may have restored a moved one before this one runs.
+    own script may have restored a moved one before this one runs. `version` counts how
+    often the questions were replaced since the share opened.
     """
-    settings = {"orders": orders, "nameMax": NAME_MAX, "textMax": TEXT_MAX}
+    settings = {"orders": orders, "version": version, "nameMax": NAME_MAX, "textMax": TEXT_MAX}
     script = _script(f"window.__TWB_GUEST__ = {_js_string(settings)};\n" + _load_asset("guest.js"))
     return script + _script(_load_asset("guest_chat.js"))
 
@@ -1190,6 +1193,10 @@ def _their_text(text: object) -> str:
     )
 
 
+def _label_digest(label: str) -> str:
+    return hashlib.sha256(label.encode("utf-8", "surrogatepass")).hexdigest()[:16]
+
+
 def _render_options(
     options: list[dict[str, object]],
     multi_select: bool,
@@ -1218,7 +1225,7 @@ def _render_options(
         # announce with none at all. The rendered label without its tags: an aria-label is
         # read as text. It replaces the row's content as the name, so the tag and the caveat
         # are named as its description.
-        spoken = html.unescape(re.sub(r"<[^>]+>", "", label_html)).strip() or raw_label
+        spoken = plain_label(raw_label)
         label = html.escape(spoken, quote=True)
         caveat = option.get("caveat")
         described = f"{name}-{len(rows)}"
@@ -1233,7 +1240,11 @@ def _render_options(
         describe_attr = f' aria-describedby="{described_by}"' if described_by else ""
         theirs_html = _theirs_mark(theirs, f"{described}-theirs")
         checked_attr = " checked" if option.get("selected") else ""
-        numbered_attr = " data-numbered" if option.get("numbered") else ""
+        # With `data-label`, what draft.js tells the same option by. A digest: the label
+        # may name local paths, and the page may be a guest's.
+        numbered_attr = f' data-label="{_label_digest(raw_label)}"'
+        if option.get("numbered"):
+            numbered_attr += " data-numbered"
         body_html = render_markdown(str(body), asset_base_url=asset_base_url) if body else ""
         # A gallery never drawers its images behind a click, the whole point is seeing
         # them at once, so it always takes the inline branch, long body or not.
@@ -1433,6 +1444,7 @@ def build_page(
     origin: str = "",
     share: bool = False,
     guest: bool = False,
+    version: int = 0,
 ) -> str:
     """Return the complete HTML document for one `ask` call.
 
@@ -1451,7 +1463,8 @@ def build_page(
 
     `share` adds the button that opens the ask to a guest; `guest` builds that guest's
     page, which sends nothing while `submit_url` is None. There an option's `theirs` and
-    `their_text` show what the operator had entered.
+    `their_text` show what the operator had entered; `version` counts how often its
+    question was replaced.
 
     `live` is "off" (no discussion possible: a one-off tab), "offer" (the operator may
     start one from an option) or "on" (the page belongs to a live session); see
@@ -1528,7 +1541,7 @@ def build_page(
             "__GUEST__": _js_string(guest),
             "__LIVE_SCRIPT__": live_script,
             "__EXPORT_SCRIPT__": "" if guest else _export_script(),
-            "__SHARE_SCRIPT__": _guest_script([None]) if guest else _share_script(share),
+            "__SHARE_SCRIPT__": _guest_script([None], version) if guest else _share_script(share),
             "__SAMPLES_SCRIPT__": _samples_script(samples),
             "__ANSWERED_SCRIPT__": _script(_load_asset("answered.js")),
             "__MERMAID__": _mermaid_script(_needs_mermaid(question_html, options_html)),
@@ -1762,6 +1775,7 @@ def build_multi_page(
     share: bool = False,
     guest: bool = False,
     start: int = 0,
+    version: int = 0,
 ) -> str:
     """Return the complete HTML document for an `ask` call carrying several questions.
 
@@ -1849,7 +1863,7 @@ def build_multi_page(
             "__START__": _js_string(start),
             "__LIVE_SCRIPT__": live_script,
             "__EXPORT_SCRIPT__": "" if guest else _export_script(),
-            "__SHARE_SCRIPT__": _guest_script([_start_order(spec) for spec in questions])
+            "__SHARE_SCRIPT__": _guest_script([_start_order(spec) for spec in questions], version)
             if guest
             else _share_script(share),
             "__SAMPLES_SCRIPT__": _samples_script(samples),

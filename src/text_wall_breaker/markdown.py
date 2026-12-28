@@ -170,6 +170,15 @@ def _image_url(url: str) -> str:
     return url
 
 
+def plain_label(label: str) -> str:
+    """Return an option's inline Markdown `label` as it reads: without formatting.
+
+    One that renders to no text, such as a lone image, comes back as it is.
+    """
+    rendered = render_inline(label)
+    return html.unescape(re.sub(r"<[^>]+>", "", rendered)).strip() or label
+
+
 def render_inline(text: str, *, asset_base_url: str | None = None) -> str:
     """Render the inline span constructs in `text`, escaping everything else.
 

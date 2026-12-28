@@ -34,14 +34,14 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Annotated, Any, cast
 
 from pydantic import BaseModel, Field, PrivateAttr, model_validator
 
 from . import config, history
-from .advice import Advice, read_advice
+from .advice import Advice, Choice, Choices, read_advice, still_offered
 from .glossary import load as load_glossary
 from .history import RecordedAnswer, RecordedOption, RecordedQuestion
 from .listener import LoopbackListener, SessionListener, Submission, call_cancelled
@@ -57,7 +57,7 @@ from .page import (
     read_saved_theme,
 )
 from .session import get_shared_session
-from .share import Share
+from .share import GuestPage, Share
 
 __all__ = [
     "AskRequest",
@@ -538,6 +538,10 @@ def _entered(step: Question, answer: dict[str, Any]) -> bool:
     return bool(answer.get("selected"))
 
 
+def _choices(step: Question) -> Choices:
+    return {o.key: Choice(label=o.label, numbered=o._numbered) for o in step.options}
+
+
 def _page_option(option: Option) -> dict[str, object]:
     return {**option.model_dump(), "numbered": option._numbered}
 
@@ -584,6 +588,8 @@ def _build_html(
     guest: bool = False,
     start: int = 0,
     entries: object = None,
+    entered_among: tuple[Choices, ...] = (),
+    version: int = 0,
 ) -> str:
     """Return the page for `request`, single-question or multi- as it calls for.
 
@@ -592,7 +598,8 @@ def _build_html(
     path. `live` is "offer" (the operator may start a discussion) or "on" (one has started).
     `guest` builds a share's page, opened at question `start`; it has no `submit_url`.
     It marks `entries`, what the operator's page had entered, as that page's script
-    collects it.
+    collects it: among the choices `entered_among`, those since gone left unmarked.
+    `version` counts how often the questions were replaced.
     """
     glossary = load_glossary(request.project) if config.current.glossary else None
     origin = render_origin(request.agent, request.project)
@@ -608,6 +615,10 @@ def _build_html(
             else _extract_answers(steps, sent.get("answers"))
         )
         theirs = [_theirs(step, answer) for step, answer in zip(steps, answers, strict=True)]
+        for index, then in enumerate(entered_among):
+            kept = still_offered(then, _choices(steps[index]))
+            marks, text = theirs[index]
+            theirs[index] = {key: mark for key, mark in marks.items() if key in kept}, text
         steps = [_without_entries(step) for step in steps]
 
     def page_options(index: int) -> list[dict[str, object]]:
@@ -636,6 +647,7 @@ def _build_html(
             origin=origin,
             share=share,
             guest=guest,
+            version=version,
         )
     return build_multi_page(
         questions=[
@@ -664,6 +676,7 @@ def _build_html(
         share=share,
         guest=guest,
         start=max(0, min(start, len(steps) - 1)),
+        version=version,
     )
 
 
@@ -672,26 +685,33 @@ def _share_of(request: AskRequest, steps: list[Question]) -> Share | None:
     if not config.current.share:
         return None
 
-    def build_page(step: int, page_id: int, entries: object) -> str:
+    def build_page(shown: GuestPage) -> str:
         return _build_html(
             request,
             steps,
             submit_url=None,
-            generation=page_id,
+            generation=shown.number,
             guest=True,
-            start=step,
-            entries=entries,
+            start=shown.step,
+            entries=shown.entries,
+            entered_among=shown.entered_among,
+            version=shown.version,
         )
 
     def answer_of(index: int, raw: object) -> dict[str, Any]:
         return _advised(steps[index], raw)
 
+    def choices() -> tuple[Choices, ...]:
+        return tuple(_choices(step) for step in steps)
+
     return Share(
         build_page,
         ports=config.current.share_ports,
-        read_advice=lambda body: read_advice(body, answer_of, len(steps)),
+        read_advice=lambda body: replace(
+            read_advice(body, answer_of, len(steps)), offered=choices()
+        ),
         advice=request._advice,
-        steps=len(steps),
+        choices=choices,
     )
 
 
@@ -1084,10 +1104,16 @@ def _start_live(
             raise LiveError(str(exc)) from exc
         ids = {option.key for option in new.options}
         picked = (session.progress() or {}).get("selected")
-        before = {option.key: option.label for option in steps[0].options}
-        same = {o.key for o in new.options if not o._numbered or before.get(o.key) == o.label}
+        same = still_offered(_choices(steps[0]), _choices(new))
         dropped = [i for i in picked if i not in same] if isinstance(picked, list) else []
-        steps[0] = new
+
+        def change() -> None:
+            steps[0] = new
+
+        if isinstance(session.share, Share):
+            session.share.follow(change)
+        else:
+            change()
         refreshed = AskRequest(
             question=new.question,
             options=new.options,

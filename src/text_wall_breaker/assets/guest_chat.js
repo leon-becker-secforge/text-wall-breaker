@@ -105,9 +105,25 @@
       .forEach(function (m) { list.appendChild(message(m)); });
     if (stick) list.scrollTop = list.scrollHeight;
   }
-  // What was typed stays with its question.
+  // What was typed stays with its question, also over a reload.
+  var DRAFTS_KEY = 'twb-guest-chat';
   var drafts = {};
+  try {
+    var kept = JSON.parse(sessionStorage.getItem(DRAFTS_KEY));
+    if (kept && kept.page === A.generation) drafts = kept.texts;
+  } catch (e) { /* starts empty */ }
   var shown = A.currentStep();
+  box.value = drafts[shown] || '';
+  function unsent() {
+    var all = [];
+    for (var q = 0; q < A.stepCount; q++) all.push(q === shown ? box.value : drafts[q] || '');
+    return all;
+  }
+  function keep() {
+    try {
+      sessionStorage.setItem(DRAFTS_KEY, JSON.stringify({ page: A.generation, texts: unsent() }));
+    } catch (e) { /* lost on a reload */ }
+  }
   A.onStep = function () {
     drafts[shown] = box.value;
     shown = A.currentStep();
@@ -121,13 +137,7 @@
   }
   // What was typed and not sent, by question: guest.js keeps it for copying once the
   // share has closed, which also hides this panel.
-  window.twbGuestChat = {
-    unsent: function () {
-      var all = [];
-      for (var q = 0; q < A.stepCount; q++) all.push(q === shown ? box.value : drafts[q] || '');
-      return all;
-    }
-  };
+  window.twbGuestChat = { unsent: unsent };
 
   async function fetchChat() {
     var res = await fetch(URL_CHAT + '?guest=' + key);
@@ -172,13 +182,14 @@
     sending = false;
     if (reply && reply.ok) {
       box.value = '';
+      keep();
       say('');
     } else say('Your message was not sent. ' + (error || 'Try again.'));
     sync();
     poll();
   }
   sendBtn.addEventListener('click', function () { send(); box.focus(); });
-  box.addEventListener('input', sync);
+  box.addEventListener('input', function () { keep(); sync(); });
   // Enter sends, Shift+Enter breaks the line; no key reaches the page's own shortcuts.
   box.addEventListener('keydown', function (e) {
     e.stopPropagation();

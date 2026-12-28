@@ -102,7 +102,8 @@ is refused. The user's page starts and stops the share through the same token-ma
 it answers with.
 
 The guest's page asks `open` again and again. The share holds each such request for two
-seconds and answers 204; as it closes, it answers the held ones with `settled` or `closed`,
+seconds and answers 204. It answers `changed` once the agent has replaced the question or its
+options, and the page then loads again; as it closes, it answers the held ones with `settled` or `closed`,
 waiting up to a second for that before it frees the port. A guest page without a reply for ten
 seconds counts the share as lost and tries again every two seconds. The user's page says
 goodbye when it is closed or reloaded; the share then closes after five seconds unless the

@@ -1382,3 +1382,93 @@ def _answers(link: str) -> bool:
         return fetch(link).status == 200
     except OSError:
         return False
+
+
+def test_the_guest_page_follows_new_options_and_keeps_what_the_guest_entered(tab, guest, firefox):
+    """Takes several seconds: two windows that each poll once a second."""
+    request = AskRequest(
+        question="Store?",
+        options=_options("Redis", "Postgres", "Files"),
+        multi_select=True,
+        live=True,
+    )
+    page = tab(lambda: run_ask(request))
+    session = _live_ask_of(page)
+    link = _confirm_share(page)
+    with guest(link) as other:
+        other.click('input[data-option-id="1"]')
+        other.click('input[data-option-id="2"]')
+        other.type("#twb-guest-name", "Mira")
+        other.type("#twb-free-text", "kept")
+        other.type("#twb-live-panel textarea", "not sent yet")
+        # "2" reads the same, "1" is another option now, though it has the same number.
+        options = _options("Valkey", "Postgres")
+        session.call(LiveCall(session_id=session.id, options=options, wait=False))
+        other.wait_for_text("main", "Valkey")
+        assert other.checked() == ["2"]
+        assert other.value("#twb-free-text") == "kept"
+        assert other.value("#twb-guest-name") == "Mira"
+        assert other.value("#twb-live-panel textarea") == "not sent yet"
+        assert _visible(other, "#twb-guest-notice") == []
+    # The operator's page reloads too, and an answer sent before it has would be refused.
+    page.wait_for_text("main", "Valkey")
+    _answer_live(page, session)
+
+
+def test_advice_sent_as_the_options_change_is_kept_to_be_sent_again(tab, guest, firefox):
+    """Takes several seconds: two windows that each poll once a second."""
+    request = AskRequest(question="Store?", options=_options("Redis", "Postgres"), live=True)
+    page = tab(lambda: run_ask(request))
+    session = _live_ask_of(page)
+    link = _confirm_share(page)
+    with guest(link) as other:
+        other.type("#twb-guest-name", "Mira")
+        other.type("#twb-free-text", "either")
+        # As if the page had not heard of the new version yet: its own question goes unanswered.
+        other._driver.execute_script(
+            "const real = window.fetch;"
+            "window.fetch = (url, options) => String(url).includes('/open')"
+            " ? new Promise(() => {}) : real(url, options);"
+        )
+        # The question already under way is answered "changed" too, unless the click is first.
+        other._driver.execute_script(
+            "const read = Response.prototype.text;"
+            "Response.prototype.text = function () {"
+            " return this.url.includes('/open') ? new Promise(() => {}) : read.call(this); };"
+        )
+        options = _options("Valkey", "Postgres")
+        session.call(LiveCall(session_id=session.id, options=options, wait=False))
+        other.click("#twb-advise")
+        other.wait_for_text("#twb-guest-notice", "send it again")
+        assert other.value("#twb-free-text") == "either"
+        other.click("#twb-advise")
+        other.wait_for_text("main", "Your advice has arrived")
+    page.wait_for_text("main", "Valkey")
+    page.wait_for_text(".twb-advice-item", "either")
+    _answer_live(page, session)
+
+
+def test_take_over_skips_a_pick_whose_option_is_gone_and_says_so(tab, firefox):
+    """Takes several seconds: a guest window and the operator's page reloading."""
+    request = AskRequest(
+        question="Store?", options=_options("Redis", "Postgres"), multi_select=True, live=True
+    )
+    page = tab(lambda: run_ask(request))
+    session = _live_ask_of(page)
+
+    def advise(other: Tab) -> None:
+        other.click('input[data-option-id="1"]')
+
+    _send_advice(_confirm_share(page), firefox, advise)
+    page.wait_for_text(".twb-advice-chip", "Mira")
+    page.click('input[data-option-id="2"]')
+    # The page reports a pick after a short pause, and the refresh judges by that report.
+    wait_until(lambda: bool((_listener(session).progress() or {}).get("selected")))
+    options = _options("Valkey", "Postgres")
+    session.call(LiveCall(session_id=session.id, options=options, wait=False))
+    page.wait_for_text(".twb-advice-item", "No longer offered: \u201cRedis\u201d")
+    assert _visible(page, ".twb-advice-chip") == []
+    page.click(".twb-advice-take")
+    page.wait_for_text(".twb-advice-item", "Skipped, no longer offered: \u201cRedis\u201d")
+    page.click("#twb-submit")
+    assert session.call(LiveCall(session_id=session.id))["selected"] == ["2"]

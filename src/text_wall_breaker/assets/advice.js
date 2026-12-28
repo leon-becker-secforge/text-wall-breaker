@@ -90,7 +90,16 @@ window.twbAdvice = (function () {
 
   function takenMark() { return el('span', 'twb-advice-taken', '\u2713 taken over'); }
 
-  function takeButton(root, answer, index, q) {
+  // Says which of a guest's picks have no option any more, which Take over leaves out.
+  function goneNote(labels, taken) {
+    var note = el('div', 'twb-advice-gone');
+    note.setAttribute('role', 'status');
+    note.textContent = (taken ? 'Skipped, no longer offered: ' : 'No longer offered: ') +
+      labels.map(function (label) { return '\u201c' + label + '\u201d'; }).join(', ');
+    return note;
+  }
+
+  function takeButton(root, answer, index, q, onTaken) {
     var take = el('button', 'twb-advice-take', 'Take over');
     take.type = 'button';
     take.addEventListener('click', function () {
@@ -99,6 +108,7 @@ window.twbAdvice = (function () {
       enter(root, answer);
       page.changed();
       api.onTake(index, q);
+      onTaken();
       var mark = takenMark();
       take.replaceWith(mark);
       // Focus would fall back to the body with the button gone.
@@ -124,8 +134,13 @@ window.twbAdvice = (function () {
       item.dataset.question = q;
       item.appendChild(el('span', 'twb-advice-name', name));
       item.appendChild(el('div', 'twb-advice-text', answer.free_text));
+      var lost = advice.gone[q];
+      var gone = lost.length ? goneNote(lost, false) : null;
       item.appendChild(advice.taken.indexOf(q) >= 0
-        ? takenMark() : takeButton(root, answer, index, q));
+        ? takenMark() : takeButton(root, answer, index, q, function () {
+          if (gone) gone.replaceWith(goneNote(lost, true));
+        }));
+      if (gone) item.appendChild(gone);
       box(root).appendChild(item);
     });
   }

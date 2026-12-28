@@ -322,7 +322,7 @@
       // Not answer.free_text: a box that Stop added is not part of the answer.
       var reason = document.getElementById('twb-free-text');
       sessionStorage.setItem(DRAFT_KEY, JSON.stringify({
-        selected: answer.selected, names: names(answer.selected), notice: notice, free_text: reason ? reason.value : '', typed: box.value,
+        selected: answer.selected, noted: window.twbPicks.note(), notice: notice, free_text: reason ? reason.value : '', typed: box.value,
         stopping: !document.getElementById('twb-stop-send').hidden
       }));
     } catch (e) { /* storage refused: the reload still shows the new page */ }
@@ -340,15 +340,6 @@
     reloadForRefresh();
     return true;
   };
-  function names(ids) {
-    var found = {};
-    document.querySelectorAll('input[data-option-id]').forEach(function (i) {
-      if (ids.indexOf(i.dataset.optionId) >= 0) {
-        found[i.dataset.optionId] = i.getAttribute('aria-label');
-      }
-    });
-    return found;
-  }
   function showNotice() {
     var p = el('p', 'twb-live-notice',
       'The agent changed this page while you were sending. Check it and send again.');
@@ -363,11 +354,9 @@
       sessionStorage.removeItem(DRAFT_KEY);
     } catch (e) { return; }
     if (!draft) return;
+    var still = window.twbPicks.still(draft.selected, draft.noted);
     Array.prototype.forEach.call(document.querySelectorAll('input[data-option-id]'), function (i) {
-      var id = i.dataset.optionId;
-      // A numbered option is only the same one if it still reads the same.
-      var pick = draft.selected.indexOf(id) >= 0 &&
-        (!('numbered' in i.dataset) || draft.names[id] === i.getAttribute('aria-label'));
+      var pick = still.indexOf(i.dataset.optionId) >= 0;
       if (i.checked !== pick) { i.checked = pick; i.dispatchEvent(new Event('change', { bubbles: true })); }
     });
     if (draft.stopping) document.getElementById('twb-stop').click();

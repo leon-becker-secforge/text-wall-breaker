@@ -15,21 +15,44 @@ import socketserver
 import threading
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
-from dataclasses import asdict, replace
+from dataclasses import dataclass, replace
 from typing import Any, Protocol, cast
 from urllib.parse import parse_qs, urlsplit
 
 from .address import offered_addresses
-from .advice import Advice, ChatMessage, InvalidAdvice, is_guest_key, read_chat_message
+from .advice import (
+    Advice,
+    ChatMessage,
+    Choices,
+    InvalidAdvice,
+    advice_on,
+    is_guest_key,
+    page_version,
+    read_chat_message,
+)
 from .listener import ASSET_HEADERS, BaseHandler, ThreadedServer, read_image
 from .log import logger
-from .markdown import render_markdown, sharing_images
+from .markdown import plain_label, render_markdown, sharing_images
 
-__all__ = ["AdviceReader", "GuestChat", "PageBuilder", "Share"]
+__all__ = ["AdviceReader", "GuestChat", "GuestPage", "PageBuilder", "Share"]
 
-# Builds the guest's page: given the question the operator is on, from 0, a number that
-# tells the pages of different shares apart, and what the operator had entered, unchecked.
-type PageBuilder = Callable[[int, int, object], str]
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class GuestPage:
+    """What a share's page is built from."""
+
+    # The question the operator was on, from 0.
+    step: int
+    # Tells the pages of different shares apart.
+    number: int
+    # What the operator had entered, unchecked, and the choices it was entered among.
+    entries: object
+    entered_among: tuple[Choices, ...]
+    # How often the questions were replaced.
+    version: int
+
+
+type PageBuilder = Callable[[GuestPage], str]
 # Reads the body a guest sent, or raises InvalidAdvice.
 type AdviceReader = Callable[[bytes], Advice]
 
@@ -102,7 +125,8 @@ class _ShareHandler(BaseHandler):
         if route is None:
             return
         if route == "open":
-            self._tell_whether_open()
+            seen = parse_qs(urlsplit(self.path).query).get("v", [""])[0]
+            self._tell_whether_open(int(seen) if seen.isdecimal() else None)
             return
         if route == "chat":
             guest = parse_qs(urlsplit(self.path).query).get("guest", [""])[0]
@@ -119,9 +143,12 @@ class _ShareHandler(BaseHandler):
             headers=_GUEST_HEADERS,
         )
 
-    def _tell_whether_open(self) -> None:
-        """Answer 204 if the share stays open, else "settled" or "closed" as it closes."""
-        with self.listener.watching() as last_notice:
+    def _tell_whether_open(self, version: int | None) -> None:
+        """Answer 204 if the share stays open, else "settled" or "closed" as it closes.
+
+        "changed" says that the page is no longer the one of `version`.
+        """
+        with self.listener.watching(version) as last_notice:
             notice = last_notice()
             if notice is None:
                 self._respond(204, cors=False)
@@ -193,11 +220,13 @@ class _ShareListener:
         *,
         secret: str,
         page: bytes,
+        version: int,
         images: _Images,
         share: Share,
     ) -> None:
         self.address = address
         self.page = page
+        self.version = version
         self.images = images
         self.share = share
         # The agent's chat messages as this share's page shows them, by their Markdown.
@@ -230,18 +259,30 @@ class _ShareListener:
     def link(self) -> str:
         return f"http://{self.address}:{self.port}/s/{self.secret}"
 
+    def update(self, page: bytes, version: int) -> None:
+        """Serve `page` from now on, and tell the waiting guests."""
+        with self._changed:
+            self.page, self.version = page, version
+            self._changed.notify_all()
+
     @contextmanager
-    def watching(self) -> Generator[Callable[[], str | None]]:
+    def watching(self, version: int | None) -> Generator[Callable[[], str | None]]:
         """Count a guest who waits for news.
 
-        The call it yields blocks until the share closes and returns why, or returns None
-        while it stays open.
+        The call it yields blocks until the share closes and returns why, or until the page
+        is no longer of `version` and returns "changed". It returns None while neither
+        happens.
         """
+
+        def changed() -> bool:
+            return version is not None and version != self.version
 
         def last_notice() -> str | None:
             with self._changed:
-                self._changed.wait_for(lambda: self._notice is not None, _STILL_OPEN_SECONDS)
-                return self._notice
+                self._changed.wait_for(
+                    lambda: self._notice is not None or changed(), _STILL_OPEN_SECONDS
+                )
+                return self._notice or ("changed" if changed() else None)
 
         with self._changed:
             self._watchers += 1
@@ -274,9 +315,12 @@ class Share:
         ports: tuple[int, int],
         read_advice: AdviceReader,
         advice: list[Advice],
-        steps: int,
+        choices: Callable[[], tuple[Choices, ...]],
     ) -> None:
-        """`advice` is the ask's: what a guest sends is appended to it."""
+        """`advice` is the ask's: what a guest sends is appended to it.
+
+        `choices` returns those of each question as it is now.
+        """
         self._build_page = build_page
         self._read_advice = read_advice
         self._advice = advice
@@ -284,10 +328,16 @@ class Share:
         self._lock = threading.Lock()
         self._listener: _ShareListener | None = None
         self._ended = False
+        # How often the ask's questions were replaced.
+        self._version = 0
         # The ask's chat, once a live session has started. Called without `_lock`: the
         # listener ends this share while it holds the live session's lock.
         self.chat: GuestChat | None = None
-        self._steps = steps
+        self._choices = choices
+        self._steps = len(choices())
+        # What the open share's page was built from.
+        self._shown: GuestPage | None = None
+        self._images: _Images | None = None
         # Closes the share unless the operator's page is heard from again.
         self._farewell: threading.Timer | None = None
         # The page load that said goodbye last, by the id its requests carry.
@@ -323,6 +373,21 @@ class Share:
             if gone:
                 self._leave()
             return 200, self._state(error)
+
+    def follow(self, change: Callable[[], None]) -> None:
+        """Make `change` to the ask's questions, and give the guest the new page."""
+        # One step under the lock: advice is read against the questions of its version.
+        with self._lock:
+            change()
+            self._version += 1
+            if self._listener is None or self._shown is None or self._images is None:
+                return
+            self._shown = replace(self._shown, version=self._version)
+            self._listener.update(self._render_page(self._shown, self._images), self._version)
+
+    def _render_page(self, shown: GuestPage, images: _Images) -> bytes:
+        with sharing_images(images.url):
+            return self._build_page(shown).encode("utf-8")
 
     def end(self, *, settled: bool) -> None:
         """Close the share for good: the ask is over.
@@ -377,6 +442,8 @@ class Share:
         with self._lock:
             if listener is not self._listener:
                 return 409, {"error": "this share has closed"}
+            if page_version(body) != self._version:
+                return 412, {"error": "The question changed."}
             try:
                 self._advice.append(self._read_advice(body))
             except InvalidAdvice as exc:
@@ -423,16 +490,22 @@ class Share:
             return None
         secret = secrets.token_hex(16)
         images = _Images(secret)
-        with sharing_images(images.url):
-            page = self._build_page(
-                step if isinstance(step, int) else 0, secrets.randbits(31), entries
-            )
+        shown = GuestPage(
+            step=step if isinstance(step, int) else 0,
+            number=secrets.randbits(31),
+            entries=entries,
+            entered_among=self._choices(),
+            version=self._version,
+        )
+        page = self._render_page(shown, images)
+        self._shown, self._images = shown, images
         try:
             self._listener = _ShareListener(
                 address,
                 self._ports,
                 secret=secret,
-                page=page.encode("utf-8"),
+                page=page,
+                version=self._version,
                 images=images,
                 share=self,
             )
@@ -458,6 +531,13 @@ class Share:
         logger.info("share on %s:%s closed", self._listener.address, self._listener.port)
         self._listener = None
 
+    def _advice_now(self) -> list[dict[str, Any]]:
+        now = self._choices()
+        shown = [advice_on(each, now) for each in self._advice]
+        for each in shown:
+            each["gone"] = [[plain_label(label) for label in labels] for labels in each["gone"]]
+        return shown
+
     def _state(self, error: str | None) -> dict[str, Any]:
         addresses = offered_addresses()
         return {
@@ -470,6 +550,6 @@ class Share:
                 for each in addresses
             ],
             "preselected": next((each.address for each in addresses if each.preselected), None),
-            "advice": [{**asdict(each), "taken": sorted(each.taken)} for each in self._advice],
+            "advice": self._advice_now(),
             **({"error": error} if error else {}),
         }

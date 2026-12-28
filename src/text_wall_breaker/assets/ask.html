@@ -151,6 +151,7 @@ __FREE_TEXT__
     if (frozen) return;
     var data = collect();
     data.stopping = stopping ? { reason: stopping.box.value } : null;
+    data.noted = window.twbPicks.note();
     draft.save(data);
   }
 
@@ -478,7 +479,9 @@ __FREE_TEXT__
   stopUndo.addEventListener('click', keep);
   var kept = draft.load();
   if (kept) {
-    inputs.forEach(function (i) { i.checked = kept.selected.indexOf(i.dataset.optionId) >= 0; });
+    // A guest's page reloads with the options the agent has replaced meanwhile.
+    var still = window.twbPicks.still(kept.selected, kept.noted);
+    inputs.forEach(function (i) { i.checked = still.indexOf(i.dataset.optionId) >= 0; });
     if (freeText) freeText.value = kept.free_text;
     picked = inputs.filter(function (i) { return kept.changed_from.indexOf(i.dataset.optionId) >= 0; });
     drawers.forEach(function (d) {

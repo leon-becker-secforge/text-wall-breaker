@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -15,10 +15,15 @@ __all__ = [
     "TEXT_MAX",
     "Advice",
     "ChatMessage",
+    "Choice",
+    "Choices",
     "InvalidAdvice",
+    "advice_on",
     "is_guest_key",
+    "page_version",
     "read_advice",
     "read_chat_message",
+    "still_offered",
 ]
 
 # Characters, per name and per question's text. The guest's page sets the same as
@@ -38,6 +43,32 @@ class InvalidAdvice(Exception):
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class Choice:
+    """What tells whether an option of a later version of a question is this one."""
+
+    label: str
+    # The id is only the option's position: another option can get it.
+    numbered: bool
+
+
+# The choices of one question, by option id.
+type Choices = Mapping[str, Choice]
+
+
+def still_offered(then: Choices, now: Choices) -> set[str]:
+    """Return the ids of `then` whose options `now` still has.
+
+    assets/draft.js keeps a page's picks by the same rule.
+    """
+    return {
+        key
+        for key, was in then.items()
+        if (is_now := now.get(key)) is not None
+        and (not (was.numbered or is_now.numbered) or was.label == is_now.label)
+    }
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class Advice:
     name: str
     # One per question, in order: `free_text`, plus `selected`, `order` and `excluded`,
@@ -45,6 +76,37 @@ class Advice:
     answers: tuple[dict[str, Any], ...]
     # The questions the operator has taken this over on, by position.
     taken: frozenset[int] = frozenset()
+    # Per question, the choices the guest was shown.
+    offered: tuple[Choices, ...] = ()
+
+
+def advice_on(advice: Advice, now: tuple[Choices, ...]) -> dict[str, Any]:
+    """Return `advice` as it applies to the questions as they are `now`.
+
+    Picks whose options are gone are left out of `answers`; `gone` has their labels, per
+    question.
+    """
+    answers, gone = [], []
+    for answer, then, choices in zip(advice.answers, advice.offered, now, strict=True):
+        kept = still_offered(then, choices)
+        lost: dict[str, None] = {}
+
+        def keep(ids: list[str], kept: set[str] = kept, lost: dict[str, None] = lost) -> list[str]:
+            lost.update(dict.fromkeys(i for i in ids if i not in kept))
+            return [i for i in ids if i in kept]
+
+        answers.append(
+            {
+                key: {tier: keep(ids) for tier, ids in value.items()}
+                if key == "tiers"
+                else value
+                if key == "free_text"
+                else keep(value)
+                for key, value in answer.items()
+            }
+        )
+        gone.append([then[i].label for i in lost])
+    return {"name": advice.name, "answers": answers, "gone": gone, "taken": sorted(advice.taken)}
 
 
 def _plain(text: str) -> str:
@@ -68,6 +130,15 @@ def _payload(body: bytes, unreadable: str) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise InvalidAdvice(unreadable)
     return payload
+
+
+def page_version(body: bytes) -> int:
+    """Return the version of the questions the guest page that sent `body` shows; 0 if none."""
+    try:
+        version = _payload(body, "").get("version")
+    except InvalidAdvice:
+        return 0
+    return version if type(version) is int else 0
 
 
 def _name(payload: dict[str, Any]) -> str:

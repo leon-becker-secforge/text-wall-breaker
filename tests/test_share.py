@@ -639,6 +639,7 @@ def test_advice_reaches_the_operator_under_the_guests_name_and_closes_the_share(
         {
             "name": "Mira",
             "answers": [{"selected": ["redis"], "free_text": "Took 10 ms."}],
+            "gone": [[]],
             "taken": [],
         }
     ]
@@ -1140,3 +1141,94 @@ def test_a_share_started_by_a_page_that_is_already_gone_closes_again(operator, m
     page.share("goodbye", page="first")
     link = page.share("start", address="127.0.0.1", page="first")["link"]
     wait_until(lambda: not listening(_port_of(link)))
+
+
+def _replace(shared: Chat, options: list[Option] | None = None, question: str | None = None):
+    """The agent replaces the question or its options."""
+    call = LiveCall(session_id=shared.live.id, question=question, options=options, wait=False)
+    assert "refreshed" in shared.live.call(call)
+
+
+def _replace_in_tab(shared: Chat, options: list[Option] | None = None, **changes: Any) -> None:
+    """`_replace`, after which the operator's tab has loaded the new version."""
+    _replace(shared, options, **changes)
+    shared.tab.generation += 1
+
+
+def _labelled(*labels: str) -> list[Option]:
+    return [Option(label=label) for label in labels]
+
+
+def test_the_link_serves_the_new_question_once_the_agent_replaces_it(chat):
+    shared = chat()
+    before = fetch(shared.link).body.decode()
+    assert fetch(f"{shared.link}/open?v=0").status == 204
+    _replace(shared, [Option(id="files", label="Plain files")], question="And now?")
+    told = fetch(f"{shared.link}/open?v=0")
+    after = fetch(shared.link).body.decode()
+    assert (told.status, told.body) == (200, b"changed")
+    assert "And now?" in after and "Plain files" in after and "Postgres" not in after
+    # The same page to the browser: what the guest entered is kept under its number.
+    number = r"var GENERATION = (\d+)"
+    assert _found(number, after) == _found(number, before)
+
+
+def test_the_new_guest_page_marks_only_the_operators_picks_that_still_exist(chat):
+    """What the operator entered when sharing, not what they entered since."""
+    request = AskRequest(
+        question="Store?",
+        options=_labelled("Redis", "Postgres", "Files", "SQLite"),
+        multi_select=True,
+        live=True,
+    )
+    shared = chat(request)
+    shared.tab.share("stop")
+    entries = {"selected": ["1", "2", "3"], "free_text": "mine"}
+    shared.link = shared.tab.share("start", address="127.0.0.1", entries=entries)["link"]
+    # "2" still reads the same, "1" and "3" are other options now.
+    _replace(shared, _labelled("Valkey", "Postgres", "SQLite", "Files"))
+    html = fetch(shared.link).body.decode()
+    assert _marked(html) == [("2", "their pick")]
+    assert "<span>mine</span>" in html
+
+
+def test_the_new_guest_page_names_no_local_path(chat, tmp_path):
+    shot = tmp_path / "new.png"
+    shot.write_bytes(_PIXEL)
+    shared = chat()
+    _replace(shared, question=f"![new]({shot})")
+    html = fetch(shared.link).body.decode()
+    assert str(tmp_path) not in html
+    src = _found(r'<img src="([^"]+)" alt="new"', html)
+    assert fetch(shared.link.rsplit("/s/", 1)[0] + src).body == _PIXEL
+
+
+def test_advice_from_a_page_that_has_not_followed_is_refused_and_the_share_stays_open(chat):
+    shared = chat(AskRequest(question="Store?", options=_labelled("Redis"), live=True))
+    _replace(shared, _labelled("Valkey"))
+    pick = {"name": "Mira", "answers": [{"selected": ["1"]}]}
+    stale = fetch(f"{shared.link}/advice", {**pick, "version": 0})
+    current = fetch(f"{shared.link}/advice", {**pick, "version": 1})
+    assert (stale.status, current.status) == (412, 200)
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "kept"),
+    [
+        (Option(id="a", label="Redis"), Option(id="a", label="Valkey"), True),
+        (Option(id="a", label="Redis"), Option(id="b", label="Redis"), False),
+        (Option(label="Redis"), Option(label="Redis"), True),
+        (Option(label="Redis"), Option(label="Valkey"), False),
+        # The id was only the position: that another option now claims it says nothing.
+        (Option(label="Redis"), Option(id="1", label="Valkey"), False),
+    ],
+)
+def test_advice_keeps_a_pick_only_while_its_option_exists(chat, before, after, kept):
+    shared = chat(AskRequest(question="Store?", options=[before], live=True))
+    picked = before.id or "1"
+    reply = _advise(shared.link, {"selected": [picked], "free_text": "why"})
+    assert reply.status == 200, reply.body
+    _replace_in_tab(shared, [after])
+    (advice,) = shared.tab.share("state")["advice"]
+    assert advice["answers"] == [{"selected": [picked] if kept else [], "free_text": "why"}]
+    assert advice["gone"] == [[] if kept else ["Redis"]]
