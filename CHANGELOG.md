@@ -26,6 +26,11 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
 - `--share-port` sets the port or range a share listens on (default: 18650 to 18659),
   `--no-share` switches sharing off.
 
+### Fixed
+
+- A screen reader and the recap read an option whose label is only an image by the image's
+  description, not by its Markdown.
+
 ## [0.29.0] - 2026-12-27
 
 Includes everything listed under 0.28.0, which was tagged but has no published release: the
