@@ -13,7 +13,8 @@ import os
 import secrets
 import socketserver
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from dataclasses import asdict
 from typing import Any, cast
 from urllib.parse import urlsplit
@@ -31,6 +32,18 @@ __all__ = ["AdviceReader", "PageBuilder", "Share"]
 type PageBuilder = Callable[[int, int, object], str]
 # Reads the body a guest sent, or raises InvalidAdvice.
 type AdviceReader = Callable[[bytes], Advice]
+
+# How long the guest page's question whether the share is open is held: a share that closes
+# meanwhile answers it at once, with why.
+_STILL_OPEN_SECONDS = 2.0
+
+# How long closing waits for those questions to be answered, so a guest that does not read
+# cannot hold up the answer to the ask.
+_NOTICE_SECONDS = 1.0
+
+# How long after the operator's page said goodbye the share stays open: a reload says goodbye
+# too, and the reloaded page asks for the share's state at once.
+_GOODBYE_SECONDS = 5.0
 
 # Windows reports a taken port with a code of its own.
 _PORT_TAKEN = {errno.EADDRINUSE, getattr(errno, "WSAEADDRINUSE", errno.EADDRINUSE)}
@@ -81,8 +94,7 @@ class _ShareHandler(BaseHandler):
         if route is None:
             return
         if route == "open":
-            # The guest's page asks this to notice that the share has closed.
-            self._respond(204, cors=False)
+            self._tell_whether_open()
             return
         if route:
             self._serve_image(route)
@@ -94,6 +106,15 @@ class _ShareHandler(BaseHandler):
             cors=False,
             headers=_GUEST_HEADERS,
         )
+
+    def _tell_whether_open(self) -> None:
+        """Answer 204 if the share stays open, else "settled" or "closed" as it closes."""
+        with self.listener.watching() as last_notice:
+            notice = last_notice()
+            if notice is None:
+                self._respond(204, cors=False)
+            else:
+                self._respond(200, notice.encode(), content_type="text/plain", cors=False)
 
     def _serve_image(self, route: str) -> None:
         # Looked up, never parsed: the request names no path.
@@ -142,6 +163,9 @@ class _ShareListener:
         self.images = images
         self.take_advice = take_advice
         self.secret = secret
+        self._changed = threading.Condition()
+        self._notice: str | None = None
+        self._watchers = 0
         self._httpd = self._bind(address, ports)
         self._httpd.listener = self
         self._thread = threading.Thread(target=self._httpd.serve_forever, args=(0.05,), daemon=True)
@@ -166,8 +190,36 @@ class _ShareListener:
     def link(self) -> str:
         return f"http://{self.address}:{self.port}/s/{self.secret}"
 
-    def close(self) -> None:
+    @contextmanager
+    def watching(self) -> Generator[Callable[[], str | None]]:
+        """Count a guest who waits for news.
+
+        The call it yields blocks until the share closes and returns why, or returns None
+        while it stays open.
+        """
+
+        def last_notice() -> str | None:
+            with self._changed:
+                self._changed.wait_for(lambda: self._notice is not None, _STILL_OPEN_SECONDS)
+                return self._notice
+
+        with self._changed:
+            self._watchers += 1
+        try:
+            yield last_notice
+        finally:
+            with self._changed:
+                self._watchers -= 1
+                self._changed.notify_all()
+
+    def close(self, *, settled: bool = False) -> None:
+        """Tell the waiting guests why, then free the port."""
+        with self._changed:
+            self._notice = "settled" if settled else "closed"
+            self._changed.notify_all()
         self._httpd.shutdown()
+        with self._changed:
+            self._changed.wait_for(lambda: not self._watchers, _NOTICE_SECONDS)
         self._httpd.server_close()
         self._thread.join()
 
@@ -191,13 +243,16 @@ class Share:
         self._lock = threading.Lock()
         self._listener: _ShareListener | None = None
         self._ended = False
+        # Closes the share unless the operator's page is heard from again.
+        self._farewell: threading.Timer | None = None
 
     def handle(self, data: dict[str, Any]) -> tuple[int, dict[str, Any]]:
-        """Take one request of the operator's page: "state", "start" or "stop"."""
+        """Take one request of the operator's page: "state", "start", "stop" or "goodbye"."""
         action = data.get("action")
         with self._lock:
             if self._ended:
                 return 409, {"error": "no call waits on this page"}
+            self._stay()
             error = None
             if action == "start":
                 address = data.get("address")
@@ -206,15 +261,21 @@ class Share:
                 error = self._start(str(address), data.get("step"), data.get("entries"))
             elif action == "stop":
                 self._close()
+            elif action == "goodbye":
+                self._leave()
             elif action != "state":
                 return 400, {"error": "unknown action"}
             return 200, self._state(error)
 
-    def end(self) -> None:
-        """Close the share for good: the ask is over."""
+    def end(self, *, settled: bool) -> None:
+        """Close the share for good: the ask is over.
+
+        `settled` says that the operator sent or stopped it.
+        """
         with self._lock:
             self._ended = True
-            self._close()
+            self._stay()
+            self._close(settled=settled)
 
     def _take_advice(self, listener: _ShareListener, body: bytes) -> tuple[int, dict[str, Any]]:
         """Accept the first advice of `listener`, which is no longer the share's then.
@@ -232,6 +293,27 @@ class Share:
             self._listener = None
         logger.info("advice arrived, share on %s:%s closed", listener.address, listener.port)
         return 200, {"ok": True}
+
+    def _leave(self) -> None:
+        """Close the share soon: the operator's page is closing or reloading."""
+        if self._listener is None:
+            return
+
+        def gone() -> None:
+            with self._lock:
+                # A request may have come in while this waited for the lock.
+                if self._farewell is farewell:
+                    self._close()
+
+        farewell = threading.Timer(_GOODBYE_SECONDS, gone)
+        farewell.daemon = True
+        farewell.start()
+        self._farewell = farewell
+
+    def _stay(self) -> None:
+        if self._farewell is not None:
+            self._farewell.cancel()
+            self._farewell = None
 
     def _start(self, address: str, step: object, entries: object) -> str | None:
         """Open the share unless one is open; return what to tell the operator if it fails."""
@@ -274,10 +356,10 @@ class Share:
         )
         return f"{taken}. Start the server with --share-port to use others."
 
-    def _close(self) -> None:
+    def _close(self, *, settled: bool = False) -> None:
         if self._listener is None:
             return
-        self._listener.close()
+        self._listener.close(settled=settled)
         logger.info("share on %s:%s closed", self._listener.address, self._listener.port)
         self._listener = None
 

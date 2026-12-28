@@ -196,6 +196,18 @@
     if (!box.hidden && !box.contains(event.target) && !btn.contains(event.target)) show(false);
   });
 
+  // Closing the tab ends the share, but not the ask. A reload says goodbye too: the
+  // reloaded page asks for the state at once, which the server takes as still here.
+  addEventListener('pagehide', function () {
+    // A poll after the goodbye would keep the share open.
+    clearTimeout(watching);
+    navigator.sendBeacon(A.submitUrl, JSON.stringify(
+      { kind: 'share', data: { action: 'goodbye' }, generation: A.generation }));
+  });
+  addEventListener('pageshow', function (event) {
+    if (event.persisted) request({ action: 'state' });
+  });
+
   main.appendChild(btn);
   main.appendChild(box);
   request({ action: 'state' });

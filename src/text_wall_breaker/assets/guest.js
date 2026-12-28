@@ -45,8 +45,22 @@
   actions.before(notice);
   form.querySelectorAll('textarea').forEach(function (t) { t.maxLength = G.textMax; });
 
+  var SAYS = {
+    settled: ['The question is settled',
+      'The answer went out before your advice did, so there is nothing left to do.'],
+    closed: ['This share has closed',
+      'Your advice was not sent. Ask for a new link if it is still needed.']
+  };
+  // The share holds the question whether it is open for a few seconds; this long without a
+  // reply, the line is dead even though the browser has not noticed.
+  var SILENCE_MS = 10000;
+  var RETRY_MS = 2000;
+
   var sending = false;
-  var closed = false;
+  // The box that stands in place of the questions while the share is closed.
+  var end = null;
+  // Why the share says it closed, which is final; null while it has said nothing.
+  var reason = null;
   var arrived = false;
 
   function answers() {
@@ -65,7 +79,7 @@
   function sync() {
     var missing = !nameIn.value.trim() ? 'Enter your name first'
       : !answers().some(entered) ? 'Answer something first' : '';
-    sendBtn.disabled = !!missing || sending || closed;
+    sendBtn.disabled = !!missing || sending || !!end;
     sendBtn.title = missing;
   }
   // Capture, then read once the page's own handlers ran: they stop a click on an option
@@ -77,15 +91,65 @@
     try { sessionStorage.setItem(NAME_KEY, nameIn.value); } catch (e) { /* lost on a reload */ }
   });
 
-  function setClosed(now) {
-    if (arrived) return;
-    closed = now;
-    notice.hidden = !now;
-    if (now) {
-      message(notice, 'This share has closed',
-        'Your advice was not sent. Ask for a new link if it is still needed.');
-    }
+  // Each text the guest wrote, under the first line of its question.
+  function written() {
+    return Array.prototype.map.call(form.querySelectorAll('textarea'), function (area) {
+      var text = area.value.trim();
+      if (!text) return '';
+      var question = (area.closest('.twb-step') || main).querySelector('.twb-question');
+      var lead = question && question.firstElementChild;
+      return (lead ? lead.textContent.trim() + '\n' : '') + text;
+    }).filter(Boolean).join('\n\n');
+  }
+
+  function copyButton(area) {
+    var copy = el('button', '', 'Copy');
+    copy.type = 'button';
+    copy.addEventListener('click', function () {
+      area.select();
+      function copied() { copy.textContent = 'Copied'; }
+      // A share is plain http, where navigator.clipboard is missing on a network address.
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(area.value).then(copied, function () {
+          if (document.execCommand('copy')) copied();
+        });
+      } else if (document.execCommand('copy')) copied();
+    });
+    return copy;
+  }
+
+  function reopen() {
+    if (!end) return;
+    end.remove();
+    end = null;
+    main.classList.remove('twb-share-ended');
+    window.twbStage('waiting');
     sync();
+  }
+
+  function setClosed() {
+    if (arrived) return;
+    reopen();
+    var says = SAYS[reason || 'closed'];
+    end = el('div', 'twb-guest-box');
+    end.id = 'twb-guest-end';
+    end.setAttribute('role', 'status');
+    message(end, says[0], says[1]);
+    var text = written();
+    if (text) {
+      var area = el('textarea');
+      area.readOnly = true;
+      area.rows = 6;
+      area.value = text;
+      area.setAttribute('aria-label', 'What you wrote');
+      end.appendChild(el('p', '', 'What you wrote:'));
+      end.appendChild(area);
+      end.appendChild(copyButton(area));
+    }
+    notice.hidden = true;
+    form.before(end);
+    main.classList.add('twb-share-ended');
+    window.twbStage('expired');
   }
 
   function done() {
@@ -116,7 +180,7 @@
     } catch (e) { reply = null; }
     sending = false;
     if (reply && reply.ok) done();
-    else if (!reply || reply.status === 403 || reply.status === 409) setClosed(true);
+    else if (!reply || reply.status === 403 || reply.status === 409) setClosed();
     else {
       notice.hidden = false;
       message(notice, 'Your advice was not sent', error || 'Try again.');
@@ -131,17 +195,39 @@
     send();
   });
 
-  // Tells a guest who has not sent anything that the share has closed, for instance with
-  // another guest's advice.
-  async function watch() {
-    var open = false;
+  // "open", why the share closed, or null if it cannot be reached.
+  async function ask() {
     try {
-      open = (await fetch(location.pathname + '/open')).ok;
-    } catch (e) { /* nothing listens any more */ }
-    if (arrived) return;
-    if (!sending && open === closed) setClosed(!open);
-    setTimeout(watch, 2000);
+      var reply = await fetch(location.pathname + '/open',
+        { signal: AbortSignal.timeout(SILENCE_MS) });
+      if (reply.status === 204) return 'open';
+      return reply.status === 200 ? await reply.text() : null;
+    } catch (e) { return null; }
   }
-  setTimeout(watch, 2000);
+  function pause(ms) { return new Promise(function (done) { setTimeout(done, ms); }); }
+
+  // Tells a guest who has not sent anything that the share has closed. The share answers as
+  // it closes, so the next question follows at once, without a timer a background tab would
+  // delay.
+  async function watch() {
+    while (!arrived) {
+      var asked = Date.now();
+      var heard = await ask();
+      if (arrived) return;
+      if (heard === 'settled' || heard === 'closed') reason = heard;
+      // The reply to advice on its way decides first: it may say that it arrived.
+      if (!sending) {
+        if (heard === 'open') reopen();
+        // Once only: a redraw on every retry would drop a selection in the kept text.
+        else if (!end || reason) setClosed();
+        if (reason) return;
+      }
+      // A share that answers "open" without holding the question must not be asked in a
+      // tight loop.
+      if (heard !== 'open') await pause(RETRY_MS);
+      else if (Date.now() - asked < 1000) await pause(1000);
+    }
+  }
+  watch();
   sync();
 }());
