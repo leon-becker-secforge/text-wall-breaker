@@ -572,6 +572,21 @@ def test_the_guest_page_loads_the_images_of_the_ask_and_names_no_local_path(oper
     assert loaded == {name: name.encode() for name in loaded}
 
 
+@pytest.mark.parametrize(
+    "label",
+    ["[](file://{notes})", "**[](file://{notes})**", "[](https://example.org)"],
+    ids=["file link", "in bold", "web link"],
+)
+def test_a_label_without_text_reads_as_a_word_not_as_its_markdown(operator, tmp_path, label):
+    """The Markdown of a link to a local file names its path, also in an `aria-label`."""
+    notes = tmp_path / "notes.txt"
+    options = [Option(id="a", label=label.format(notes=notes)), Option(id="b", label="B")]
+    link = operator(_request(options=options)).share("start", address="127.0.0.1")["link"]
+    guest = fetch(link).body.decode()
+    assert 'aria-label="option"' in guest
+    assert str(tmp_path) not in guest and "[](" not in guest.split("<body")[1].split("<script")[0]
+
+
 def test_a_share_hands_out_no_other_file(operator, tmp_path):
     """Not by another number, a path, the operator's route or without the secret."""
     shown, other = tmp_path / "shown.png", tmp_path / "other.png"

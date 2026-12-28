@@ -26,6 +26,11 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
 - `--share-port` sets the port or range a share listens on (default: 18650 to 18659),
   `--no-share` switches sharing off.
 
+### Fixed
+
+- An option whose label shows no text, such as a link without any, is named "option" for
+  screen readers instead of by its Markdown, which can name a local path.
+
 ## [0.29.0] - 2026-12-27
 
 Includes everything listed under 0.28.0, which was tagged but has no published release: the
