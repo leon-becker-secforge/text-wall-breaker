@@ -14,6 +14,7 @@ Human docs: [README.md](README.md), [docs/developing.md](docs/developing.md).
 - Check command: `./check` (`./check --fast` for the edit loop)
 - Checking an edit without reloading the running MCP server: `docs/agents/local-mcp-testing.md`
 - Visual changes are prototyped first: `docs/agents/styling.md`
+- Known traps, read before building: `docs/agents/pitfalls.md`
 
 ## Deviations from the standard
 

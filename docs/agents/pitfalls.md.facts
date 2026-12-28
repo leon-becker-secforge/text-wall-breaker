@@ -1,0 +1,53 @@
+# Facts for docs/agents/pitfalls.md, checked by scripts/check-facts.py (see docs/developing.md).
+
+[[exempt]]
+doc = '''`systemd-run --user --scope -q -p MemoryMax=6G -p MemorySwapMax=0`'''
+reason = 'third-party tool: systemd-run'
+
+[[exempt]]
+doc = '''do not rely on its `sendBeacon`'''
+reason = 'third-party tool: Firefox'
+
+[[fact]]
+doc = '''a test dispatches `pagehide` itself'''
+kind = 'contains'
+source = 'tests/test_browser.py'
+pattern = '''dispatchEvent\(new PageTransitionEvent\('pagehide'\)\)'''
+
+[[fact]]
+doc = '''call it inside `sharing_images`'''
+kind = 'contains'
+source = 'src/text_wall_breaker/share.py'
+pattern = '''with sharing_images\('''
+
+[[fact]]
+doc = '''A fake `Network` without `interfaces=` lists'''
+kind = 'contains'
+source = 'src/text_wall_breaker/address.py'
+pattern = '''interfaces: Callable\[\[\], list\[Interface\]\] = list_interfaces'''
+
+[[fact]]
+doc = '''pass `reused=True`'''
+kind = 'contains'
+source = 'tests/test_browser.py'
+pattern = '''reused: bool = False'''
+
+[[fact]]
+doc = '''put `rank` on a question in `questions`. On a single `question`'''
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '''"Questions only: the user ranks'''
+
+[[exempt]]
+doc = '''**`uv run` on a machine'''
+reason = 'third-party tool: uv'
+
+[[exempt]]
+doc = '''set `UV_PYTHON=3.13`, else it rebuilds `.venv`'''
+reason = 'third-party tool: uv'
+
+[[fact]]
+doc = '''without Python 3.15'''
+kind = 'contains'
+source = '.python-version'
+pattern = '''3\.15'''
