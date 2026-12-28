@@ -606,6 +606,10 @@ def test_the_operator_is_offered_every_private_address_and_may_share_on_another(
         interfaces=lambda: listed,
     )
     monkeypatch.setattr(address, "current", network)
+    # Not the default ports: another test run may hold one on 127.0.0.1.
+    taken, port = _taken_and_free_port()
+    taken.close()
+    monkeypatch.setattr(config, "current", Config(share_ports=(port, port)))
     page = operator()
     state = page.share("state")
     assert state["addresses"] == [
@@ -865,3 +869,22 @@ def test_a_reloaded_operator_page_keeps_the_share_open(operator, monkeypatch):
     assert page.share("state")["link"] == link
     time.sleep(0.5)
     assert listening(_port_of(link))
+
+
+def test_a_late_request_of_the_page_that_said_goodbye_does_not_keep_the_share_open(
+    operator, monkeypatch
+):
+    monkeypatch.setattr(share_module, "_GOODBYE_SECONDS", 0.2)
+    page = operator()
+    link = page.share("start", address="127.0.0.1", page="first")["link"]
+    page.share("goodbye", page="first")
+    assert page.share("state", page="first")["link"] == link
+    wait_until(lambda: not listening(_port_of(link)))
+
+
+def test_a_share_started_by_a_page_that_is_already_gone_closes_again(operator, monkeypatch):
+    monkeypatch.setattr(share_module, "_GOODBYE_SECONDS", 0.2)
+    page = operator()
+    page.share("goodbye", page="first")
+    link = page.share("start", address="127.0.0.1", page="first")["link"]
+    wait_until(lambda: not listening(_port_of(link)))

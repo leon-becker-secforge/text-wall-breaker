@@ -50,16 +50,27 @@
   var state = null;
   // Counts the operator's requests: a reply overtaken by a later one is dropped.
   var latest = 0;
+  // Tells this page load's requests from a reload's: one that arrives after this load's
+  // goodbye must not keep the share open.
+  var pageLoad = newLoad();
   var watching = null;
   // The address last asked for: a redraw after a failed start keeps it chosen.
   var asked = null;
+
+  function newLoad() { return Math.random().toString(36).slice(2); }
+
+  function message(data) {
+    return JSON.stringify({
+      kind: 'share', data: Object.assign({ page: pageLoad }, data), generation: A.generation
+    });
+  }
 
   async function fetchShare(data) {
     try {
       var res = await fetch(A.submitUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain' },
-        body: JSON.stringify({ kind: 'share', data: data, generation: A.generation })
+        body: message(data)
       });
       return res.ok ? await res.json() : null;
     } catch (e) { return null; }
@@ -204,13 +215,13 @@
   // Closing the tab ends the share, but not the ask. A reload says goodbye too: the
   // reloaded page asks for the state at once, which the server takes as still here.
   addEventListener('pagehide', function () {
-    // A poll after the goodbye would keep the share open.
     clearTimeout(watching);
-    navigator.sendBeacon(A.submitUrl, JSON.stringify(
-      { kind: 'share', data: { action: 'goodbye' }, generation: A.generation }));
+    navigator.sendBeacon(A.submitUrl, message({ action: 'goodbye' }));
   });
   addEventListener('pageshow', function (event) {
-    if (event.persisted) request({ action: 'state' });
+    if (!event.persisted) return;
+    pageLoad = newLoad();
+    request({ action: 'state' });
   });
 
   main.appendChild(btn);
