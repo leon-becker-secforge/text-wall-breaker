@@ -39,6 +39,10 @@
   head.appendChild(stepLabel);
   var subject = el('div', 'twb-live-subject');
   var status = el('div', 'twb-live-status');
+  // Shown while the ask is shared: what is written from here on reaches the guest too.
+  var SEEN = 'Your guest will see the chat.';
+  var sharedNote = el('div', 'twb-live-shared', SEEN);
+  sharedNote.hidden = true;
   var list = el('div', 'twb-live-list');
   list.setAttribute('role', 'log');
   list.setAttribute('aria-live', 'polite');
@@ -60,7 +64,7 @@
   inRow.appendChild(prompt);
   inRow.appendChild(box);
   inRow.appendChild(sendBtn);
-  [head, subject, status, list, inRow, hint].forEach(function (n) { panel.appendChild(n); });
+  [head, subject, status, sharedNote, list, inRow, hint].forEach(function (n) { panel.appendChild(n); });
   // Inside <main>: on a narrow viewport the panel flows under the form, in its column.
   (document.querySelector('main') || document.body).appendChild(panel);
   head.addEventListener('click', function () { panel.classList.toggle('is-folded'); });
@@ -135,8 +139,36 @@
   // thread of the question on screen is drawn.
   var serverChat = [];
   var pending = [];
+  // Messages of a guest that the operator has still to pass on or dismiss.
+  var held = [];
+  var drawn = '';
+  function heldCard(m) {
+    var card = el('div', 'twb-held');
+    var who = el('div', 'twb-held-who');
+    who.appendChild(el('strong', '', m.name));
+    who.appendChild(document.createTextNode(' would like to ask' +
+      (m.q === active() ? '' : ' (question ' + (m.q + 1) + ')')));
+    var row = el('div', 'twb-held-row');
+    [['Pass on', 'pass', 'primary'], ['Dismiss', 'dismiss', '']].forEach(function (choice) {
+      var b = el('button', choice[2], choice[0]);
+      b.type = 'button';
+      b.addEventListener('click', function () {
+        row.querySelectorAll('button').forEach(function (each) { each.disabled = true; });
+        post({ type: choice[1], id: m.id }).then(function () { drawn = ''; poll(); });
+      });
+      row.appendChild(b);
+    });
+    card.appendChild(who);
+    card.appendChild(el('div', 'twb-held-text', m.text));
+    card.appendChild(row);
+    return card;
+  }
   function redraw() {
     var q = active();
+    // Redrawn only on a change, so that a poll never replaces a button under the pointer.
+    var now = JSON.stringify([q, state, serverChat, pending, held]);
+    if (now === drawn) return;
+    drawn = now;
     stepLabel.textContent = A.stepCount > 1 ? (q + 1) + ' of ' + A.stepCount : '';
     subject.textContent = titleOf(q);
     subject.title = subject.textContent;
@@ -149,11 +181,19 @@
     if (last && last.from !== 'agent' && (state === 'calling' || state === 'working')) {
       list.appendChild(typingRow());
     }
+    // Those of every question, so that none waits unseen on another one.
+    held.forEach(function (m) { list.appendChild(heldCard(m)); });
     if (stick) list.scrollTop = list.scrollHeight;
   }
-  function render(chat) {
+  function render(chat, waiting) {
+    var arrived = waiting.some(function (m) {
+      return !held.some(function (known) { return known.id === m.id; });
+    });
     serverChat = chat;
+    held = waiting;
+    if (arrived) panel.classList.remove('is-folded');
     redraw();
+    if (arrived) list.scrollTop = list.scrollHeight;
   }
   // Moving to another question swaps the thread, and what was typed stays with its question.
   var drafts = {};
@@ -240,13 +280,13 @@
       if (res.ok) body = await res.json();
     } catch (e) {
       // The session closes its listener once it ends; after an answer that is expected.
-      if (A.isFrozen()) { setState('ended'); stop(); }
+      if (A.isFrozen()) { held = []; setState('ended'); stop(); }
       return;
     }
     if (!body || !body.session) return;
     if (body.generation !== A.generation) { reloadForRefresh(); return; }
     ready = true;
-    render(body.chat || []);
+    render(body.chat || [], body.held || []);
     flush();
     if (body.ended) { setState('ended'); stop(); return; }
     if (body.agent.waiting) { joinedOnce = true; setState('joined'); }
@@ -380,12 +420,23 @@
     }
     start();
   }
+  var bubbles = [];
+  function nameBubble(b, label, shared) {
+    var full = shared ? label + '. ' + SEEN : label;
+    b.setAttribute('aria-label', full);
+    b.title = full;
+  }
+  // The share popover (share.js) says whether the ask is shared.
+  A.onShare = function (shared) {
+    sharedNote.hidden = !shared;
+    bubbles.forEach(function (each) { nameBubble(each.node, each.label, shared); });
+  };
   function bubble(onClick, label) {
     var b = el('button', 'twb-live-ask');
     b.type = 'button';
     b.innerHTML = ICON;
-    b.setAttribute('aria-label', label);
-    b.title = label;
+    nameBubble(b, label, false);
+    bubbles.push({ node: b, label: label });
     b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); onClick(); });
     return b;
   }

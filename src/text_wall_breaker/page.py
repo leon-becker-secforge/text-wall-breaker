@@ -1124,7 +1124,8 @@ def _main_class(*, wide: bool, samples: bool, guest: bool = False) -> str:
 
 
 def _share_css(*, share: bool, guest: bool) -> str:
-    return (_load_asset("share.css") if share else "") + (_load_asset("guest.css") if guest else "")
+    guest_css = _load_asset("ask_live.css") + _load_asset("guest.css") if guest else ""
+    return (_load_asset("share.css") if share else "") + guest_css
 
 
 def _share_script(needed: bool) -> str:
@@ -1141,7 +1142,8 @@ def _guest_script(orders: list[list[str] | None]) -> str:
     own script may have restored a moved one before this one runs.
     """
     settings = {"orders": orders, "nameMax": NAME_MAX, "textMax": TEXT_MAX}
-    return _script(f"window.__TWB_GUEST__ = {_js_string(settings)};\n" + _load_asset("guest.js"))
+    script = _script(f"window.__TWB_GUEST__ = {_js_string(settings)};\n" + _load_asset("guest.js"))
+    return script + _script(_load_asset("guest_chat.js"))
 
 
 def _start_order(spec: dict[str, object]) -> list[str] | None:

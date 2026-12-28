@@ -25,9 +25,14 @@
   padding: 0 7px; font: 600 .72em/1.7 var(--twb-font-mono); margin-left: 8px; white-space: nowrap; }
 .twb-theirs-text { border-left: 3px dashed var(--ntw-fg-muted); padding: 2px 10px; margin: 0 0 8px;
   color: var(--ntw-fg-muted); font-size: .88em; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* The chat of a live session (guest_chat.js), in the look of the operator's panel. */
+.twb-live-state { font-size: .75em; color: var(--ntw-fg-muted); margin: 2px 4px; text-align: right; }
+.twb-guest-chat-note { padding: 6px 12px; font-size: .85em; color: var(--ntw-warning); }
+.twb-guest-chat-note[hidden] { display: none; }
+#twb-live-panel.twb-guest-chat .twb-live-head { cursor: default; padding-top: 9px; }
 /* In place of the questions while the share is closed or cannot be reached. */
 .twb-share-ended #twb-form, .twb-share-ended .twb-progress,
-.twb-share-ended .twb-guest-intro { display: none; }
+.twb-share-ended .twb-guest-intro, .twb-share-ended #twb-live-panel { display: none; }
 #twb-guest-end { border-left-color: var(--ntw-fg-muted); }
 #twb-guest-end textarea { box-sizing: border-box; width: 100%; font: .85em var(--twb-font-mono);
   background: var(--ntw-bg); color: var(--ntw-fg); border: 1px solid var(--ntw-border);

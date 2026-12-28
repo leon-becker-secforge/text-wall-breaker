@@ -89,7 +89,10 @@ since the report itself is still on screen either way.
 A share has a listener of its own, apart from the page's, on the machine's private address
 and a secret in the link's path. It serves the guest's page and the local images that page
 shows, each under a number below the link (`asset/0`), tells that page whether the share is
-still open, and takes one piece of advice, which it checks as untrusted input. It takes no
+still open, and takes one piece of advice, which it checks as untrusted input. In a live
+session it also serves the chat and takes the guest's messages, which the server keeps apart
+from the chat the agent reads until the user passes one on. The guest's page asks for the
+chat once a second. It takes no
 answer, and the guest's requests do not count as the page's, so they keep no abandoned call
 waiting. The user's page asks for new advice once a second while the share is open, and tells
 the server which advice it took over on which question, so that a reload or a resumed `ask`

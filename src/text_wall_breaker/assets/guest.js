@@ -91,15 +91,22 @@
     try { sessionStorage.setItem(NAME_KEY, nameIn.value); } catch (e) { /* lost on a reload */ }
   });
 
-  // Each text the guest wrote, under the first line of its question.
+  // Each text the guest wrote, under the first line of its question: the answers' text
+  // boxes, then what was typed in the chat and not sent.
   function written() {
-    return Array.prototype.map.call(form.querySelectorAll('textarea'), function (area) {
-      var text = area.value.trim();
-      if (!text) return '';
-      var question = (area.closest('.twb-step') || main).querySelector('.twb-question');
-      var lead = question && question.firstElementChild;
-      return (lead ? lead.textContent.trim() + '\n' : '') + text;
-    }).filter(Boolean).join('\n\n');
+    var steps = main.querySelectorAll('.twb-step');
+    var typed = Array.prototype.map.call(form.querySelectorAll('textarea'), function (area) {
+      return [area.closest('.twb-step') || main, area.value];
+    });
+    var unsent = window.twbGuestChat ? window.twbGuestChat.unsent() : [];
+    return typed.concat(unsent.map(function (text, q) { return [steps[q] || main, text]; }))
+      .map(function (each) {
+        var text = (each[1] || '').trim();
+        if (!text) return '';
+        var question = each[0].querySelector('.twb-question');
+        var lead = question && question.firstElementChild;
+        return (lead ? lead.textContent.trim() + '\n' : '') + text;
+      }).filter(Boolean).join('\n\n');
   }
 
   function copyButton(area) {
@@ -158,7 +165,7 @@
     box.setAttribute('role', 'status');
     message(box, 'Your advice has arrived. Thank you!',
       'The link is closed now. You can close this page.');
-    main.querySelectorAll('.twb-progress').forEach(function (n) { n.remove(); });
+    main.querySelectorAll('.twb-progress, #twb-live-panel').forEach(function (n) { n.remove(); });
     intro.remove();
     form.replaceWith(box);
   }

@@ -242,6 +242,9 @@ a new paragraph, without the guest's name. "taken over" then stands in the butto
 also after a reload and on a resumed `ask`, so one piece of advice is taken over once per
 question. What was taken over counts as the user's own answer.
 
+In a [live session](live-tool.md#a-guest-in-a-live-ask), the guest also follows the chat and
+writes in it, and the user decides which of those messages reach the agent.
+
 The first advice closes the share, and the guest's page says that it arrived. Another page
 with the link open says that the share has closed. The share also closes on Stop sharing
 and when the `ask` is answered, stopped or abandoned. An `ask` has at most one open share,

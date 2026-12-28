@@ -188,7 +188,7 @@ pattern = 'A share serves one ask'
 doc = '''`asset/0`'''
 kind = 'contains'
 source = 'src/text_wall_breaker/share.py'
-pattern = 'route = f"asset/\{len\(images\)\}"'
+pattern = 'f"asset/\{len\(self\._routes\)\}"'
 
 [[fact]]
 doc = '''The guest's page asks `open` again and again'''

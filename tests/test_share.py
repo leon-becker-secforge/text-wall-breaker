@@ -25,7 +25,7 @@ from urllib.parse import quote, urlsplit
 import pytest
 from support import Reply, fetch, wait_until
 
-from text_wall_breaker import address, config
+from text_wall_breaker import address, config, history
 from text_wall_breaker import ask as ask_module
 from text_wall_breaker import listener as listener_module
 from text_wall_breaker import share as share_module
@@ -33,6 +33,8 @@ from text_wall_breaker.ask import AskRequest, Option, Question, run_ask
 from text_wall_breaker.cli import ExitCode, main
 from text_wall_breaker.config import Config
 from text_wall_breaker.live_ask import LiveAsk
+from text_wall_breaker.live_common import LiveCall
+from text_wall_breaker.live_common import Reply as AgentReply
 from text_wall_breaker.page import save_theme
 from text_wall_breaker.session import live_for
 
@@ -748,6 +750,256 @@ def test_shared_again_the_ask_keeps_earlier_advice_and_nothing_tells_of_it(opera
     kept = [p.read_bytes() for p in Path(os.environ["XDG_STATE_HOME"]).rglob("*") if p.is_file()]
     assert kept
     assert not any(b"zanzibar" in data or b"Quentin" in data for data in kept)
+
+
+GUEST = "0123456789abcdef0123456789abcdef"
+
+
+def _live_of(tab: SharedTab) -> LiveAsk:
+    """Return the live ask the call that opened `tab` started."""
+    tab.thread.join(timeout=5)
+    live = live_for(tab.results[0]["live"]["session"])
+    assert isinstance(live, LiveAsk)
+    return live
+
+
+class Chat:
+    """A shared live ask: the operator's tab, the agent's calls and the guest's link."""
+
+    def __init__(self, request: AskRequest, monkeypatch) -> None:
+        self.tab = SharedTab(request, monkeypatch)
+        self.live = _live_of(self.tab)
+        self.link = self.tab.share("start", address="127.0.0.1")["link"]
+
+    def says(self, text: str) -> None:
+        assert self.tab.post("live", {"type": "chat", "text": text}).status == 200
+
+    def agent(self, text: str | None = None, to: str = "chat") -> dict[str, Any]:
+        """One `live` call that does not wait."""
+        replies = [AgentReply(to=to, text=text)] if text else []
+        return self.live.call(LiveCall(session_id=self.live.id, replies=replies, wait=False))
+
+    def page(self) -> dict[str, Any]:
+        """What the operator's page polls."""
+        url = self.tab.submit_url.replace("/submit?", "/live?")
+        return json.loads(fetch(url).body)
+
+    def seen(self, guest: str = GUEST) -> Reply:
+        return fetch(f"{self.link}/chat?guest={guest}")
+
+
+@pytest.fixture
+def chat(monkeypatch):
+    started: list[Chat] = []
+
+    def start(request: AskRequest | None = None) -> Chat:
+        started.append(Chat(request or _request(live=True), monkeypatch))
+        return started[-1]
+
+    yield start
+    for each in started:
+        # A test that ended its session has closed the listener already.
+        with suppress(OSError):
+            each.tab.post("submit", {"selected": ["pg"]})
+
+
+def test_the_guest_reads_the_whole_chat_also_from_before_the_share(monkeypatch):
+    tab = SharedTab(_request(live=True), monkeypatch)
+    live = _live_of(tab)
+    tab.post("live", {"type": "chat", "text": "<b>Which</b> one?"})
+    live.call(LiveCall(session_id=live.id, replies=[AgentReply("chat", "**Redis**.")], wait=False))
+    link = tab.share("start", address="127.0.0.1")["link"]
+    tab.post("live", {"type": "chat", "text": "Why?"})
+    seen = json.loads(fetch(f"{link}/chat?guest={GUEST}").body)
+    tab.post("submit", {"selected": ["pg"]})
+    assert seen == {
+        "live": True,
+        "chat": [
+            {"from": "operator", "q": 0, "text": "<b>Which</b> one?"},
+            {"from": "agent", "q": 0, "html": "<p><strong>Redis</strong>.</p>"},
+            {"from": "operator", "q": 0, "text": "Why?"},
+        ],
+    }
+
+
+def test_a_shared_ask_has_no_chat_until_a_live_session_starts(monkeypatch):
+    tab = SharedTab(_request(), monkeypatch)
+    link = tab.share("start", address="127.0.0.1")["link"]
+    before = json.loads(fetch(f"{link}/chat?guest={GUEST}").body)
+    tab.post("live_start", {})
+    tab.thread.join(timeout=5)
+    after = json.loads(fetch(f"{link}/chat?guest={GUEST}").body)
+    tab.post("submit", {"selected": ["pg"]})
+    assert before == {"live": False, "chat": []}
+    assert after == {"live": True, "chat": []}
+
+
+def test_the_agents_images_reach_the_guest_without_a_local_path_or_the_token(chat, tmp_path):
+    shot = tmp_path / "shot.png"
+    shot.write_bytes(_PIXEL)
+    (tmp_path / "notes.txt").write_text("not for the guest", encoding="utf-8")
+    shared = chat()
+    shared.agent(f"![shot]({shot}) [notes](file://{tmp_path}/notes.txt)")
+    body = shared.seen().body.decode()
+    assert str(tmp_path) not in body and "file:" not in body
+    assert shared.tab.token not in body and shared.live.id not in body
+    src = _found(r'<img src=\\"([^"\\]+)\\" alt=\\"shot', body)
+    reply = fetch(shared.link.rsplit("/s/", 1)[0] + src)
+    assert (reply.status, reply.body) == (200, _PIXEL)
+
+
+def _write(
+    shared: Chat, text: str, *, name: object = "Mira", guest: str = GUEST, q: int = 0
+) -> Reply:
+    return fetch(f"{shared.link}/chat", {"guest": guest, "name": name, "q": q, "text": text})
+
+
+def _states(shared: Chat, guest: str = GUEST) -> list[tuple[str, str]]:
+    """Return the guest's own messages with the state each is shown in."""
+    view = json.loads(shared.seen(guest).body)["chat"]
+    return [(each["text"], each["state"]) for each in view if each["from"] == "guest"]
+
+
+def test_a_held_message_reaches_the_agent_only_once_passed_on_and_then_as_the_operators(chat):
+    shared = chat()
+    assert _write(shared, "Ask it about upgrades.").status == 200
+    assert shared.agent() == {"posted": True, "messages": []}
+    [held] = shared.page()["held"]
+    assert (held["name"], held["text"], held["q"]) == ("Mira", "Ask it about upgrades.", 0)
+    assert shared.page()["chat"] == []
+    assert _states(shared) == [("Ask it about upgrades.", "waiting")]
+    assert shared.tab.post("live", {"type": "pass", "id": held["id"]}).status == 200
+    assert shared.agent() == {"posted": True, "messages": [{"chat": "Ask it about upgrades."}]}
+    assert shared.page()["held"] == []
+    assert shared.page()["chat"] == [{"from": "operator", "text": "Ask it about upgrades.", "q": 0}]
+    assert _states(shared) == [("Ask it about upgrades.", "passed")]
+    assert shared.tab.post("live", {"type": "pass", "id": held["id"]}).status == 404
+
+
+def test_passing_on_wakes_the_waiting_call_and_a_held_message_does_not(chat):
+    shared = chat()
+    answers: list[dict[str, Any]] = []
+    call = threading.Thread(
+        target=lambda: answers.append(shared.live.call(LiveCall(session_id=shared.live.id))),
+        daemon=True,
+    )
+    call.start()
+    wait_until(lambda: shared.page()["agent"]["waiting"])
+    _write(shared, "one")
+    call.join(timeout=1)
+    assert call.is_alive()
+    shared.tab.post("live", {"type": "pass", "id": shared.page()["held"][0]["id"]})
+    call.join(timeout=5)
+    assert answers == [{"messages": [{"chat": "one"}]}]
+
+
+def test_the_result_carries_nothing_of_held_and_dismissed_messages_or_of_the_guest(chat):
+    """The trust boundary (ADR 0011): also a message still held when the ask ends."""
+    shared = chat()
+    _write(shared, "DISMISSED-TEXT", name="Zebedee")
+    _write(shared, "PASSED-TEXT", name="Zebedee")
+    _write(shared, "HELD-TEXT", name="Zebedee")
+    held = {each["text"]: each["id"] for each in shared.page()["held"]}
+    assert shared.tab.post("live", {"type": "dismiss", "id": held["DISMISSED-TEXT"]}).status == 200
+    assert shared.tab.post("live", {"type": "pass", "id": held["PASSED-TEXT"]}).status == 200
+    assert _states(shared) == [
+        ("DISMISSED-TEXT", "dismissed"),
+        ("HELD-TEXT", "waiting"),
+        ("PASSED-TEXT", "passed"),
+    ]
+    first = shared.agent()
+    shared.tab.post("submit", {"selected": ["pg"]})
+    assert shared.tab.post("live", {"type": "pass", "id": held["HELD-TEXT"]}).status == 409
+    result = shared.live.call(LiveCall(session_id=shared.live.id))
+    assert result["chat"] == [{"from": "operator", "text": "PASSED-TEXT"}]
+    [entry] = history.entries()
+    everything = json.dumps([first, result]) + repr(entry)
+    everything += history.history_path().read_bytes().decode("latin-1")
+    for secret in ("HELD-TEXT", "DISMISSED-TEXT", "Zebedee"):
+        assert secret not in everything
+
+
+def test_messages_held_when_the_share_closes_can_still_be_passed_on(chat):
+    shared = chat()
+    _write(shared, "one")
+    _write(shared, "two")
+    shared.tab.share("stop")
+    one, two = shared.page()["held"]
+    assert shared.tab.post("live", {"type": "dismiss", "id": one["id"]}).status == 200
+    assert shared.tab.post("live", {"type": "pass", "id": two["id"]}).status == 200
+    assert shared.agent()["messages"] == [{"chat": "two"}]
+
+
+def test_a_passed_on_message_goes_to_the_chat_of_the_question_it_was_written_under(chat):
+    questions = [Question(id="store", question="Store?"), Question(question="Why?")]
+    shared = chat(AskRequest(live=True, questions=questions))
+    _write(shared, "first", q=0)
+    _write(shared, "second", q=1)
+    for held in shared.page()["held"]:
+        shared.tab.post("live", {"type": "pass", "id": held["id"]})
+    assert shared.agent()["messages"] == [
+        {"chat": "first", "question": "store"},
+        {"chat": "second", "question": 1},
+    ]
+
+
+def test_a_guest_sees_no_message_another_guest_has_waiting(chat):
+    shared = chat()
+    other = "f" * 32
+    _write(shared, "MINE")
+    _write(shared, "THEIRS", name="Zebedee", guest=other)
+    body = shared.seen().body.decode()
+    assert "MINE" in body and "THEIRS" not in body and "Zebedee" not in body
+    assert shared.tab.token not in body
+    # Once passed on it is part of the chat, as the operator's.
+    shared.tab.post("live", {"type": "pass", "id": shared.page()["held"][1]["id"]})
+    seen = json.loads(shared.seen().body)["chat"]
+    assert {"from": "operator", "text": "THEIRS", "q": 0} in seen
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"name": " \n "},
+        {"name": "M" * 41},
+        {"text": " "},
+        {"text": ["a"]},
+        {"text": "x" * 10_001},
+        {"q": 1},
+        {"q": True},
+        {"guest": "short"},
+    ],
+)
+def test_what_is_no_chat_message_is_refused(chat, changes):
+    shared = chat()
+    message = {"guest": GUEST, "name": "Mira", "q": 0, "text": "hi", **changes}
+    reply = fetch(f"{shared.link}/chat", message)
+    assert reply.status == 400, reply.body
+    assert json.loads(reply.body)["error"]
+    assert shared.page()["held"] == []
+
+
+def test_a_chat_message_is_kept_as_plain_text(chat):
+    shared = chat()
+    _write(shared, "<b>x</b>\r\n**y**\x00\u202e", name="Mira\n\x07Ops")
+    [held] = shared.page()["held"]
+    assert (held["name"], held["text"]) == ("Mira Ops", "<b>x</b>\n**y**")
+
+
+def test_only_so_many_messages_can_wait_at_once(chat):
+    shared = chat()
+    statuses = [_write(shared, f"m{i}").status for i in range(21)]
+    assert statuses == [200] * 20 + [429]
+    shared.tab.post("live", {"type": "dismiss", "id": shared.page()["held"][0]["id"]})
+    assert _write(shared, "again").status == 200
+
+
+def test_no_message_is_taken_before_a_live_session(monkeypatch):
+    tab = SharedTab(_request(), monkeypatch)
+    link = tab.share("start", address="127.0.0.1")["link"]
+    message = {"guest": GUEST, "name": "Mira", "q": 0, "text": "hi"}
+    assert fetch(f"{link}/chat", message).status == 409
+    tab.answer()
 
 
 def test_a_take_over_is_remembered_per_advice_and_question(operator):

@@ -541,4 +541,10 @@ pattern = 'They wrote: '
 doc = '''under numbered URLs of the share'''
 kind = 'contains'
 source = 'src/text_wall_breaker/share.py'
-pattern = 'route = f"asset/\{len\(images\)\}"'
+pattern = 'f"asset/\{len\(self\._routes\)\}"'
+
+[[fact]]
+doc = '[live session](live-tool.md#a-guest-in-a-live-ask)'
+kind = 'link'
+source = 'docs/live-tool.md'
+fragment = 'a-guest-in-a-live-ask'

@@ -691,6 +691,7 @@ def _share_of(request: AskRequest, steps: list[Question]) -> Share | None:
         ports=config.current.share_ports,
         read_advice=lambda body: read_advice(body, answer_of, len(steps)),
         advice=request._advice,
+        steps=len(steps),
     )
 
 
@@ -1133,6 +1134,8 @@ def _start_live(
             progress=session.progress(),
         ),
     )
+    if isinstance(session.share, Share):
+        session.share.chat = live
     return {"live": {"session": live.id}, "instruction": ASK_ATTACH_INSTRUCTION}
 
 

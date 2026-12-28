@@ -153,7 +153,8 @@ interface names. Where the addresses cannot be listed, only that of the default 
 offered. It takes the first free port of 18650 to 18659.
 `--share-port` takes one port (`18650`) or another range (`18700-18709`) within 1 to 65535,
 low end first. A guest's name holds at most 40 characters, and their text at most 10000
-characters per question. It is plain HTTP: whoever can intercept the network's traffic can read the
+characters per question and per chat message. At most 20 chat messages of guests wait for the
+user at once. It is plain HTTP: whoever can intercept the network's traffic can read the
 shared ask. `--no-share` switches sharing off.
 
 Under WSL, the address offered is usually one that only the Windows host reaches, so a

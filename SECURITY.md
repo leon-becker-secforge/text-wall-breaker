@@ -33,7 +33,9 @@ A report is in scope when it concerns one of these parts:
 - the checks of the `Host` header that turn away DNS rebinding,
 - the listener of a shared `ask`, which other machines on the local network can reach: its
   check of the link's secret, and anything it lets a guest do beyond reading that `ask` and
-  the images it shows and sending one piece of advice,
+  the images it shows, following the chat of a live session, and sending one piece of advice
+  and chat messages for the user to pass on,
+- a guest's chat message reaching the agent without the user passing it on,
 - what a guest's name or text can do on the user's page,
 - the Content Security Policy of the generated pages,
 - the rendering of untrusted Markdown, AsciiDoc and diffs, for example script

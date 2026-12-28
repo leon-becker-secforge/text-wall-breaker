@@ -79,6 +79,7 @@
   function take(reply) {
     state = reply;
     btn.classList.toggle('twb-shared', !!(state && state.link));
+    if (A.onShare) A.onShare(!!(state && state.link));
     if (state) window.twbAdvice.show(state.advice);
   }
 

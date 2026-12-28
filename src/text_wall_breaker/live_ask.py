@@ -15,8 +15,11 @@ import secrets
 import threading
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
+from enum import StrEnum
 from typing import Any
 
+from .advice import ChatMessage
 from .listener import Submission
 from .live_common import (
     LiveBase,
@@ -40,6 +43,9 @@ ASK_ATTACH_INSTRUCTION = (
 
 _MAX_MESSAGE_CHARS = 20_000
 _MAX_LABEL_CHARS = 200
+# A guest's messages that can wait for the operator at once, so that a link in the wrong
+# hands cannot bury the chat.
+_MAX_HELD = 20
 
 # What `LiveAsk` needs to republish the page after the agent replaced the question or its
 # options: given the new question and options (None: unchanged), it returns the page
@@ -48,6 +54,22 @@ type Refresher = Callable[
     [str | None, list[Any] | None],
     tuple[Callable[[int], str], list[tuple[str | None, set[str]]], list[str]],
 ]
+
+
+class _Held(StrEnum):
+    WAITING = "waiting"
+    PASSED = "passed"
+    DISMISSED = "dismissed"
+
+
+@dataclass(slots=True, kw_only=True)
+class _GuestMessage:
+    """A guest's chat message, kept apart from the chat the agent's calls read."""
+
+    sent: ChatMessage
+    state: _Held
+    # The chat's length when it was written; once passed on, its index in the chat.
+    at: int
 
 
 class LiveAsk(LiveBase):
@@ -78,6 +100,9 @@ class LiveAsk(LiveBase):
         self._generation = generation
         self._chat: list[dict[str, Any]] = []
         self._inbox: list[dict[str, Any]] = []
+        # A message's index here is its id. Nothing of one leaves for the agent unless the
+        # operator passes it on, and then only its text (ADR 0011).
+        self._from_guests: list[_GuestMessage] = []
         self._version = 0
         # `_blocking`: a call waits for the operator (shown on the page). `_busy`: a call
         # is anywhere past its first check, refresh included.
@@ -106,14 +131,67 @@ class LiveAsk(LiveBase):
                     "seconds": int(time.monotonic() - self._since),
                 },
                 "chat": self._chat,
+                "held": self._held(),
                 "ended": self._final is not None or self._abandoned,
             }
 
+    def _held(self) -> list[dict[str, Any]]:
+        """Return what the operator has still to pass on or dismiss."""
+        if self._final is not None or self._abandoned:
+            return []
+        return [
+            {"id": i, "name": m.sent.name, "text": m.sent.text, "q": m.sent.question}
+            for i, m in enumerate(self._from_guests)
+            if m.state is _Held.WAITING
+        ]
+
+    # ---- a guest of a share (see share.Share) ----
+
+    def hold(self, message: ChatMessage) -> tuple[int, dict[str, Any]]:
+        """Keep a guest's message for the operator. It does not wake the agent's call."""
+        with self._cond:
+            if self._final is not None or self._done or self._abandoned:
+                return 409, {"error": "The discussion has ended."}
+            if len(self._held()) >= _MAX_HELD:
+                return 429, {
+                    "error": "Too many messages are waiting. Try again once some are read."
+                }
+            self._from_guests.append(
+                _GuestMessage(sent=message, state=_Held.WAITING, at=len(self._chat))
+            )
+            return 200, {"ok": True}
+
+    def guest_view(self, guest: str) -> dict[str, Any]:
+        """Return the chat as `guest` sees it: with their own messages and no one else's held.
+
+        The agent's messages come as their Markdown, which the share renders.
+        """
+        with self._cond:
+            own = [m for m in self._from_guests if m.sent.guest == guest]
+            passed = {m.at for m in own if m.state is _Held.PASSED}
+            view: list[dict[str, Any]] = []
+            for index in range(len(self._chat) + 1):
+                view += [
+                    {"from": "guest", "state": m.state, "text": m.sent.text, "q": m.sent.question}
+                    for m in own
+                    if m.state is not _Held.PASSED and m.at == index
+                ]
+                if index == len(self._chat):
+                    break
+                entry = self._chat[index]
+                shown = {"from": entry["from"], "text": entry["text"], "q": entry["q"]}
+                if index in passed:
+                    shown |= {"from": "guest", "state": _Held.PASSED}
+                view.append(shown)
+            return {"live": self._final is None and not self._abandoned, "chat": view}
+
     def handle(self, data: dict[str, Any]) -> tuple[int, dict[str, Any]]:
-        """One operator event from the page: a chat message."""
+        """One operator event from the page: a chat message, or "pass" or "dismiss"."""
         with self._cond:
             if self._final is not None or self._done:
                 return 409, {"error": "the session has ended"}
+            if data.get("type") in ("pass", "dismiss"):
+                return self._decide(data.get("id"), passed=data["type"] == "pass")
             if data.get("type") != "chat":
                 return 400, {"error": "unknown event"}
             text = data.get("text")
@@ -130,13 +208,33 @@ class LiveAsk(LiveBase):
                 entry["option"] = inbox["option"] = option
                 if label:
                     entry["label"] = label
-            if len(self._questions) > 1:
-                inbox["question"] = self._questions[index][0] or index
-            self._chat.append(entry)
-            self._inbox.append(inbox)
-            self._version += 1
-            self._cond.notify_all()
+            self._say(entry, inbox)
             return 200, {}
+
+    def _decide(self, message_id: object, *, passed: bool) -> tuple[int, dict[str, Any]]:
+        if (
+            type(message_id) is not int
+            or not 0 <= message_id < len(self._from_guests)
+            or (held := self._from_guests[message_id]).state is not _Held.WAITING
+        ):
+            return 404, {"error": "no such message"}
+        if not passed:
+            held.state = _Held.DISMISSED
+            return 200, {}
+        held.state, held.at = _Held.PASSED, len(self._chat)
+        # From here on an ordinary message of the operator, without the guest's name.
+        index, text = held.sent.question, held.sent.text
+        self._say({"from": "operator", "text": text, "q": index}, {"chat": text})
+        return 200, {}
+
+    def _say(self, entry: dict[str, Any], inbox: dict[str, Any]) -> None:
+        """Add a message of the operator to the chat and wake the agent's call."""
+        if len(self._questions) > 1:
+            inbox["question"] = self._questions[entry["q"]][0] or entry["q"]
+        self._chat.append(entry)
+        self._inbox.append(inbox)
+        self._version += 1
+        self._cond.notify_all()
 
     def _reference(self, raw: object) -> tuple[int, str | None, str] | None:
         """Return the question a message belongs to, its option and the option's label.
