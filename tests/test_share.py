@@ -14,6 +14,7 @@ import re
 import socket
 import sys
 import threading
+import time
 from collections.abc import Callable
 from contextlib import suppress
 from ipaddress import IPv4Network
@@ -27,6 +28,7 @@ from support import Reply, fetch, wait_until
 from text_wall_breaker import address, config
 from text_wall_breaker import ask as ask_module
 from text_wall_breaker import listener as listener_module
+from text_wall_breaker import share as share_module
 from text_wall_breaker.ask import AskRequest, Option, Question, run_ask
 from text_wall_breaker.cli import ExitCode, main
 from text_wall_breaker.config import Config
@@ -773,3 +775,93 @@ def test_a_resumed_ask_still_has_the_advice_and_the_result_does_not_tell(operato
     resumed = operator(AskRequest(resume=stopped["resume"]))
     [advice] = resumed.share("state")["advice"]
     assert (advice["name"], advice["taken"]) == ("Mira", [0])
+
+
+class Guest:
+    """A guest page's question whether the share is open, asked and not yet answered."""
+
+    def __init__(self, link: str) -> None:
+        parts = urlsplit(link)
+        self._conn = socket.create_connection((parts.hostname, parts.port), timeout=5)
+        head = f"GET {parts.path}/open HTTP/1.1\r\nHost: {parts.netloc}\r\n\r\n"
+        self._conn.sendall(head.encode())
+        # Connections are accepted in order: once a later one is served, this one is too.
+        assert fetch(link).status == 200
+
+    def told(self) -> str:
+        """Wait for the reply: "open", or why the share closed."""
+        with self._conn, self._conn.makefile("rb") as reply:
+            head, _, body = reply.read().partition(b"\r\n\r\n")
+        return "open" if head.split()[1] == b"204" else body.decode()
+
+
+@pytest.mark.parametrize("kind", ["submit", "stop"])
+def test_a_guest_is_told_that_the_question_is_settled(operator, kind):
+    page = operator()
+    link = page.share("start", address="127.0.0.1")["link"]
+    guest = Guest(link)
+    page.answer(kind)
+    assert guest.told() == "settled"
+    assert not listening(_port_of(link))
+
+
+def test_a_guest_is_told_that_a_share_closed_by_stop_sharing_has_closed(operator):
+    page = operator()
+    link = page.share("start", address="127.0.0.1")["link"]
+    guest = Guest(link)
+    page.share("stop")
+    assert guest.told() == "closed"
+
+
+def test_a_guest_of_an_abandoned_ask_is_told_that_the_share_has_closed(operator, monkeypatch):
+    """Takes the shortened abandonment."""
+    monkeypatch.setattr(listener_module, "ABANDON_SECONDS", 1.0)
+    page = operator()
+    link = page.share("start", address="127.0.0.1")["link"]
+    guest = Guest(link)
+    wait_until(lambda: bool(page.results))
+    assert guest.told() == "closed"
+    page.thread.join(timeout=5)
+    assert page.results == [{"abandoned": True}]
+
+
+def test_a_guest_that_reads_nothing_or_is_gone_does_not_hold_up_the_answer(operator):
+    page = operator()
+    link = page.share("start", address="127.0.0.1")["link"]
+    parts = urlsplit(link)
+    request = f"GET {parts.path}/open HTTP/1.1\r\nHost: {parts.netloc}\r\n\r\n".encode()
+    silent, gone = (socket.create_connection((parts.hostname, parts.port)) for _ in range(2))
+    with silent:
+        for each in (silent, gone):
+            each.sendall(request)
+        # Accepted after them, so both are being served.
+        assert fetch(link).status == 200
+        gone.close()
+        started = time.monotonic()
+        assert page.answer()["selected"] == ["pg"]
+        assert time.monotonic() - started < 2
+        assert not listening(parts.port)
+
+
+def test_the_share_closes_a_few_seconds_after_the_operators_page_says_goodbye(
+    operator, monkeypatch
+):
+    monkeypatch.setattr(share_module, "_GOODBYE_SECONDS", 0.2)
+    page = operator()
+    link = page.share("start", address="127.0.0.1")["link"]
+    page.share("goodbye")
+    guest = Guest(link)
+    assert guest.told() == "closed"
+    wait_until(lambda: not listening(_port_of(link)))
+    assert page.thread.is_alive(), "the ask itself goes on"
+
+
+def test_a_reloaded_operator_page_keeps_the_share_open(operator, monkeypatch):
+    """Takes half a second: the wait for the reload is what is under test."""
+    monkeypatch.setattr(share_module, "_GOODBYE_SECONDS", 0.2)
+    page = operator()
+    link = page.share("start", address="127.0.0.1")["link"]
+    page.share("goodbye")
+    assert page.share("state")["link"] == link
+    time.sleep(0.5)
+    assert listening(_port_of(link))

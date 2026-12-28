@@ -250,6 +250,16 @@ advice stays on the page. Only the user can
 start a share: no tool argument does. [`--no-share`](reference.md#sharing) removes the
 icon.
 
+Closing the user's tab closes the share a few seconds later; reloading it does not. The
+`ask` itself goes on waiting. A browser that crashes says nothing, so then the share closes
+when the `ask` is abandoned.
+
+The guest's page notices that the share closed, without a reload. It says "The question is
+settled" after the user sent or stopped the `ask`, and "This share has closed" otherwise. In
+place of the questions it keeps the text the guest typed, with a Copy button. A guest page
+that loses the connection also says that the share has closed, and shows the questions again
+once the share answers.
+
 ## Long waits and background tasks
 
 Claude Code moves an MCP call still running after 120 s to a background task. The

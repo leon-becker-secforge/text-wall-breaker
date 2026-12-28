@@ -467,10 +467,15 @@ class ShareControl(Protocol):
     """What a listener does with the share of its ask (`share.Share`)."""
 
     def handle(self, data: dict[str, Any]) -> tuple[int, dict[str, Any]]: ...
-    def end(self) -> None: ...
+    def end(self, *, settled: bool) -> None: ...
 
 
 _SHARING_OFF = (409, {"error": "sharing is off"})
+
+
+def _settles(submission: Submission | None) -> bool:
+    """Whether the operator sent or stopped the ask."""
+    return submission is not None and submission.kind in ("submit", "stop")
 
 
 class LoopbackListener:
@@ -527,8 +532,10 @@ class LoopbackListener:
         return _SHARING_OFF if self.share is None else self.share.handle(data)
 
     def _end_share(self) -> None:
+        # Read off the stored answer, not passed by the caller: the answered call may end
+        # the share before the request that delivered the answer gets to it.
         if self.share is not None:
-            self.share.end()
+            self.share.end(settled=_settles(self._submission))
 
     def answer_acknowledged(self) -> None:
         """End `wait`: the page got the reply to its answer.
@@ -786,8 +793,10 @@ class SessionListener:
         return _SHARING_OFF if self.share is None else self.share.handle(data)
 
     def _end_share(self) -> None:
+        # Read off the stored answer, not passed by the caller: the answered call may end
+        # the share before the request that delivered the answer gets to it.
         if self.share is not None:
-            self.share.end()
+            self.share.end(settled=_settles(self._submission))
 
     def try_claim(self) -> bool:
         """Claim exclusive use of this session for one call. Never blocks.
