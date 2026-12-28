@@ -170,9 +170,9 @@ class Share:
             error = None
             if action == "start":
                 address = data.get("address")
-                if not isinstance(address, str) or address not in offered_addresses():
+                if address not in [each.address for each in offered_addresses()]:
                     return 400, {"error": "not an address a share can use"}
-                error = self._start(address, data.get("step"), data.get("entries"))
+                error = self._start(str(address), data.get("step"), data.get("entries"))
             elif action == "stop":
                 self._close()
             elif action != "state":
@@ -236,7 +236,13 @@ class Share:
         addresses = offered_addresses()
         return {
             "link": self._listener.link if self._listener is not None else None,
-            "addresses": [{"address": address} for address in addresses],
-            "preselected": addresses[0] if addresses else None,
+            "addresses": [
+                {
+                    "address": each.address,
+                    **({"interface": each.interface} if each.interface else {}),
+                }
+                for each in addresses
+            ],
+            "preselected": next((each.address for each in addresses if each.preselected), None),
             **({"error": error} if error else {}),
         }

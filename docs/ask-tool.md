@@ -205,8 +205,10 @@ never copies anything on its own. `show` has no icon: the user enters nothing th
 ## Sharing an ask
 
 Every `ask` page has a share icon beside the download icon; `show` and `review` pages have
-none. It opens a panel that offers the address of the machine's default route, if that
-address is private, and says that the connection is not encrypted. Nothing listens on the
+none. It opens a panel that offers the machine's private addresses, each with its interface
+name, so that a guest on a VPN can be reached too. The address of the default route is
+preselected. Without any private address the panel says that sharing is not possible, and
+why. The panel also says that the connection is not encrypted. Nothing listens on the
 network until the user presses Share. The panel then shows the link, with a Copy button.
 While the share is open, the panel shows the link and Stop sharing, also after a reload.
 
