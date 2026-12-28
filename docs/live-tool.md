@@ -128,6 +128,25 @@ was picked and no longer exists. The chat stays; a message about an option that 
 exists shows it as quoted and struck through. `question` and `options` fail for an ask with
 `questions`.
 
+### A guest in a live ask
+
+The user can [share a live `ask`](ask-tool.md#sharing-an-ask) with a guest on the local
+network, and a session can start on an `ask` that is already shared. While it is shared, the
+panel and each bubble's tooltip say that the guest will see the chat.
+
+The guest's page shows the whole chat of the question on screen, also the messages from
+before the share. The guest writes there under their name. Such a message does not reach the
+agent: the user's panel holds it in a card, "Mira would like to ask", with Pass on and
+Dismiss. A held message wakes no `live` call. The guest sees each of their messages as
+waiting, passed on or not passed on. Another guest does not see it while it is held.
+
+Pass on puts the text into the chat as a message of the user. The agent gets it as any other
+`chat` message, without the guest's name. A message the user dismisses, or has not passed on
+when the session ends, never reaches the agent and is not in `chat`. A message still held
+when the share closes stays on the user's page, with Pass on and Dismiss.
+
+At most 20 messages wait at once, and one holds at most 10000 characters of plain text.
+
 The panel uses the page's text size. On a viewport 1672 px wide or more, it sits in the
 gutter beside the question and the question stays centered. On a narrower one, it sits
 under the form. A page whose options have a `sample` is wider, so there the limit is 1952 px.

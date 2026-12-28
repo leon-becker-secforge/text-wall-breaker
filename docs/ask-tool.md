@@ -234,6 +234,9 @@ text. Nothing the user entered changes. The tab's icon and title change until th
 returns to the page. The result does not mention the guest or the advice, and the question
 history does not record it.
 
+In a [live session](live-tool.md#a-guest-in-a-live-ask), the guest also follows the chat and
+writes in it, and the user decides which of those messages reach the agent.
+
 The first advice closes the share, and the guest's page says that it arrived. Another page
 with the link open says that the share has closed. The share also closes on Stop sharing
 and when the `ask` is answered, stopped or abandoned. An `ask` has at most one open share,

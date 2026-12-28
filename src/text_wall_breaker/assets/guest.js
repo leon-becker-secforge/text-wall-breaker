@@ -94,7 +94,7 @@
     box.setAttribute('role', 'status');
     message(box, 'Your advice has arrived. Thank you!',
       'The link is closed now. You can close this page.');
-    main.querySelectorAll('.twb-progress').forEach(function (n) { n.remove(); });
+    main.querySelectorAll('.twb-progress, #twb-live-panel').forEach(function (n) { n.remove(); });
     intro.remove();
     form.replaceWith(box);
   }

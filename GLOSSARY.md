@@ -87,6 +87,11 @@ _Avoid_: invitation, publication, export
 The person who opens a share. Known only by the name they enter, which nobody verifies.
 _Avoid_: coworker, advisor, reviewer, second operator
 
+**Held message**:
+A guest's chat message in a live session that waits for the operator. It reaches the agent
+only if the operator passes it on, and then as the operator's message.
+_Avoid_: pending message, request, draft
+
 **Advice**:
 What a guest sends back. Shown to the operator beside their own answer, and part of the
 answer only where the operator takes it over.

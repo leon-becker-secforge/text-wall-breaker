@@ -14,6 +14,9 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
   first advice, Stop sharing or the end of the ask closes the port. The guest sees what you had
   picked, ranked and typed when the share started, and the local images of the ask. See
   [the `ask` tool](docs/ask-tool.md#sharing-an-ask).
+- Sharing in a live session: the guest follows the chat and writes in it. Each of their
+  messages waits on your page until you pass it on, as your own message, or dismiss it. See
+  [the `live` tool](docs/live-tool.md#a-guest-in-a-live-ask).
 - `--share-port` sets the port or range a share listens on (default: 18650 to 18659),
   `--no-share` switches sharing off.
 

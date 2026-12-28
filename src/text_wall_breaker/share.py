@@ -15,22 +15,30 @@ import socketserver
 import threading
 from collections.abc import Callable
 from dataclasses import asdict
-from typing import Any, cast
-from urllib.parse import urlsplit
+from typing import Any, Protocol, cast
+from urllib.parse import parse_qs, urlsplit
 
 from .address import offered_addresses
-from .advice import Advice, InvalidAdvice
+from .advice import Advice, ChatMessage, InvalidAdvice, is_guest_key, read_chat_message
 from .listener import ASSET_HEADERS, BaseHandler, ThreadedServer, read_image
 from .log import logger
-from .markdown import sharing_images
+from .markdown import render_markdown, sharing_images
 
-__all__ = ["AdviceReader", "PageBuilder", "Share"]
+__all__ = ["AdviceReader", "GuestChat", "PageBuilder", "Share"]
 
 # Builds the guest's page: given the question the operator is on, from 0, a number that
 # tells the pages of different shares apart, and what the operator had entered, unchecked.
 type PageBuilder = Callable[[int, int, object], str]
 # Reads the body a guest sent, or raises InvalidAdvice.
 type AdviceReader = Callable[[bytes], Advice]
+
+
+class GuestChat(Protocol):
+    """What a live ask offers the guest of its share (see live_ask.LiveAsk)."""
+
+    def hold(self, message: ChatMessage) -> tuple[int, dict[str, Any]]: ...
+    def guest_view(self, guest: str) -> dict[str, Any]: ...
+
 
 # Windows reports a taken port with a code of its own.
 _PORT_TAKEN = {errno.EADDRINUSE, getattr(errno, "WSAEADDRINUSE", errno.EADDRINUSE)}
@@ -84,6 +92,10 @@ class _ShareHandler(BaseHandler):
             # The guest's page asks this to notice that the share has closed.
             self._respond(204, cors=False)
             return
+        if route == "chat":
+            guest = parse_qs(urlsplit(self.path).query).get("guest", [""])[0]
+            self._respond_json(*self.listener.share.read_chat(self.listener, guest))
+            return
         if route:
             self._serve_image(route)
             return
@@ -97,7 +109,7 @@ class _ShareHandler(BaseHandler):
 
     def _serve_image(self, route: str) -> None:
         # Looked up, never parsed: the request names no path.
-        path = self.listener.images.get(route)
+        path = self.listener.images.path(route)
         status, body, content_type = read_image(path) if path else (404, b"", "")
         self._respond(
             status,
@@ -111,16 +123,43 @@ class _ShareHandler(BaseHandler):
         route = self._route()
         if route is None or (body := self._read_body()) is None:
             return
+        if route == "chat":
+            self._respond_json(*self.listener.share.take_message(self.listener, body))
+            return
         if route != "advice":
             self._respond(404, cors=False)
             return
-        status, reply = self.listener.take_advice(self.listener, body)
+        status, reply = self.listener.share.take_advice(self.listener, body)
         try:
-            self._respond(status, json.dumps(reply).encode("utf-8"), cors=False)
+            self._respond_json(status, reply)
         finally:
             # After the reply: the guest must hear that the advice arrived.
             if status == 200:
                 self.listener.close()
+
+    def _respond_json(self, status: int, reply: dict[str, Any]) -> None:
+        self._respond(status, json.dumps(reply).encode("utf-8"), cors=False, headers=_GUEST_HEADERS)
+
+
+class _Images:
+    """The local images one share hands out, each under a number."""
+
+    def __init__(self, secret: str) -> None:
+        self._secret = secret
+        self._lock = threading.Lock()
+        # Path -> route below the link; and back.
+        self._routes: dict[str, str] = {}
+        self._paths: dict[str, str] = {}
+
+    def url(self, path: str) -> str:
+        # Numbered, so that the URL tells nothing of the path.
+        with self._lock:
+            route = self._routes.setdefault(path, f"asset/{len(self._routes)}")
+            self._paths[route] = path
+        return f"/s/{self._secret}/{route}"
+
+    def path(self, route: str) -> str | None:
+        return self._paths.get(route)
 
 
 class _ShareListener:
@@ -133,14 +172,15 @@ class _ShareListener:
         *,
         secret: str,
         page: bytes,
-        images: dict[str, str],
-        take_advice: Callable[[_ShareListener, bytes], tuple[int, dict[str, Any]]],
+        images: _Images,
+        share: Share,
     ) -> None:
         self.address = address
         self.page = page
-        # Route below the link -> the local image it serves.
         self.images = images
-        self.take_advice = take_advice
+        self.share = share
+        # The agent's chat messages as this share's page shows them, by their Markdown.
+        self.rendered: dict[str, str] = {}
         self.secret = secret
         self._httpd = self._bind(address, ports)
         self._httpd.listener = self
@@ -182,6 +222,7 @@ class Share:
         ports: tuple[int, int],
         read_advice: AdviceReader,
         advice: list[Advice],
+        steps: int,
     ) -> None:
         """`advice` is the ask's: what a guest sends is appended to it."""
         self._build_page = build_page
@@ -191,6 +232,10 @@ class Share:
         self._lock = threading.Lock()
         self._listener: _ShareListener | None = None
         self._ended = False
+        # The ask's chat, once a live session has started. Called without `_lock`: the
+        # listener ends this share while it holds the live session's lock.
+        self.chat: GuestChat | None = None
+        self._steps = steps
 
     def handle(self, data: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         """Take one request of the operator's page: "state", "start" or "stop"."""
@@ -216,7 +261,41 @@ class Share:
             self._ended = True
             self._close()
 
-    def _take_advice(self, listener: _ShareListener, body: bytes) -> tuple[int, dict[str, Any]]:
+    def read_chat(self, listener: _ShareListener, guest: str) -> tuple[int, dict[str, Any]]:
+        """Return the chat for the guest of `listener`, the agent's Markdown rendered."""
+        if listener is not self._listener:
+            return 409, {"error": "this share has closed"}
+        if not is_guest_key(guest):
+            return 400, {"error": "no guest"}
+        if self.chat is None:
+            return 200, {"live": False, "chat": []}
+        view = self.chat.guest_view(guest)
+        for entry in view["chat"]:
+            if entry["from"] == "agent":
+                # Not the Markdown itself: it may name local paths.
+                entry["html"] = self._render(listener, entry.pop("text"))
+        return 200, view
+
+    @staticmethod
+    def _render(listener: _ShareListener, text: str) -> str:
+        if (html := listener.rendered.get(text)) is None:
+            with sharing_images(listener.images.url):
+                html = listener.rendered[text] = render_markdown(text)
+        return html
+
+    def take_message(self, listener: _ShareListener, body: bytes) -> tuple[int, dict[str, Any]]:
+        """Hold a chat message from the guest of `listener` for the operator."""
+        if listener is not self._listener:
+            return 409, {"error": "this share has closed"}
+        if self.chat is None:
+            return 409, {"error": "There is no chat to write in."}
+        try:
+            message = read_chat_message(body, self._steps)
+        except InvalidAdvice as exc:
+            return 400, {"error": str(exc)}
+        return self.chat.hold(message)
+
+    def take_advice(self, listener: _ShareListener, body: bytes) -> tuple[int, dict[str, Any]]:
         """Accept the first advice of `listener`, which is no longer the share's then.
 
         The caller closes a listener whose advice was accepted.
@@ -238,15 +317,8 @@ class Share:
         if self._listener is not None:
             return None
         secret = secrets.token_hex(16)
-        images: dict[str, str] = {}
-
-        def image_url(path: str) -> str:
-            # Numbered, so that the URL tells nothing of the path.
-            route = f"asset/{len(images)}"
-            images[route] = path
-            return f"/s/{secret}/{route}"
-
-        with sharing_images(image_url):
+        images = _Images(secret)
+        with sharing_images(images.url):
             page = self._build_page(
                 step if isinstance(step, int) else 0, secrets.randbits(31), entries
             )
@@ -257,7 +329,7 @@ class Share:
                 secret=secret,
                 page=page.encode("utf-8"),
                 images=images,
-                take_advice=self._take_advice,
+                share=self,
             )
         except OSError as exc:
             logger.warning("cannot share on %s: %s", address, exc)

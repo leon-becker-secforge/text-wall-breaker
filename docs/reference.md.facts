@@ -409,3 +409,10 @@ characters per question'''
 kind = 'contains'
 source = 'src/text_wall_breaker/advice.py'
 pattern = '^TEXT_MAX = 10_000$'
+
+[[fact]]
+doc = '''At most 20 chat messages of guests wait for the
+user at once'''
+kind = 'contains'
+source = 'src/text_wall_breaker/live_ask.py'
+pattern = '^_MAX_HELD = 20$'

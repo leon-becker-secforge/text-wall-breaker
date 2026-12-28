@@ -38,7 +38,7 @@ from text_wall_breaker.config import Config
 from text_wall_breaker.listener import SessionListener
 from text_wall_breaker.live import LiveSession, RepoSource, load_repo
 from text_wall_breaker.live_ask import LiveAsk
-from text_wall_breaker.live_common import LiveCall
+from text_wall_breaker.live_common import LiveCall, Reply
 from text_wall_breaker.page import read_saved_theme, save_theme
 from text_wall_breaker.review import Page, ReviewRequest, build_live_html
 from text_wall_breaker.session import LiveTarget, live_for
@@ -986,3 +986,107 @@ def test_another_guest_with_the_link_open_is_told_that_the_share_closed(tab, fir
     page.click('input[data-option-id="2"]')
     page.click("#twb-submit")
     page.result()
+
+
+def _live_ask_of(page: Tab) -> LiveAsk:
+    session = _session(page)
+    assert isinstance(session, LiveAsk)
+    return session
+
+
+def _agent(session: LiveAsk, text: str | None = None) -> list[dict[str, Any]]:
+    """One `live` call that does not wait; return the operator's messages it got."""
+    replies = [Reply(to="chat", text=text)] if text else []
+    return session.call(LiveCall(session_id=session.id, replies=replies, wait=False))["messages"]
+
+
+def test_a_guests_message_waits_for_the_operator_to_pass_it_on_or_dismiss_it(tab, guest, firefox):
+    """Takes several seconds: two windows that each poll once a second."""
+    request = AskRequest(question="Where?", options=_options("Redis", "Postgres"), live=True)
+    page = tab(lambda: run_ask(request))
+    session = _live_ask_of(page)
+    _agent(session, "**Redis** writes to disk.")
+    link = _confirm_share(page)
+    operator = firefox.current_window_handle
+    with guest(link) as other:
+        window = firefox.current_window_handle
+        other.wait_for_text("#twb-live-panel .twb-live-msg strong", "Redis")
+        other.type("#twb-live-panel textarea", "During upgrades?" + Keys.ENTER)
+        other.wait_for_text("#twb-live-panel", "Enter your name first")
+        other.type("#twb-guest-name", "Mira")
+        other.type("#twb-live-panel textarea", Keys.ENTER)
+        other.wait_for_text("#twb-live-panel", "waiting for the operator")
+        other.type("#twb-live-panel textarea", "Drop it?" + Keys.ENTER)
+        other.wait_for_text("#twb-live-panel", "Drop it?")
+        other.reload()
+        other.wait_for_text("#twb-live-panel", "Drop it?")
+
+        firefox.switch_to.window(operator)
+        page.wait_for_text(".twb-held", "Mira would like to ask")
+        wait_until(lambda: len(_visible_texts(page, ".twb-held")) == 2)
+        assert _agent(session) == []
+        page.click(".twb-held button.primary")
+        wait_until(lambda: len(_visible_texts(page, ".twb-held")) == 1)
+        page.wait_for_text(".twb-live-msg.op", "During upgrades?")
+        page.click(".twb-held button:not(.primary)")
+        wait_until(lambda: not _visible_texts(page, ".twb-held"))
+        assert _agent(session) == [{"chat": "During upgrades?"}]
+
+        firefox.switch_to.window(window)
+        other.wait_for_text("#twb-live-panel", "not passed on")
+        states = _visible_texts(other, "#twb-live-panel .twb-live-state")
+        assert states == ["not passed on", "\u2713 passed on"]
+        assert _visible(other, ".twb-held") == []
+    page.click("#twb-submit")
+
+
+def _visible_texts(page: Tab, selector: str) -> list[str]:
+    script = (
+        "return [...document.querySelectorAll(arguments[0])]"
+        ".filter(e => e.offsetParent !== null || e.getClientRects().length).map(e => e.textContent)"
+    )
+    return page._driver.execute_script(script, selector)
+
+
+def test_the_guest_gets_the_chat_when_a_live_session_starts_and_keeps_text_after_the_share(
+    tab, guest, firefox
+):
+    """Takes several seconds: two windows that each poll once a second."""
+    page = tab(lambda: run_ask(AskRequest(question="Q?", options=_options("Yes", "No"))))
+    bubble = ".twb-live-ask[aria-label^='Ask the agent about Yes']"
+    link = _confirm_share(page)
+
+    def notice() -> str:
+        # The bubble shows on hover only, so it is read from the DOM.
+        return str(page._driver.find_element(By.CSS_SELECTOR, bubble).get_attribute("title"))
+
+    wait_until(lambda: "Your guest will see the chat" in notice())
+    operator = firefox.current_window_handle
+    with guest(link) as other:
+        window = firefox.current_window_handle
+        assert _visible(other, "#twb-live-panel") == []
+        firefox.switch_to.window(operator)
+        page._driver.execute_script("document.querySelector(arguments[0]).click()", bubble)
+        session = _live_ask_of(page)
+        page.wait_for_text("#twb-live-panel", "Your guest will see the chat")
+
+        firefox.switch_to.window(window)
+        other.wait_for_text("#twb-live-panel", "Tell me about")
+        other.type("#twb-guest-name", "Mira")
+        other.type("#twb-live-panel textarea", "Held." + Keys.ENTER)
+        other.wait_for_text("#twb-live-panel", "waiting for the operator")
+        other.type("#twb-live-panel textarea", "not sent yet")
+
+        firefox.switch_to.window(operator)
+        # The popover is still open: nothing was pressed outside it.
+        page.click("#twb-share button.warn")
+        wait_until(lambda: "guest" not in notice())
+        page.wait_for_text(".twb-held", "Held.")
+
+        firefox.switch_to.window(window)
+        other.wait_for_text("#twb-live-panel", "The share has closed")
+        assert other.find("#twb-live-panel textarea").get_attribute("readonly") is not None
+        assert other.value("#twb-live-panel textarea") == "not sent yet"
+        assert "waiting when the share closed" in other.find("#twb-live-panel").text
+    page.click("#twb-submit")
+    _agent(session)
