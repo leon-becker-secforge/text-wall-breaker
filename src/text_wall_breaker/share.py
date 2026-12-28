@@ -8,24 +8,29 @@ the guest, with a secret and routes of its own.
 from __future__ import annotations
 
 import errno
+import json
 import os
 import secrets
 import socketserver
 import threading
 from collections.abc import Callable
+from dataclasses import asdict
 from typing import Any, cast
 from urllib.parse import urlsplit
 
 from .address import offered_addresses
+from .advice import Advice, InvalidAdvice
 from .listener import ASSET_HEADERS, BaseHandler, ThreadedServer, read_image
 from .log import logger
 from .markdown import sharing_images
 
-__all__ = ["PageBuilder", "Share"]
+__all__ = ["AdviceReader", "PageBuilder", "Share"]
 
 # Builds the guest's page: given the question the operator is on, from 0, a number that
 # tells the pages of different shares apart, and what the operator had entered, unchecked.
 type PageBuilder = Callable[[int, int, object], str]
+# Reads the body a guest sent, or raises InvalidAdvice.
+type AdviceReader = Callable[[bytes], Advice]
 
 # Windows reports a taken port with a code of its own.
 _PORT_TAKEN = {errno.EADDRINUSE, getattr(errno, "WSAEADDRINUSE", errno.EADDRINUSE)}
@@ -75,6 +80,10 @@ class _ShareHandler(BaseHandler):
         route = self._route()
         if route is None:
             return
+        if route == "open":
+            # The guest's page asks this to notice that the share has closed.
+            self._respond(204, cors=False)
+            return
         if route:
             self._serve_image(route)
             return
@@ -99,9 +108,19 @@ class _ShareHandler(BaseHandler):
         )
 
     def do_POST(self) -> None:
-        if self._route() is None or self._read_body() is None:
+        route = self._route()
+        if route is None or (body := self._read_body()) is None:
             return
-        self._respond(404, cors=False)
+        if route != "advice":
+            self._respond(404, cors=False)
+            return
+        status, reply = self.listener.take_advice(self.listener, body)
+        try:
+            self._respond(status, json.dumps(reply).encode("utf-8"), cors=False)
+        finally:
+            # After the reply: the guest must hear that the advice arrived.
+            if status == 200:
+                self.listener.close()
 
 
 class _ShareListener:
@@ -115,11 +134,13 @@ class _ShareListener:
         secret: str,
         page: bytes,
         images: dict[str, str],
+        take_advice: Callable[[_ShareListener, bytes], tuple[int, dict[str, Any]]],
     ) -> None:
         self.address = address
         self.page = page
         # Route below the link -> the local image it serves.
         self.images = images
+        self.take_advice = take_advice
         self.secret = secret
         self._httpd = self._bind(address, ports)
         self._httpd.listener = self
@@ -154,8 +175,18 @@ class _ShareListener:
 class Share:
     """The share of one ask: at most one open at a time, none once the ask has ended."""
 
-    def __init__(self, build_page: PageBuilder, *, ports: tuple[int, int]) -> None:
+    def __init__(
+        self,
+        build_page: PageBuilder,
+        *,
+        ports: tuple[int, int],
+        read_advice: AdviceReader,
+        advice: list[Advice],
+    ) -> None:
+        """`advice` is the ask's: what a guest sends is appended to it."""
         self._build_page = build_page
+        self._read_advice = read_advice
+        self._advice = advice
         self._ports = ports
         self._lock = threading.Lock()
         self._listener: _ShareListener | None = None
@@ -185,6 +216,23 @@ class Share:
             self._ended = True
             self._close()
 
+    def _take_advice(self, listener: _ShareListener, body: bytes) -> tuple[int, dict[str, Any]]:
+        """Accept the first advice of `listener`, which is no longer the share's then.
+
+        The caller closes a listener whose advice was accepted.
+        """
+        # Under the lock, so that of two that arrive at once only one is taken.
+        with self._lock:
+            if listener is not self._listener:
+                return 409, {"error": "this share has closed"}
+            try:
+                self._advice.append(self._read_advice(body))
+            except InvalidAdvice as exc:
+                return 400, {"error": str(exc)}
+            self._listener = None
+        logger.info("advice arrived, share on %s:%s closed", listener.address, listener.port)
+        return 200, {"ok": True}
+
     def _start(self, address: str, step: object, entries: object) -> str | None:
         """Open the share unless one is open; return what to tell the operator if it fails."""
         if self._listener is not None:
@@ -209,6 +257,7 @@ class Share:
                 secret=secret,
                 page=page.encode("utf-8"),
                 images=images,
+                take_advice=self._take_advice,
             )
         except OSError as exc:
             logger.warning("cannot share on %s: %s", address, exc)
@@ -244,5 +293,6 @@ class Share:
                 for each in addresses
             ],
             "preselected": next((each.address for each in addresses if each.preselected), None),
+            "advice": [asdict(advice) for advice in self._advice],
             **({"error": error} if error else {}),
         }

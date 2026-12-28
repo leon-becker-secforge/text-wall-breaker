@@ -135,7 +135,7 @@ pattern = 'Reviewer subagent, login fix'
 doc = 'The tab icon is a brick wall that shows where the page stands'
 kind = 'contains'
 source = 'src/text_wall_breaker/page.py'
-pattern = '^_STAGES = \("plain", "waiting", "sent", "stopped", "expired"\)$'
+pattern = '^_STAGES = \("plain", "waiting", "sent", "stopped", "expired", "advice"\)$'
 
 [[fact]]
 doc = '`<project>/.claude/worktrees/<name>`'

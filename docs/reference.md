@@ -152,7 +152,8 @@ The address of the default route is preselected, if it is one of them. Windows s
 interface names. Where the addresses cannot be listed, only that of the default route is
 offered. It takes the first free port of 18650 to 18659.
 `--share-port` takes one port (`18650`) or another range (`18700-18709`) within 1 to 65535,
-low end first. It is plain HTTP: whoever can intercept the network's traffic can read the
+low end first. A guest's name holds at most 40 characters, and their text at most 10000
+characters per question. It is plain HTTP: whoever can intercept the network's traffic can read the
 shared ask. `--no-share` switches sharing off.
 
 Under WSL, the address offered is usually one that only the Windows host reaches, so a

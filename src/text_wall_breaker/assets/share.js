@@ -48,20 +48,56 @@
 
   // The server's last answer; null until the first one, or once it gave none.
   var state = null;
+  // Counts the operator's requests: a reply overtaken by a later one is dropped.
+  var latest = 0;
+  var watching = null;
   // The address last asked for: a redraw after a failed start keeps it chosen.
   var asked = null;
 
-  async function request(data) {
+  async function fetchShare(data) {
     try {
       var res = await fetch(A.submitUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain' },
         body: JSON.stringify({ kind: 'share', data: data, generation: A.generation })
       });
-      state = res.ok ? await res.json() : null;
-    } catch (e) { state = null; }
+      return res.ok ? await res.json() : null;
+    } catch (e) { return null; }
+  }
+
+  function take(reply) {
+    state = reply;
     btn.classList.toggle('twb-shared', !!(state && state.link));
+    if (state) window.twbAdvice.show(state.advice);
+  }
+
+  async function request(data) {
+    var mine = ++latest;
+    clearTimeout(watching);
+    var reply = await fetchShare(data);
+    if (mine !== latest) return;
+    take(reply);
     if (!box.hidden) draw();
+    watch();
+  }
+
+  // Advice can arrive only while a share is open.
+  function watch() {
+    clearTimeout(watching);
+    if (state && state.link) watching = setTimeout(poll, 1000);
+  }
+
+  async function poll() {
+    var mine = latest;
+    var reply = await fetchShare({ action: 'state' });
+    if (mine !== latest) return;
+    if (reply) {
+      var changed = reply.link !== state.link;
+      take(reply);
+      // Redrawn only then, so that the dialog keeps the operator's focus and selection.
+      if (changed && !box.hidden) draw();
+    } else if (A.isFrozen()) return;
+    watch();
   }
 
   function heading(title, text) {

@@ -245,3 +245,9 @@ doc = '''`address.py`'''
 kind = 'contains'
 source = 'src/text_wall_breaker/address.py'
 pattern = 'def offered_addresses'
+
+[[fact]]
+doc = '''`advice.py`'''
+kind = 'contains'
+source = 'src/text_wall_breaker/advice.py'
+pattern = 'def read_advice'
