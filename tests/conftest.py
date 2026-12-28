@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+from ipaddress import IPv4Network
+
 import pytest
 
+from text_wall_breaker import address
 from text_wall_breaker import session as session_module
 
 
@@ -27,3 +30,14 @@ def _isolated_sessions():
     session_module._session = original
     session_module._live.clear()
     session_module._live.update(live)
+
+
+@pytest.fixture(autouse=True)
+def _loopback_network(monkeypatch):
+    """Keep every share on loopback: no test listens on the machine's real network."""
+    loopback = address.Network(
+        default_route=lambda: "127.0.0.1",
+        private=(IPv4Network("127.0.0.0/8"),),
+        interfaces=list,
+    )
+    monkeypatch.setattr(address, "current", loopback)

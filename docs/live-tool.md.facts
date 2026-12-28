@@ -431,3 +431,28 @@ reason = 'a key of an option, page or note, documented with `ask` and `review`'
 [[surface.ignore]]
 item = '`text`'
 reason = 'a key of an option, page or note, documented with `ask` and `review`'
+
+[[fact]]
+doc = '[share a live `ask`](ask-tool.md#sharing-an-ask)'
+kind = 'link'
+source = 'docs/ask-tool.md'
+fragment = 'sharing-an-ask'
+
+[[fact]]
+doc = '''"Mira would like to ask", with Pass on and
+Dismiss'''
+kind = 'contains'
+source = 'src/text_wall_breaker/assets/ask_live.js'
+pattern = "' would like to ask'[\\s\\S]*\\['Pass on', 'pass', 'primary'\\], \\['Dismiss'"
+
+[[fact]]
+doc = 'At most 20 messages wait at once'
+kind = 'contains'
+source = 'src/text_wall_breaker/live_ask.py'
+pattern = '^_MAX_HELD = 20$'
+
+[[fact]]
+doc = 'at most 10000 characters of plain text'
+kind = 'contains'
+source = 'src/text_wall_breaker/advice.py'
+pattern = '^TEXT_MAX = 10_000$'

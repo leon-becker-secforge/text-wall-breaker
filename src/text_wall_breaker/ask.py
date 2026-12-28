@@ -33,15 +33,17 @@ import shutil
 import tempfile
 import threading
 import time
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Generator
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Annotated, Any, cast
 
 from pydantic import BaseModel, Field, PrivateAttr, model_validator
 
 from . import config, history
+from .advice import Advice, Choice, Choices, read_advice, still_offered
 from .glossary import load as load_glossary
+from .glossary import used_in
 from .history import RecordedAnswer, RecordedOption, RecordedQuestion
 from .listener import LoopbackListener, SessionListener, Submission, call_cancelled
 from .live_ask import ASK_ATTACH_INSTRUCTION, LiveAsk
@@ -56,6 +58,7 @@ from .page import (
     read_saved_theme,
 )
 from .session import get_shared_session
+from .share import GuestPage, Share
 
 __all__ = [
     "AskRequest",
@@ -369,6 +372,8 @@ class AskRequest(BaseModel):
     _record: str | None = PrivateAttr(default=None)
     # How far the answers reached that a resumed ask starts with.
     _reached: int = PrivateAttr(default=0)
+    # What guests sent to a share of this ask. Never part of the result or the history.
+    _advice: list[Advice] = PrivateAttr(default_factory=list)
 
     @model_validator(mode="after")
     def _fold_header_into_single_question(self) -> AskRequest:
@@ -534,68 +539,233 @@ def _entered(step: Question, answer: dict[str, Any]) -> bool:
     return bool(answer.get("selected"))
 
 
+def _choices(step: Question) -> Choices:
+    return {o.key: Choice(label=o.label, numbered=o._numbered) for o in step.options}
+
+
 def _page_option(option: Option) -> dict[str, object]:
     return {**option.model_dump(), "numbered": option._numbered}
+
+
+def _without_entries(step: Question) -> Question:
+    """Return `step` as a guest starts it: no option picked, nothing typed or sorted."""
+    blank = step.model_copy(
+        update={
+            "options": [option.model_copy(update={"selected": False}) for option in step.options],
+            "free_text": None,
+        }
+    )
+    blank._rank_prefill = None
+    return blank
+
+
+def _theirs(step: Question, answer: dict[str, Any]) -> tuple[dict[str, str], str]:
+    """Return the mark per option id and the text of the operator's `answer` to `step`.
+
+    A ranking left in the agent's order is not marked: nothing tells it from one the
+    operator never looked at.
+    """
+    if step.tiers is not None:
+        tiers = answer["tiers"].items()
+        marks = {key: f"theirs: {tier}" for tier, keys in tiers for key in keys}
+    elif step.ranked:
+        marks = {}
+        if answer["excluded"] or answer["order"] != [option.key for option in step.options]:
+            marks = {key: f"theirs: {at}" for at, key in enumerate(answer["order"], 1)}
+            marks |= dict.fromkeys(answer["excluded"], "theirs: left out")
+    else:
+        marks = dict.fromkeys(answer["selected"], "their pick")
+    return marks, answer["free_text"] if step.allow_free_text else ""
+
+
+def _texts(header: str, steps: list[Question]) -> Generator[str]:
+    """Yield the Markdown an ask shows, without its samples: those define no terms."""
+    yield header
+    for step in steps:
+        yield step.question
+        for option in step.options:
+            yield from (option.label, option.body or "", option.caveat or "")
 
 
 def _build_html(
     request: AskRequest,
     steps: list[Question],
     *,
-    submit_url: str,
+    submit_url: str | None,
     status_url: str | None = None,
     generation: int = 0,
     live: str = "off",
+    guest: bool = False,
+    start: int = 0,
+    entries: object = None,
+    entered_among: tuple[Choices, ...] = (),
+    version: int = 0,
 ) -> str:
     """Return the page for `request`, single-question or multi- as it calls for.
 
     `status_url`/`generation`/`live` are only set on the shared-session path, see
     `_run_ask_reusing_tab`, and default to "not reused, no discussion" for the one-shot
     path. `live` is "offer" (the operator may start a discussion) or "on" (one has started).
+    `guest` builds a share's page, opened at question `start`; it has no `submit_url`.
+    It marks `entries`, what the operator's page had entered, as that page's script
+    collects it: among the choices `entered_among`, those since gone left unmarked.
+    `version` counts how often the questions were replaced.
     """
     glossary = load_glossary(request.project) if config.current.glossary else None
+    if guest and glossary:
+        glossary = used_in(glossary, _texts(request.header, steps))
     origin = render_origin(request.agent, request.project)
+    share = config.current.share and not guest
+    # The operator's saved theme is not the guest's.
+    theme = None if guest else read_saved_theme()
+    theirs: list[tuple[dict[str, str], str]] = [({}, "")] * len(steps)
+    if guest:
+        sent = entries if isinstance(entries, dict) else {}
+        answers = (
+            [_extract_answer(steps[0], sent)]
+            if request.questions is None
+            else _extract_answers(steps, sent.get("answers"))
+        )
+        theirs = [_theirs(step, answer) for step, answer in zip(steps, answers, strict=True)]
+        for index, then in enumerate(entered_among):
+            kept = still_offered(then, _choices(steps[index]))
+            marks, text = theirs[index]
+            theirs[index] = {key: mark for key, mark in marks.items() if key in kept}, text
+        steps = [_without_entries(step) for step in steps]
+
+    def page_options(index: int) -> list[dict[str, object]]:
+        marks = theirs[index][0]
+        return [
+            {**_page_option(option), "theirs": marks.get(option.key)}
+            for option in steps[index].options
+        ]
+
     if request.questions is None:
         step = steps[0]
         return build_page(
             question=step.question,
-            options=[_page_option(option) for option in step.options],
+            options=page_options(0),
             multi_select=step.multi_select,
             allow_free_text=step.allow_free_text,
+            their_text=theirs[0][1],
             free_text_prefill=step.free_text or "",
             submit_url=submit_url,
             accent=config.current.accent,
-            theme=read_saved_theme(),
+            theme=theme,
             status_url=status_url,
             generation=generation,
             live=live,
             glossary=glossary,
             origin=origin,
+            share=share,
+            guest=guest,
+            version=version,
         )
     return build_multi_page(
         questions=[
             {
                 "question": step.question,
-                "options": [_page_option(option) for option in step.options],
+                "options": page_options(index),
                 "multi_select": step.multi_select,
                 "allow_free_text": step.allow_free_text,
                 "free_text": step.free_text,
+                "their_text": theirs[index][1],
                 "rank": step.rank if step.ranked else None,
                 "rank_prefill": step._rank_prefill,
             }
-            for step in steps
+            for index, step in enumerate(steps)
         ],
         header=request.header,
         submit_url=submit_url,
         accent=config.current.accent,
-        theme=read_saved_theme(),
+        theme=theme,
         status_url=status_url,
         generation=generation,
         live=live,
         glossary=glossary,
         origin=origin,
-        reached=request._reached,
+        reached=0 if guest else request._reached,
+        share=share,
+        guest=guest,
+        start=max(0, min(start, len(steps) - 1)),
+        version=version,
     )
+
+
+def _share_of(request: AskRequest, steps: list[Question]) -> Share | None:
+    """Return the share this ask's page can open, or None with `--no-share`."""
+    if not config.current.share:
+        return None
+
+    def build_page(shown: GuestPage) -> str:
+        return _build_html(
+            request,
+            steps,
+            submit_url=None,
+            generation=shown.number,
+            guest=True,
+            start=shown.step,
+            entries=shown.entries,
+            entered_among=shown.entered_among,
+            version=shown.version,
+        )
+
+    def answer_of(index: int, raw: object) -> dict[str, Any]:
+        return _advised(steps[index], raw)
+
+    def choices() -> tuple[Choices, ...]:
+        return tuple(_choices(step) for step in steps)
+
+    return Share(
+        build_page,
+        ports=config.current.share_ports,
+        read_advice=lambda body: replace(
+            read_advice(body, answer_of, len(steps)), offered=choices()
+        ),
+        advice=request._advice,
+        choices=choices,
+    )
+
+
+def _ids_only(raw: object) -> object:
+    """Return a guest's `raw` answer without what is no string where option ids belong.
+
+    A list or object there cannot be hashed, which reading an answer does with ids.
+    """
+    if not isinstance(raw, dict):
+        return raw
+
+    def strings(value: object) -> list[str]:
+        return [i for i in value if isinstance(i, str)] if isinstance(value, list) else []
+
+    tiers = raw.get("tiers")
+    return {
+        **raw,
+        **{key: strings(raw.get(key)) for key in ("selected", "order", "excluded", "expanded")},
+        "changed_from": [],
+        "tiers": {name: strings(ids) for name, ids in tiers.items()}
+        if isinstance(tiers, dict)
+        else {},
+    }
+
+
+def _advised(step: Question, raw: object) -> dict[str, Any]:
+    """Return what a guest's `raw` answer to `step` holds, or {} if it holds nothing."""
+    answer = _extract_answer(step, _ids_only(raw))
+    if not step.allow_free_text:
+        answer["free_text"] = ""
+    if not _entered(step, answer):
+        return {}
+    if not step.ranked:
+        # A page sends a pick once, and a radio page one at most.
+        picked = list(dict.fromkeys(answer["selected"]))
+        selected = picked if step.multi_select else picked[:1]
+        return {"selected": selected, "free_text": answer["free_text"]}
+    # An unmoved ranking is no advice on the order, even beside a text.
+    if not _entered(step, {**answer, "free_text": ""}):
+        return {"free_text": answer["free_text"]}
+    keys = ("order", "excluded", "tiers", "unsorted", "free_text")
+    return {key: answer[key] for key in keys if key in answer}
 
 
 def _extract_answers(steps: list[Question], raw_answers: object) -> list[dict[str, Any]]:
@@ -629,6 +799,8 @@ class _Draft:
     project: str | None
     agent: str | None
     record: str | None = None
+    # The ask's own list, so that a resumed ask shows what had arrived.
+    advice: list[Advice] = field(default_factory=list)
 
 
 _drafts: dict[str, _Draft] = {}
@@ -711,6 +883,7 @@ def _resumed_request(draft: _Draft) -> AskRequest:
         )
         resumed._reached = max(0, min(len(draft.answers), len(steps)) - 1)
         resumed._record = draft.record
+        resumed._advice = draft.advice
         return resumed
     only = steps[0]
     resumed = AskRequest(
@@ -723,6 +896,7 @@ def _resumed_request(draft: _Draft) -> AskRequest:
         agent=draft.agent,
     )
     resumed._record = draft.record
+    resumed._advice = draft.advice
     return resumed
 
 
@@ -849,6 +1023,7 @@ def _answer_from_submission(
     project: str | None = None,
     agent: str | None = None,
     record: str | None = None,
+    advice: list[Advice],
 ) -> dict[str, Any]:
     """Return the result of an ask that ended with `submission`, and record it."""
     _record_end(record, steps, submission, multi=multi, header=header, progress=progress)
@@ -864,6 +1039,7 @@ def _answer_from_submission(
     with _drafts_lock:
         if draft := _drafts.get(result.get("resume", "")):
             draft.record = record
+            draft.advice = advice
     return result
 
 
@@ -941,10 +1117,16 @@ def _start_live(
             raise LiveError(str(exc)) from exc
         ids = {option.key for option in new.options}
         picked = (session.progress() or {}).get("selected")
-        before = {option.key: option.label for option in steps[0].options}
-        same = {o.key for o in new.options if not o._numbered or before.get(o.key) == o.label}
+        same = still_offered(_choices(steps[0]), _choices(new))
         dropped = [i for i in picked if i not in same] if isinstance(picked, list) else []
-        steps[0] = new
+
+        def change() -> None:
+            steps[0] = new
+
+        if isinstance(session.share, Share):
+            session.share.follow(change)
+        else:
+            change()
         refreshed = AskRequest(
             question=new.question,
             options=new.options,
@@ -979,6 +1161,7 @@ def _start_live(
             project=request.project,
             agent=request.agent,
             record=request._record,
+            advice=request._advice,
         ),
         prepare_refresh=prepare_refresh,
         record_end=lambda submission: _record_end(
@@ -990,6 +1173,8 @@ def _start_live(
             progress=session.progress(),
         ),
     )
+    if isinstance(session.share, Share):
+        session.share.chat = live
     return {"live": {"session": live.id}, "instruction": ASK_ATTACH_INSTRUCTION}
 
 
@@ -999,6 +1184,7 @@ def _run_ask_reusing_tab(
     """Answer `request` on `session`'s already-claimed, possibly already-open tab."""
     submit_url, status_url = session.submit_url, session.status_url
 
+    session.share = _share_of(request, steps)
     generation = session.publish(
         lambda generation: _build_html(
             request,
@@ -1009,15 +1195,16 @@ def _run_ask_reusing_tab(
             live="on" if request.live else "offer",
         )
     )
-    # An already-open tab picks up the new content on its own (see page.py's
-    # startReusePolling); show_in_tab only opens one if it doesn't.
-    if not session.show_in_tab(generation, open_in_browser):
-        return not_delivered()
-    if request.live:
-        return _start_live(request, steps, session, generation)
-
     started = False
     try:
+        # An already-open tab picks up the new content on its own (see page.py's
+        # startReusePolling); show_in_tab only opens one if it doesn't.
+        if not session.show_in_tab(generation, open_in_browser):
+            return not_delivered()
+        if request.live:
+            result = _start_live(request, steps, session, generation)
+            started = True
+            return result
         submission = session.wait_for_answer()
         started = submission is not None and submission.kind == "live_start"
     finally:
@@ -1035,6 +1222,7 @@ def _run_ask_reusing_tab(
         project=request.project,
         agent=request.agent,
         record=request._record,
+        advice=request._advice,
     )
 
 
@@ -1045,6 +1233,7 @@ def _run_ask_with_new_tab(request: AskRequest, steps: list[Question]) -> dict[st
     # Bind before writing: the page needs the port baked into its submit URL, and a port
     # chosen any other way is a race against whatever else is starting on this machine.
     with LoopbackListener(token) as listener:
+        listener.share = _share_of(request, steps)
         submit_url = listener.submit_url
         html = _build_html(request, steps, submit_url=submit_url)
 
@@ -1083,6 +1272,7 @@ def _run_ask_with_new_tab(request: AskRequest, steps: list[Question]) -> dict[st
         project=request.project,
         agent=request.agent,
         record=request._record,
+        advice=request._advice,
     )
 
 

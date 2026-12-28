@@ -83,6 +83,10 @@
 #twb-live-panel[data-state="silent"] .twb-live-status { color: var(--twb-live-amber); }
 .twb-live-list { flex: 1; min-height: 40px; overflow: auto; padding: 10px 12px;
   border-top: 1px solid var(--ntw-border); display: flex; flex-direction: column; gap: 10px; }
+.twb-live-below { flex: none; font: inherit; font-size: .85em; padding: 3px 12px; cursor: pointer;
+  border: 0; border-top: 1px solid var(--ntw-border); background: transparent;
+  color: var(--ntw-accent); }
+.twb-live-below[hidden] { display: none; }
 /* Chat bubbles: the operator's on the right in the accent colour, the agent's on the left. */
 .twb-live-msg { max-width: 86%; }
 .twb-live-msg.op { align-self: flex-end; }
@@ -129,9 +133,28 @@
 .twb-live-hint { padding: 0 12px 10px; font-size: .78em; color: var(--ntw-fg-muted); }
 #twb-live-panel.is-folded .twb-live-subject, #twb-live-panel.is-folded .twb-live-status,
 #twb-live-panel.is-folded .twb-live-list, #twb-live-panel.is-folded .twb-live-in,
-#twb-live-panel.is-folded .twb-live-hint { display: none; }
+#twb-live-panel.is-folded .twb-live-hint,
+#twb-live-panel.is-folded .twb-live-below { display: none; }
 #twb-live-panel.is-folded .twb-live-head { padding-bottom: 9px; }
 @media (min-width: 1672px) { #twb-live-panel.is-folded { bottom: auto; } }
 
 /* Above the buttons, after a send that came too late for the page it was made on. */
 .twb-live-notice { border-left: 3px solid var(--ntw-warning); padding: 6px 12px; margin: 14px 0; }
+
+.twb-live-shared { padding: 0 12px 8px; color: var(--twb-live-amber); font-size: .85em; }
+.twb-live-shared[hidden] { display: none; }
+/* A guest's message the agent has not seen: a card, told apart from the chat's bubbles. */
+:root { --twb-held: #fdf3e6; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --twb-held: #33280f; } }
+:root[data-theme="dark"] { --twb-held: #33280f; }
+.twb-held { flex: none; border: 1px solid var(--ntw-border); border-left: 4px solid var(--ntw-warning);
+  border-radius: 6px; background: var(--twb-held); padding: 8px 10px; }
+.twb-held-who { font-size: .85em; }
+.twb-held-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0 8px; }
+.twb-held-row { display: flex; justify-content: space-between; gap: 8px; }
+.twb-held-row button { font: inherit; font-size: .88em; padding: 3px 12px; cursor: pointer;
+  border: 1px solid var(--ntw-border); border-radius: 6px; background: var(--ntw-bg-elevated);
+  color: var(--ntw-fg); }
+.twb-held-row button.primary { border-color: var(--ntw-accent); background: var(--ntw-accent);
+  color: var(--ntw-accent-contrast); }
+.twb-held-row button:disabled { opacity: .5; cursor: default; }

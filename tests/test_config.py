@@ -48,3 +48,27 @@ def test_a_bad_option_refuses_to_start(argv, message, capsys):
         parse_args(argv)
     assert exit_info.value.code == 2
     assert message in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("argv", "ports"),
+    [
+        ([], (18650, 18659)),
+        (["--share-port", "18700"], (18700, 18700)),
+        (["--share-port", "1-65535"], (1, 65535)),
+    ],
+)
+def test_share_port_takes_one_port_or_a_range(argv, ports):
+    assert parse_args(argv).share_ports == ports
+
+
+@pytest.mark.parametrize("value", ["0", "65536", "18659-18650", "a", "1-2-3", "-5", "18650-"])
+def test_an_unusable_share_port_stops_the_start(value, capsys):
+    with pytest.raises(SystemExit) as stopped:
+        parse_args([f"--share-port={value}"])
+    assert stopped.value.code == 2 and "--share-port" in capsys.readouterr().err
+
+
+def test_no_share_switches_sharing_off():
+    assert parse_args([]).share is True
+    assert parse_args(["--no-share"]).share is False

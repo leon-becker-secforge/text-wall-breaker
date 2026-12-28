@@ -43,6 +43,9 @@ from __future__ import annotations
 import html
 import re
 import threading
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
 
@@ -52,8 +55,10 @@ __all__ = [
     "forget_rendered_assets",
     "image_src",
     "is_rendered_asset",
+    "plain_label",
     "render_inline",
     "render_markdown",
+    "sharing_images",
 ]
 
 # Schemes a link or image may use. `file:` is here because the page is opened from disk
@@ -166,6 +171,20 @@ def _image_url(url: str) -> str:
     return url
 
 
+def plain_label(label: str) -> str:
+    """Return an option's inline Markdown `label` as it reads: without formatting.
+
+    One that is only images reads as their descriptions, and one with nothing to read as
+    "option", never as its Markdown: that names a local path, which a guest's page must not.
+    """
+    rendered = render_inline(label)
+    text = html.unescape(re.sub(r"<[^>]+>", "", rendered)).strip()
+    if "<img" in rendered and not text:
+        return html.unescape(" ".join(re.findall(r'alt="([^"]*)"', rendered))).strip() or "image"
+    # Not `"<" in rendered`: a guest's link to a local file renders as nothing at all.
+    return text or ("option" if label.strip() else label)
+
+
 def render_inline(text: str, *, asset_base_url: str | None = None) -> str:
     """Render the inline span constructs in `text`, escaping everything else.
 
@@ -180,17 +199,47 @@ def render_inline(text: str, *, asset_base_url: str | None = None) -> str:
 _MAX_NESTING = 8
 
 
+# What is left as typed of a link to a local file that is no valid link, such as one around
+# an image or with a space in its path.
+_LOCAL_TARGET = re.compile(r"\]\(\s*+<?file:(?:[^()\n]|\([^()\n]*\))*+\)", re.IGNORECASE)
+
+
+def _literal(text: str) -> str:
+    """Return `text` escaped, on a guest's page without the path of a link in it."""
+    if _shared_image.get() is not None:
+        text = _LOCAL_TARGET.sub("]", text)
+    return _escape(text)
+
+
 def _inline(text: str, asset_base_url: str | None, depth: int) -> str:
     if depth > _MAX_NESTING:
-        return _escape(text)
+        return _literal(text)
     out: list[str] = []
     pos = 0
     for match in _INLINE.finditer(text):
-        out.append(_escape(text[pos : match.start()]))
+        out.append(_literal(text[pos : match.start()]))
         out.append(_render_match(match, asset_base_url, depth + 1))
         pos = match.end()
-    out.append(_escape(text[pos:]))
+    out.append(_literal(text[pos:]))
     return "".join(out)
+
+
+# Set while a share's page is rendered.
+_shared_image: ContextVar[Callable[[str], str] | None] = ContextVar("shared_image", default=None)
+
+
+@contextmanager
+def sharing_images(url_for: Callable[[str], str]) -> Generator[None]:
+    """Render for a guest: no `file:` URL reaches the page, since it names a local path.
+
+    A local image gets the URL `url_for` returns for its path, and a link to a local
+    file is left as its text.
+    """
+    token = _shared_image.set(url_for)
+    try:
+        yield
+    finally:
+        _shared_image.reset(token)
 
 
 def image_src(url: str, asset_base_url: str | None) -> str:
@@ -202,9 +251,13 @@ def image_src(url: str, asset_base_url: str | None) -> str:
     referenced from a non-`file://` document. `asset_base_url` is that session's
     `/asset?t=...` route (see `SessionListener.asset_base_url`/`read_asset`), which
     reads the file itself and streams it back over the same `http://` origin the page
-    already trusts. `asset_base_url` is None exactly when there is no such session, the
-    ordinary `file://`-opened page, where the raw URL already works.
+    already trusts. `asset_base_url` is None when there is no such session, the
+    ordinary `file://`-opened page, where the raw URL already works, and on a share's
+    page, where `sharing_images` decides.
     """
+    url_for = _shared_image.get()
+    if url_for is not None and url.lower().startswith("file:"):
+        return url_for(unquote(urlsplit(url).path))
     if asset_base_url is not None and url.lower().startswith("file://"):
         path = unquote(urlsplit(url).path)
         with _rendered_lock:
@@ -259,6 +312,8 @@ def _render_match(match: re.Match[str], asset_base_url: str | None, depth: int) 
         if url is None:
             return _escape(match.group(0))
         link_text = _inline(match.group("link_text"), asset_base_url, depth)
+        if _shared_image.get() is not None and url.lower().startswith("file:"):
+            return link_text
         # A new tab: following a link in place would drop what the user has entered.
         return f'<a href="{_escape(url)}" target="_blank" rel="noopener noreferrer">{link_text}</a>'
 

@@ -4,7 +4,7 @@
 doc = '`Host`'
 kind = 'contains'
 source = 'src/text_wall_breaker/listener.py'
-pattern = 'self\.headers\.get\("Host"\) == f"127\.0\.0\.1:'
+pattern = 'expected = address if port == 80 else f"\{address\}:\{port\}"'
 
 [[fact]]
 doc = '`sessionStorage`'
@@ -19,7 +19,7 @@ source = 'src/text_wall_breaker/page.py'
 pattern = 'http-equiv="Content-Security-Policy"'
 
 [[fact]]
-doc = 'the removal of the session token from the log'
+doc = '''the removal of the session token and of a share's secret from the log'''
 kind = 'contains'
 source = 'src/text_wall_breaker/log.py'
 pattern = 'class _RedactingFormatter'
@@ -34,3 +34,28 @@ pattern = '"--no-mermaid"'
 doc = '''(mount `/proc`
   with `hidepid=2`)'''
 reason = 'third-party tool: Linux'
+
+[[fact]]
+doc = '''the listener of a shared `ask`'''
+kind = 'contains'
+source = 'src/text_wall_breaker/share.py'
+pattern = 'class _ShareListener'
+
+[[fact]]
+doc = '''a share is
+  plain HTTP'''
+kind = 'contains'
+source = 'src/text_wall_breaker/share.py'
+pattern = 'return f"http://'
+
+[[fact]]
+doc = '''a shared `ask`'''
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '@server\.tool\(name="ask"'
+
+[[fact]]
+doc = '''that `ask`'''
+kind = 'contains'
+source = 'src/text_wall_breaker/server.py'
+pattern = '@server\.tool\(name="ask"'

@@ -5,7 +5,8 @@
 an ephemeral port on 127.0.0.1 *before* the page is written, so the port and a per-call
 token can be baked into the page's submit URL, and closes once the page has answered.
 `SessionListener` serves the shared tab over `http://`, one page after another, for as
-long as the process runs.
+long as the process runs. Both pass the operator's share requests on to the ask's
+`share`, whose listener for the guest is `share.py`'s own.
 
 The token is the whole of the authentication. A `file://` page reports its origin as
 `null`, so an Origin check cannot distinguish our page from any other local page that
@@ -42,12 +43,15 @@ from .markdown import forget_rendered_assets, is_rendered_asset
 from .page import save_theme
 
 __all__ = [
+    "ASSET_HEADERS",
     "BaseHandler",
     "LoopbackListener",
     "SessionListener",
+    "ShareControl",
     "Submission",
     "ThreadedServer",
     "call_cancelled",
+    "read_image",
 ]
 
 # Extensions `GET /asset` (see `SessionListener.read_asset`) will actually read and
@@ -66,7 +70,7 @@ _ASSET_CONTENT_TYPES = {
 
 # An SVG opened on its own would run its scripts on the page's origin, which holds the
 # token; sandboxed with no sources, it renders as an image and nothing more.
-_ASSET_HEADERS = (
+ASSET_HEADERS = (
     ("X-Content-Type-Options", "nosniff"),
     ("Content-Security-Policy", "sandbox; default-src 'none'; style-src 'unsafe-inline'"),
 )
@@ -148,6 +152,7 @@ def _handle_submit_payload(
     deliver: Callable[[Submission, object], bool],
     progress: Callable[[dict[str, Any], object], None] | None = None,
     live: Callable[[dict[str, Any]], tuple[int, dict[str, Any]]] | None = None,
+    share: Callable[[dict[str, Any], object], tuple[int, dict[str, Any]]] | None = None,
 ) -> None:
     """Parse one POST /submit body and act on it via `respond`/`deliver`.
 
@@ -198,6 +203,16 @@ def _handle_submit_payload(
             respond(409, b'{"error":"no live session"}')
             return
         status, body = live(data)
+        respond(status, json.dumps(body).encode("utf-8"))
+        return
+    if kind == "share":
+        # The operator opening or stopping a share (see share.Share.handle); answered
+        # with JSON and never the one submission.
+        data = payload.get("data")
+        if share is None or not isinstance(data, dict):
+            respond(409, b'{"error":"sharing is off"}')
+            return
+        status, body = share(data, payload.get("generation"))
         respond(status, json.dumps(body).encode("utf-8"))
         return
     # "submit" and "stop" are the answer kinds of ask and review; "approve" is review's Approve
@@ -281,10 +296,43 @@ class ThreadedServer(ThreadingHTTPServer):
             if request in self._connections:
                 self._connections[request] = True
 
+    def shut_down_connections(self, *, keep: _Request | None = None) -> None:
+        """End every connection still open but `keep`, whatever its thread is doing."""
+        with self._connections_lock:
+            for request in self._connections:
+                if request is not keep:
+                    # Not closed: its own thread still owns the descriptor.
+                    with suppress(OSError):
+                        _socket_of(request).shutdown(socket.SHUT_RDWR)
+
     def handle_error(self, request: _Request, client_address: Any) -> None:  # noqa: ARG002 - signature fixed by socketserver
         # The default prints a traceback to stderr, which the MCP client keeps as its
         # log; an evicted or reset connection is routine here.
         logger.debug("connection failed", exc_info=True)
+
+
+def read_image(path: str) -> tuple[int, bytes, str]:
+    """Return (status, body, content_type) of an image file a page asks for by its path.
+
+    A closed set of image extensions, regular files reached without a symlink, and a
+    size cap. Which paths a page may ask for is the caller's to limit.
+    """
+    candidate = Path(path)
+    content_type = _ASSET_CONTENT_TYPES.get(candidate.suffix.lower())
+    if content_type is None or not candidate.is_absolute():
+        return 404, b"", ""
+    try:
+        # O_NOFOLLOW: a symlink named like an image could point at any file.
+        fd = os.open(candidate, os.O_RDONLY | os.O_NOFOLLOW)
+    except OSError:
+        return 404, b"", ""
+    with os.fdopen(fd, "rb") as file:
+        info = os.fstat(file.fileno())
+        if not stat.S_ISREG(info.st_mode):
+            return 404, b"", ""
+        if info.st_size > _MAX_ASSET_BYTES:
+            return 413, b"", ""
+        return 200, file.read(), content_type
 
 
 class _Server(ThreadedServer):
@@ -295,6 +343,8 @@ class _Server(ThreadedServer):
 
 class BaseHandler(BaseHTTPRequestHandler):
     server_version = "text-wall-breaker/1"
+    # The default names the Python version, a list of its flaws to whoever asks.
+    sys_version = ""
     # Socket timeout: an idle connection is dropped instead of holding its thread.
     timeout = 10
 
@@ -310,13 +360,16 @@ class BaseHandler(BaseHTTPRequestHandler):
         # The handler class is only ever served by ThreadedServer, typed as BaseServer.
         cast("ThreadedServer", self.server).trust(self.request)
 
-    def _foreign_host(self) -> bool:
-        """Answer 421 and return True unless the request names this listener as its Host.
+    def _foreign_host(self, address: str = "127.0.0.1") -> bool:
+        """Answer 421 and return True unless the Host is `address` and this listener's port.
 
-        A page of another site that rebinds its own name to 127.0.0.1 reaches this port
-        with that name as its Host; the token already stops it, this stops it earlier.
+        A page of another site that rebinds its own name to that address reaches this port
+        with that name as its Host; the secret already stops it, this stops it earlier.
         """
-        if self.headers.get("Host") == f"127.0.0.1:{self.connection.getsockname()[1]}":
+        port = self.connection.getsockname()[1]
+        # A browser leaves HTTP's default port out.
+        expected = address if port == 80 else f"{address}:{port}"
+        if self.headers.get("Host") == expected:
             return False
         self.close_connection = True
         self._respond(421, b'{"error":"misdirected request"}', cors=False)
@@ -413,10 +466,27 @@ class _Handler(BaseHandler):
             return taken
 
         try:
-            _handle_submit_payload(raw, self._respond, deliver, listener.set_progress)
+            _handle_submit_payload(
+                raw, self._respond, deliver, listener.set_progress, share=listener.handle_share
+            )
         finally:
             if taken:
                 listener.answer_acknowledged()
+
+
+class ShareControl(Protocol):
+    """What a listener does with the share of its ask (`share.Share`)."""
+
+    def handle(self, data: dict[str, Any]) -> tuple[int, dict[str, Any]]: ...
+    def end(self, *, settled: bool) -> None: ...
+
+
+_SHARING_OFF = (409, {"error": "sharing is off"})
+
+
+def _settles(submission: Submission | None) -> bool:
+    """Whether the operator sent or stopped the ask."""
+    return submission is not None and submission.kind in ("submit", "stop")
 
 
 class LoopbackListener:
@@ -434,6 +504,8 @@ class LoopbackListener:
         self._progress: dict[str, Any] | None = None
         self._last_activity = time.monotonic()
         self._seen = False
+        # The share of this page's ask; None if it cannot be shared.
+        self.share: ShareControl | None = None
         # Port 0 lets the OS pick a free port, which removes the pick-then-race that
         # choosing a port ourselves would introduce.
         self._httpd = _Server(("127.0.0.1", 0), _Handler)
@@ -460,7 +532,21 @@ class LoopbackListener:
             if self._submission is not None:
                 return False
             self._submission = submission
-            return True
+        self._end_share()
+        return True
+
+    def handle_share(
+        self,
+        data: dict[str, Any],
+        generation: object = None,  # noqa: ARG002 - same signature as the session listener
+    ) -> tuple[int, dict[str, Any]]:
+        return _SHARING_OFF if self.share is None else self.share.handle(data)
+
+    def _end_share(self) -> None:
+        # Read off the stored answer, not passed by the caller: the answered call may end
+        # the share before the request that delivered the answer gets to it.
+        if self.share is not None:
+            self.share.end(settled=_settles(self._submission))
 
     def answer_acknowledged(self) -> None:
         """End `wait`: the page got the reply to its answer.
@@ -514,6 +600,7 @@ class LoopbackListener:
         return self._submission
 
     def close(self) -> None:
+        self._end_share()
         self._httpd.server_close()
 
     def __enter__(self) -> LoopbackListener:
@@ -581,7 +668,7 @@ class _SessionHandler(BaseHandler):
                 body,
                 content_type=content_type or "application/octet-stream",
                 cors=False,
-                headers=_ASSET_HEADERS,
+                headers=ASSET_HEADERS,
             )
             return
         self._respond(404)
@@ -604,7 +691,12 @@ class _SessionHandler(BaseHandler):
         session.note_activity()
 
         _handle_submit_payload(
-            raw, self._respond, session.deliver, session.set_progress, session.handle_live
+            raw,
+            self._respond,
+            session.deliver,
+            session.set_progress,
+            session.handle_live,
+            session.handle_share,
         )
 
 
@@ -665,6 +757,9 @@ class SessionListener:
         self._last_poll = 0.0
         # The live session holding this tab, if any; it holds the claim too.
         self.live: LiveHandler | None = None
+        # The share of the ask on the current page. `publish` keeps it: a live session's
+        # refresh is still the same ask.
+        self.share: ShareControl | None = None
         # Port 0 lets the OS pick a free port, same reasoning as LoopbackListener.
         self._httpd = _SessionServer(("127.0.0.1", 0), _SessionHandler)
         self._httpd.session = self
@@ -699,6 +794,20 @@ class SessionListener:
         if live is None:
             return 409, {"error": "no live session"}
         return live.handle(data)
+
+    def handle_share(self, data: dict[str, Any], generation: object) -> tuple[int, dict[str, Any]]:
+        with self._state_lock:
+            # A tab still showing an older ask must not share the current one.
+            current = generation == self._generation and self._open
+        if not current:
+            return 409, {"error": "no call waits on this page"}
+        return _SHARING_OFF if self.share is None else self.share.handle(data)
+
+    def _end_share(self) -> None:
+        # Read off the stored answer, not passed by the caller: the answered call may end
+        # the share before the request that delivered the answer gets to it.
+        if self.share is not None:
+            self.share.end(settled=_settles(self._submission))
 
     def try_claim(self) -> bool:
         """Claim exclusive use of this session for one call. Never blocks.
@@ -769,31 +878,13 @@ class SessionListener:
         `path` is the absolute filesystem path a `file://` image URL held (see
         `markdown.image_src`), this is what stands in for the browser loading it
         directly, which it refuses to do from an `http://` document. Restricted to paths
-        a rendered page references (`markdown.is_rendered_asset`), a closed set of image
-        extensions, regular files reached without a symlink, and a size cap: the token
-        gates who can reach this route at all, but that's no reason to let it double as
-        an arbitrary local file read.
+        a rendered page references (`markdown.is_rendered_asset`) and to what
+        `read_image` reads: the token gates who can reach this route at all, but that's
+        no reason to let it double as an arbitrary local file read.
         """
-        candidate = Path(path)
-        content_type = _ASSET_CONTENT_TYPES.get(candidate.suffix.lower())
-        if (
-            content_type is None
-            or not candidate.is_absolute()
-            or not is_rendered_asset(self.asset_base_url, path)
-        ):
+        if not is_rendered_asset(self.asset_base_url, path):
             return 404, b"", ""
-        try:
-            # O_NOFOLLOW: a symlink named like an image could point at any file.
-            fd = os.open(candidate, os.O_RDONLY | os.O_NOFOLLOW)
-        except OSError:
-            return 404, b"", ""
-        with os.fdopen(fd, "rb") as file:
-            info = os.fstat(file.fileno())
-            if not stat.S_ISREG(info.st_mode):
-                return 404, b"", ""
-            if info.st_size > _MAX_ASSET_BYTES:
-                return 413, b"", ""
-            return 200, file.read(), content_type
+        return read_image(path)
 
     def current_page(self) -> tuple[bytes, int]:
         with self._state_lock:
@@ -856,6 +947,7 @@ class SessionListener:
         with self._state_lock:
             self._open = False
             self._report = None
+        self._end_share()
 
     def publish(self, build_html: Callable[[int], str]) -> int:
         """Swap in the next question's page, built from the generation it will carry.
@@ -893,6 +985,7 @@ class SessionListener:
         """Record that no call waits on the current page any more."""
         with self._state_lock:
             self._open = False
+        self._end_share()
 
     def status(self) -> dict[str, Any]:
         with self._state_lock:
@@ -930,6 +1023,8 @@ class SessionListener:
         with live.lock() if live is not None else nullcontext():
             if not self._store(submission, generation):
                 return False
+            if submission.kind != "live_start":
+                self._end_share()
             if live is not None:
                 live.on_submission(submission)
         return True
@@ -966,6 +1061,7 @@ class SessionListener:
                 return None
 
     def close(self) -> None:
+        self._end_share()
         self._httpd.shutdown()
         self._httpd.server_close()
         forget_rendered_assets(self.asset_base_url)

@@ -1,0 +1,48 @@
+/* The guest's page of a shared ask: nothing that answers or stops the ask, and what sends
+   advice instead (assets/guest.js). */
+:root { --twb-guest: #6d28d9; --twb-guest-bg: #f3effc; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --twb-guest: #b79bff;
+  --twb-guest-bg: #2a2438; } }
+:root[data-theme="dark"] { --twb-guest: #b79bff; --twb-guest-bg: #2a2438; }
+.twb-guest #twb-stop, .twb-guest #twb-stop-undo, .twb-guest #twb-stop-send,
+.twb-guest #twb-submit { display: none; }
+/* No room beside the name field; the disabled Send advice says what is missing. */
+.twb-guest #twb-status { display: none; }
+.twb-guest-intro { border: 1px solid var(--twb-guest); background: var(--twb-guest-bg);
+  border-radius: 8px; padding: 9px 13px; margin: 0 0 16px; font-size: 0.9em; }
+#twb-guest-name { margin-right: auto; font: inherit; font-size: 0.9em; height: 34px;
+  box-sizing: border-box; padding: 0 9px; border: 1px solid var(--ntw-border); border-radius: 6px;
+  background: var(--ntw-bg-elevated); color: var(--ntw-fg); min-width: 0; }
+#twb-advise:not(:disabled) { border-color: var(--ntw-accent); background: var(--ntw-accent);
+  color: var(--ntw-accent-contrast); }
+#twb-advise:not(:disabled):hover { background: var(--ntw-accent); filter: brightness(0.9); }
+/* Send advice is the one primary button here. */
+.twb-guest #twb-next:not(:disabled) { background: transparent; color: var(--ntw-fg);
+  border-color: var(--ntw-fg-muted); }
+.twb-guest #twb-next:not(:disabled):hover { background: var(--twb-btn-tint); filter: none; }
+.twb-guest-box { border: 1px solid var(--ntw-border); border-left: 4px solid var(--ntw-warning);
+  border-radius: 6px; padding: 12px 16px; margin: 0 0 14px; background: var(--ntw-bg-elevated); }
+.twb-guest-box p { margin: 6px 0 0; color: var(--ntw-fg-muted); font-size: 0.9em; }
+.twb-guest-box[hidden] { display: none; }
+.twb-guest-arrived { border-left-color: var(--ntw-accent); }
+/* What the operator had entered when the share started: dashed, so it cannot pass for a
+   choice of the guest's. */
+.twb-theirs { border: 1px dashed var(--ntw-fg-muted); color: var(--ntw-fg-muted); border-radius: 4px;
+  padding: 0 7px; font: 600 .72em/1.7 var(--twb-font-mono); margin-left: 8px; white-space: nowrap; }
+.twb-theirs-text { border-left: 3px dashed var(--ntw-fg-muted); padding: 2px 10px; margin: 0 0 8px;
+  color: var(--ntw-fg-muted); font-size: .88em; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* The chat of a live session (guest_chat.js), in the look of the operator's panel. */
+.twb-live-state { font-size: .75em; color: var(--ntw-fg-muted); margin: 2px 4px; text-align: right; }
+.twb-guest-chat-note { padding: 6px 12px; font-size: .85em; color: var(--ntw-warning); }
+.twb-guest-chat-note[hidden] { display: none; }
+#twb-live-panel.twb-guest-chat .twb-live-head { cursor: default; padding-top: 9px; }
+/* In place of the questions while the share is closed or cannot be reached. */
+.twb-share-ended #twb-form, .twb-share-ended .twb-progress,
+.twb-share-ended .twb-guest-intro, .twb-share-ended #twb-live-panel { display: none; }
+#twb-guest-end { border-left-color: var(--ntw-fg-muted); }
+#twb-guest-end textarea { box-sizing: border-box; width: 100%; font: .85em var(--twb-font-mono);
+  background: var(--ntw-bg); color: var(--ntw-fg); border: 1px solid var(--ntw-border);
+  border-radius: 6px; padding: 8px; }
+#twb-guest-end button { display: block; margin: 8px 0 0 auto; font: inherit; padding: 4px 14px;
+  border: 1px solid var(--ntw-border); border-radius: 6px; background: var(--ntw-bg-elevated);
+  color: var(--ntw-fg); cursor: pointer; }

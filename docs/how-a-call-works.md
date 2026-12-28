@@ -57,8 +57,9 @@ sent is not kept.
 
 The tab icon is a brick wall that shows where the page stands, so a tab is identifiable
 without switching to it: a brick flying off (waiting for an answer), a check mark (sent), a
-blocked wall (stopped), rubble (the call ended without an answer), and a whole wall for a
-page that waits for nothing.
+blocked wall (stopped), rubble (the call ended without an answer), a red dot (a guest's
+advice has arrived and the user has not returned to the page), and a whole wall for a page
+that waits for nothing.
 
 The last chosen light/dark theme is remembered across processes and browser profiles (a
 small state file, not just the browser's own `localStorage`) and baked into the very first
@@ -82,6 +83,34 @@ Send. It does not copy anything to the clipboard on
 its own; copying is left to the user. `show`'s own fallback only reports the failure,
 without a textarea, there is nothing to lose the way an unreachable answer would be,
 since the report itself is still on screen either way.
+
+## A shared ask
+
+A share has a listener of its own, apart from the page's, on the machine's private address
+and a secret in the link's path. It serves the guest's page and the local images that page
+shows, each under a number below the link (`asset/0`), tells that page whether the share is
+still open, and takes one piece of advice, which it checks as untrusted input. In a live
+session it also serves the chat and takes the guest's messages, which the server keeps apart
+from the chat the agent reads until the user passes one on. The guest's page asks for the
+chat once a second. It takes no
+answer, and the guest's requests do not count as the page's, so they keep no abandoned call
+waiting. The user's page asks for new advice once a second while the share is open, and tells
+the server which advice it took over on which question, so that a reload or a resumed `ask`
+offers it no second time. A request
+without the secret, or whose `Host` is not the share's address and port,
+is refused. The user's page starts and stops the share through the same token-matched POST
+it answers with.
+
+The guest's page asks `open` again and again. The share holds each such request for two
+seconds and answers 204. It answers `changed` once the agent has replaced the question or its
+options, and the page then loads again; as it closes, it answers the held ones with `settled` or `closed`,
+waiting up to a second for that before it frees the port. A guest page without a reply for ten
+seconds counts the share as lost and tries again every two seconds. The user's page says
+goodbye when it is closed or reloaded; the share then closes after five seconds unless the
+page is heard from again. A browser can drop the goodbye, or crash; the share then closes when
+the silent page counts as abandoned, after 3 minutes.
+
+See [ADR 0011](adr/0011-a-share-serves-one-ask-on-the-network-and-returns-advice.md).
 
 ## The origin line
 

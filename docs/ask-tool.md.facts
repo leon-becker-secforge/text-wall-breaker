@@ -499,3 +499,59 @@ extract = '`\w+`'
 name = 'ask result keys'
 command = 'uv run python scripts/tool_surface.py result ask'
 extract = '`\w+`'
+
+[[fact]]
+doc = '''## Sharing an ask'''
+kind = 'contains'
+source = 'src/text_wall_breaker/assets/share.js'
+pattern = 'Share this question'
+
+[[fact]]
+doc = '''`show` and `review` pages have
+none'''
+kind = 'contains'
+source = 'tests/test_browser.py'
+pattern = 'def test_show_review_and_no_share_pages_have_no_share_button'
+
+[[fact]]
+doc = '''[`--no-share`](reference.md#sharing)'''
+kind = 'contains'
+source = 'src/text_wall_breaker/config.py'
+pattern = '"--no-share"'
+
+[[fact]]
+doc = '''"their pick"'''
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = '"their pick"'
+
+[[fact]]
+doc = '''"theirs: 1"'''
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = 'f"theirs: \{at\}"'
+
+[[fact]]
+doc = '''"They wrote:"'''
+kind = 'contains'
+source = 'src/text_wall_breaker/page.py'
+pattern = 'They wrote: '
+
+[[fact]]
+doc = '''under numbered URLs of the share'''
+kind = 'contains'
+source = 'src/text_wall_breaker/share.py'
+pattern = 'f"asset/\{len\(self\._routes\)\}"'
+
+[[fact]]
+doc = '[live session](live-tool.md#a-guest-in-a-live-ask)'
+kind = 'link'
+source = 'docs/live-tool.md'
+fragment = 'a-guest-in-a-live-ask'
+
+[[fact]]
+doc = '''holds only the terms that the
+`ask` itself uses'''
+kind = 'contains'
+source = 'src/text_wall_breaker/ask.py'
+pattern = 'glossary = used_in\(glossary, _texts\(request\.header, steps\)\)'

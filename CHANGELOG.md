@@ -5,6 +5,35 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 
+### Added
+
+- Sharing: every `ask` page has a Share button. After you confirm, one person on your local
+  network can open the link, read the ask and send advice under a name, which appears beside
+  your own answer. Take over, per question, enters the guest's picks or ranking as yours and
+  appends their text; only what you send reaches the agent, and advice survives a `resume`.
+  You choose among this computer's private
+  addresses, so that a guest on a VPN can be reached. The connection is not encrypted. The
+  first advice, Stop sharing, closing your tab, or the end of the ask closes the port. The
+  guest's page then says whether the question is settled, and keeps what the guest typed for
+  copying. The guest sees what you had picked, ranked and typed when the share started, and
+  the local images of the ask. See
+  [the `ask` tool](docs/ask-tool.md#sharing-an-ask).
+- Sharing in a live session: the guest follows the chat and writes in it. Each of their
+  messages waits on your page until you pass it on, as your own message, or dismiss it. When
+  the agent replaces the question or its options, the guest's page follows and keeps what
+  still applies, and Take over skips a pick whose option is gone and says so. See
+  [the `live` tool](docs/live-tool.md#a-guest-in-a-live-ask).
+- `--share-port` sets the port or range a share listens on (default: 18650 to 18659),
+  `--no-share` switches sharing off.
+
+### Fixed
+
+- An option whose label shows no text, such as a link without any, is named "option" for
+  screen readers instead of by its Markdown, which can name a local path.
+- A screen reader and the recap read an option whose label is only an image by the image's
+  description, not by its Markdown.
+- Live sessions: after the page loaded a new version, the chat's text box was cut off.
+
 ## [0.29.0] - 2026-12-27
 
 Includes everything listed under 0.28.0, which was tagged but has no published release: the

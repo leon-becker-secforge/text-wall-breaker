@@ -8,6 +8,7 @@ launch, where a misspelled variable name would be ignored without a word.
 from __future__ import annotations
 
 import argparse
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -26,6 +27,9 @@ class Config:
     glossary: bool = True
     mermaid: bool = True
     history: bool = True
+    share: bool = True
+    # The default range lies below the one Linux hands out for outgoing connections.
+    share_ports: tuple[int, int] = (18650, 18659)
 
 
 # Read at call time as `config.current`, never imported by name: `server.main` replaces
@@ -39,6 +43,18 @@ def _accent(value: str) -> str:
     except InvalidAccent as exc:
         raise argparse.ArgumentTypeError(str(exc)) from None
     return value
+
+
+def _ports(value: str) -> tuple[int, int]:
+    match = re.fullmatch(r"([0-9]{1,5})(?:-([0-9]{1,5}))?", value)
+    if match:
+        low, high = int(match[1]), int(match[2] or match[1])
+        if 1 <= low <= high <= 65535:
+            return low, high
+    raise argparse.ArgumentTypeError(
+        f"{value!r} is not a port or a range of ports: give one from 1 to 65535, "
+        "or LOW-HIGH with the low end first"
+    )
 
 
 def add_options(result: argparse._ActionsContainer) -> None:
@@ -85,6 +101,20 @@ def add_options(result: argparse._ActionsContainer) -> None:
         action="store_false",
         help="don't record ask questions and answers in the question history",
     )
+    result.add_argument(
+        "--no-share",
+        dest="share",
+        action="store_false",
+        help="don't offer to share an ask page with a guest on the local network",
+    )
+    result.add_argument(
+        "--share-port",
+        dest="share_ports",
+        metavar="PORT[-PORT]",
+        type=_ports,
+        default="18650-18659",
+        help="port, or range of ports, a share listens on (default: 18650-18659)",
+    )
 
 
 def from_namespace(namespace: argparse.Namespace) -> Config:
@@ -95,6 +125,8 @@ def from_namespace(namespace: argparse.Namespace) -> Config:
         glossary=namespace.glossary,
         mermaid=namespace.mermaid,
         history=namespace.history,
+        share=namespace.share,
+        share_ports=namespace.share_ports,
     )
 
 

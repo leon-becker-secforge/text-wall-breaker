@@ -23,6 +23,7 @@ that comes from the caller (option labels, ids) is escaped at the point of inter
 from __future__ import annotations
 
 import functools
+import hashlib
 import html
 import json
 import os
@@ -36,6 +37,7 @@ from pathlib import Path
 from typing import NotRequired, TypedDict
 from urllib.parse import quote, urlsplit
 
+from .advice import NAME_MAX, TEXT_MAX
 from .diff import DiffLine, Gap, gaps_of, parse_unified_diff, rows_with_context
 from .intraline import decorated_rows
 from .markdown import (
@@ -44,6 +46,7 @@ from .markdown import (
     bold_lead,
     first_paragraph,
     mermaid_enabled,
+    plain_label,
     render_inline,
     render_markdown,
 )
@@ -879,8 +882,9 @@ def _fill(template: str, values: dict[str, str]) -> str:
 
 
 # Where a page stands, each with its tab icon (assets/icon-<stage>.svg). `plain` is a page
-# that waits for nothing, `expired` one whose call ended before the user answered.
-_STAGES = ("plain", "waiting", "sent", "stopped", "expired")
+# that waits for nothing, `expired` one whose call ended before the user answered, `advice`
+# one with advice the user has not looked at.
+_STAGES = ("plain", "waiting", "sent", "stopped", "expired", "advice")
 
 
 def _tab_icon() -> str:
@@ -896,11 +900,13 @@ def _document(template: str, values: dict[str, str]) -> str:
     Only script tags carrying this page's nonce run: the template's own (`__NONCE__`) and
     those `_script` wrote. Text from the agent is never one of them, whatever it smuggles in.
     Images: the page's own origin (`/asset`), `file:` (a page opened from disk) and
-    inline data. Requests: only the listener the page's submit URL names, or none.
+    inline data. Requests: only the listener the page's submit URL names, a guest's page its
+    own share, or none.
     """
     nonce = _nonce.get()
     submit_url = json.loads(values.get("__SUBMIT_URL__", "null"))
-    connect = "'none'"
+    # A share's page is built before its port is bound, so it names no address.
+    connect = "'self'" if values.get("__GUEST__") == "true" else "'none'"
     if isinstance(submit_url, str):
         parts = urlsplit(submit_url)
         connect = f"{parts.scheme}://{parts.netloc}"
@@ -953,6 +959,8 @@ def _glossary_assets(glossary: list[dict[str, str]] | None) -> tuple[str, str]:
 # - origin.css: the origin line above every page type (origin.py).
 # - markdown.css: what rendered Markdown needs on every page type.
 # - export.css: the export button and popover of ask, the wizard and review (export.js).
+# - share.css and guest.css: the share button and popover of ask and the wizard (share.js)
+#   with the advice shown there (advice.js), and a share's guest page (guest.js).
 # - answered.css: ask's and the wizard's answered state, a recap head and the wizard's
 #   recap list (answered.js).
 # - show.css and review.css deliberately duplicate ask.css's palette, font, actions and
@@ -1107,11 +1115,46 @@ def _has_samples(options: list[dict[str, object]]) -> bool:
     return any(option.get("sample") for option in options)
 
 
-def _main_class(*, wide: bool, samples: bool) -> str:
-    """Return the ` class="..."` of an `ask` page's `<main>`, or "" for the narrow column."""
+def _main_class(*, wide: bool, samples: bool, guest: bool = False) -> str:
+    """Return the ` class="..."` of an `ask` page's `<main>`, or "" if it needs none."""
+    names = ["twb-wide"] if wide or samples else []
     if samples:
-        return ' class="twb-wide twb-wide-samples"'
-    return ' class="twb-wide"' if wide else ""
+        names.append("twb-wide-samples")
+    if guest:
+        names.append("twb-guest")
+    return f' class="{" ".join(names)}"' if names else ""
+
+
+def _share_css(*, share: bool, guest: bool) -> str:
+    guest_css = _load_asset("ask_live.css") + _load_asset("guest.css") if guest else ""
+    return (_load_asset("share.css") if share else "") + guest_css
+
+
+def _share_script(needed: bool) -> str:
+    """Return the `<script>`s of the share button and the advice that arrives, or ""."""
+    if not needed:
+        return ""
+    return _script(_load_asset("advice.js")) + _script(_load_asset("share.js"))
+
+
+def _guest_script(orders: list[list[str] | None], version: int) -> str:
+    """Return the `<script>` with which a guest sends advice.
+
+    `orders` holds, per question, the option ids a ranking starts in, or None: the page's
+    own script may have restored a moved one before this one runs. `version` counts how
+    often the questions were replaced since the share opened.
+    """
+    settings = {"orders": orders, "version": version, "nameMax": NAME_MAX, "textMax": TEXT_MAX}
+    script = _script(f"window.__TWB_GUEST__ = {_js_string(settings)};\n" + _load_asset("guest.js"))
+    return script + _script(_load_asset("guest_chat.js"))
+
+
+def _start_order(spec: dict[str, object]) -> list[str] | None:
+    """Return the option ids an ordered list without a prefill starts in, else None."""
+    options = spec.get("options")
+    if spec.get("rank") is not True or not isinstance(options, list):
+        return None
+    return [str(option["id"]) for option in options]
 
 
 def _samples_script(needed: bool) -> str:
@@ -1130,6 +1173,28 @@ def _details_pill(*, hidden: bool) -> str:
     """Return the pill that opens a drawer; `hidden` keeps it out of a row's spoken name."""
     aria = ' aria-hidden="true"' if hidden else ""
     return f'<span class="twb-option-details"{aria}>Details{_CHEVRON_SVG}</span>'
+
+
+def _theirs_mark(mark: object, element_id: str = "") -> str:
+    """Return the tag on an option that shows the operator's choice to a guest, or ""."""
+    if not mark:
+        return ""
+    id_attr = f' id="{element_id}"' if element_id else ""
+    return f'<span class="twb-theirs"{id_attr}>{html.escape(str(mark))}</span>'
+
+
+def _their_text(text: object) -> str:
+    """Return the operator's text quoted above a guest's text box, or ""."""
+    if not text:
+        return ""
+    return (
+        '<div class="twb-theirs-text"><strong>They wrote: </strong>'
+        f"<span>{html.escape(str(text))}</span></div>\n"
+    )
+
+
+def _label_digest(label: str) -> str:
+    return hashlib.sha256(label.encode("utf-8", "surrogatepass")).hexdigest()[:16]
 
 
 def _render_options(
@@ -1160,7 +1225,7 @@ def _render_options(
         # announce with none at all. The rendered label without its tags: an aria-label is
         # read as text. It replaces the row's content as the name, so the tag and the caveat
         # are named as its description.
-        spoken = html.unescape(re.sub(r"<[^>]+>", "", label_html)).strip() or raw_label
+        spoken = plain_label(raw_label)
         label = html.escape(spoken, quote=True)
         caveat = option.get("caveat")
         described = f"{name}-{len(rows)}"
@@ -1169,9 +1234,17 @@ def _render_options(
             for part, present in (("tag", option.get("recommended")), ("caveat", caveat))
             if present
         )
+        theirs = option.get("theirs")
+        if theirs:
+            described_by = f"{described_by} {described}-theirs".lstrip()
         describe_attr = f' aria-describedby="{described_by}"' if described_by else ""
+        theirs_html = _theirs_mark(theirs, f"{described}-theirs")
         checked_attr = " checked" if option.get("selected") else ""
-        numbered_attr = " data-numbered" if option.get("numbered") else ""
+        # With `data-label`, what draft.js tells the same option by. A digest: the label
+        # may name local paths, and the page may be a guest's.
+        numbered_attr = f' data-label="{_label_digest(raw_label)}"'
+        if option.get("numbered"):
+            numbered_attr += " data-numbered"
         body_html = render_markdown(str(body), asset_base_url=asset_base_url) if body else ""
         # A gallery never drawers its images behind a click, the whole point is seeing
         # them at once, so it always takes the inline branch, long body or not.
@@ -1191,7 +1264,7 @@ def _render_options(
         select_html = (
             f'<input type="{kind}" name="{name}" data-option-id="{option_id}"{step_attr}'
             f'{numbered_attr}{checked_attr} aria-label="{label}"{describe_attr}>'
-            f'<span class="twb-option-label">{tags_html}{label_html}</span>'
+            f'<span class="twb-option-label">{tags_html}{label_html}{theirs_html}</span>'
         )
 
         # Inside the select row (the <label> or the drawer's <summary>) rather than a
@@ -1359,7 +1432,8 @@ def build_page(
     multi_select: bool,
     allow_free_text: bool,
     free_text_prefill: str = "",
-    submit_url: str,
+    their_text: str = "",
+    submit_url: str | None,
     title: str = "Claude Code is asking",
     accent: str | None = None,
     theme: str | None = None,
@@ -1368,6 +1442,9 @@ def build_page(
     live: str = "off",
     glossary: list[dict[str, str]] | None = None,
     origin: str = "",
+    share: bool = False,
+    guest: bool = False,
+    version: int = 0,
 ) -> str:
     """Return the complete HTML document for one `ask` call.
 
@@ -1383,6 +1460,11 @@ def build_page(
     and reloads the moment the served generation moves past `generation`, landing on the
     next question without a new tab. Leave both at their defaults for the ordinary
     one-shot, `file://`-opened page, where there is nothing to poll.
+
+    `share` adds the button that opens the ask to a guest; `guest` builds that guest's
+    page, which sends nothing while `submit_url` is None. There an option's `theirs` and
+    `their_text` show what the operator had entered; `version` counts how often its
+    question was replaced.
 
     `live` is "off" (no discussion possible: a one-off tab), "offer" (the operator may
     start one from an option) or "on" (the page belongs to a live session); see
@@ -1402,6 +1484,7 @@ def build_page(
         + _load_asset("answered.css")
         + live_css
         + glossary_css
+        + _share_css(share=share, guest=guest)
     )
     if accent is not None:
         css += _accent_css(accent)
@@ -1414,6 +1497,7 @@ def build_page(
             'placeholder="Optional: type a free-text answer">\n'
             f"{html.escape(free_text_prefill)}</textarea></label>"
         )
+        free_text = _their_text(their_text) + free_text
 
     if options and allow_free_text:
         hint = "Pick an option, write an answer, or both."
@@ -1443,7 +1527,7 @@ def build_page(
         {
             "__CSS__": css,
             "__THEME_ATTR__": _theme_attr(theme),
-            "__MAIN_EXTRA__": _main_class(wide=wide, samples=samples),
+            "__MAIN_EXTRA__": _main_class(wide=wide, samples=samples, guest=guest),
             "__TITLE__": html.escape(title, quote=True),
             "__ORIGIN__": origin,
             "__QUESTION_BLOCK__": question_block,
@@ -1454,8 +1538,10 @@ def build_page(
             "__STATUS_URL__": _js_string(status_url),
             "__GENERATION__": _js_string(generation),
             "__LIVE_MODE__": _js_string(live),
+            "__GUEST__": _js_string(guest),
             "__LIVE_SCRIPT__": live_script,
-            "__EXPORT_SCRIPT__": _export_script(),
+            "__EXPORT_SCRIPT__": "" if guest else _export_script(),
+            "__SHARE_SCRIPT__": _guest_script([None], version) if guest else _share_script(share),
             "__SAMPLES_SCRIPT__": _samples_script(samples),
             "__ANSWERED_SCRIPT__": _script(_load_asset("answered.js")),
             "__MERMAID__": _mermaid_script(_needs_mermaid(question_html, options_html)),
@@ -1508,6 +1594,7 @@ def _render_step(index: int, spec: dict[str, object], asset_base_url: str | None
             'placeholder="Optional: type a free-text answer">\n'
             f"{html.escape(str(spec.get('free_text') or ''))}</textarea></label>"
         )
+        free_text_html = _their_text(spec.get("their_text")) + free_text_html
     # The wizard's JS toggles `twb-step-active` on navigation; the first step starts with
     # it already set so the page shows question one even before the script has run.
     active = " twb-step-active" if index == 0 else ""
@@ -1595,7 +1682,8 @@ def _render_rank(
                 '<span class="twb-rank-pos" aria-hidden="true"></span>'
                 '<div class="twb-rank-text">'
                 f'<div class="twb-option-label" id="{label_id(option_id)}">'
-                f"{label(option_id)}</div>{body_html}{caveat_html}</div>"
+                f"{label(option_id)}{_theirs_mark(option.get('theirs'))}</div>"
+                f"{body_html}{caveat_html}</div>"
                 + moves(option_id, "Move up", "Move down")
                 + "</li>"
             )
@@ -1618,7 +1706,8 @@ def _render_rank(
         chips = "".join(
             f'<span class="twb-tier-chip" draggable="true" '
             f'data-option-id="{html.escape(option_id, quote=True)}">'
-            f'<span class="twb-option-label" id="{label_id(option_id)}">{label(option_id)}</span>'
+            f'<span class="twb-option-label" id="{label_id(option_id)}">{label(option_id)}'
+            f"{_theirs_mark(by_id[option_id].get('theirs'))}</span>"
             + moves(option_id, "Move up a tier", "Move down a tier")
             + "</span>"
             for option_id in members[name]
@@ -1672,7 +1761,7 @@ def _render_header(header: str, asset_base_url: str | None = None) -> str:
 def build_multi_page(
     *,
     questions: list[dict[str, object]],
-    submit_url: str,
+    submit_url: str | None,
     header: str = "",
     title: str = "Claude Code is asking",
     accent: str | None = None,
@@ -1683,6 +1772,10 @@ def build_multi_page(
     glossary: list[dict[str, str]] | None = None,
     origin: str = "",
     reached: int = 0,
+    share: bool = False,
+    guest: bool = False,
+    start: int = 0,
+    version: int = 0,
 ) -> str:
     """Return the complete HTML document for an `ask` call carrying several questions.
 
@@ -1704,7 +1797,8 @@ def build_multi_page(
     `header` is Markdown shown above the progress bar, so on every step; see
     `_render_header`.
 
-    `theme`, `status_url`, `generation` and `live` are as `build_page` takes them.
+    `theme`, `status_url`, `generation`, `live`, `share` and `guest` are as `build_page`
+    takes them. `start` is the question a guest's page opens at.
     """
     live_css, live_script = _ask_live_assets(live)
     glossary_css, glossary_script = _glossary_assets(glossary)
@@ -1721,6 +1815,7 @@ def build_multi_page(
         + _load_asset("answered.css")
         + live_css
         + glossary_css
+        + _share_css(share=share, guest=guest)
     )
     if accent is not None:
         css += _accent_css(accent)
@@ -1750,7 +1845,7 @@ def build_multi_page(
         {
             "__CSS__": css,
             "__THEME_ATTR__": _theme_attr(theme),
-            "__MAIN_EXTRA__": _main_class(wide=wide, samples=samples),
+            "__MAIN_EXTRA__": _main_class(wide=wide, samples=samples, guest=guest),
             "__TITLE__": html.escape(title, quote=True),
             "__ORIGIN__": origin,
             "__HEADER__": header_html,
@@ -1764,8 +1859,13 @@ def build_multi_page(
             "__GENERATION__": _js_string(generation),
             "__REACHED__": _js_string(reached),
             "__LIVE_MODE__": _js_string(live),
+            "__GUEST__": _js_string(guest),
+            "__START__": _js_string(start),
             "__LIVE_SCRIPT__": live_script,
-            "__EXPORT_SCRIPT__": _export_script(),
+            "__EXPORT_SCRIPT__": "" if guest else _export_script(),
+            "__SHARE_SCRIPT__": _guest_script([_start_order(spec) for spec in questions], version)
+            if guest
+            else _share_script(share),
             "__SAMPLES_SCRIPT__": _samples_script(samples),
             "__ANSWERED_SCRIPT__": _script(_load_asset("answered.js")),
             "__MERMAID__": _mermaid_script(_needs_mermaid(header_html, steps_html)),

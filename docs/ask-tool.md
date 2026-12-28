@@ -149,6 +149,9 @@ whole words, case-insensitive, outside code and an option's `sample`. The file f
 worktree or a session started elsewhere. Start the server with `--no-glossary` to turn the
 hints off (see [Options](reference.md#options)).
 
+The page of a guest (see [Sharing an ask](#sharing-an-ask)) holds only the terms that the
+`ask` itself uses, not the rest of the glossary.
+
 ## Result
 
 Exactly one of:
@@ -180,6 +183,8 @@ to act on the answers and to ask in the chat how to go on.
 A stopped or abandoned `ask` returns `resume` if anything was entered. Passing it to a new
 `ask` reopens the page with those answers filled in. The server keeps them for an hour, for
 the last 20 such asks, and only while it runs. Each `resume` works once, unless its page never reached a browser.
+The reopened page still shows the advice a guest had sent; the result that offers `resume`
+does not say so.
 
 More keys can appear. In `answers`, an entry the user moved past without entering anything has
 `"skipped": true`. `id` is in an answer whose question was given an `id`. `hint`
@@ -201,6 +206,73 @@ stops waiting, and a Copy button. The user can paste that to Claude Code at any 
 for example before a long wait could end the call. The page stays open and usable, and
 nothing is sent. The Copy button writes to the clipboard on the user's click; the page
 never copies anything on its own. `show` has no icon: the user enters nothing there.
+
+## Sharing an ask
+
+Every `ask` page has a share icon beside the download icon; `show` and `review` pages have
+none. It opens a panel that offers the machine's private addresses, each with its interface
+name, so that a guest on a VPN can be reached too. The address of the default route is
+preselected. Without any private address the panel says that sharing is not possible, and
+why. The panel also says that the connection is not encrypted. Nothing listens on the
+network until the user presses Share. The panel then shows the link, with a Copy button.
+While the share is open, the panel shows the link and Stop sharing, also after a reload.
+
+The person who opens the link, the guest, reads the whole `ask` with its header and origin
+line, opened at the question the user was on. The guest's page starts with nothing picked
+or typed, and has no Stop, share or download control. The guest sends advice, never an
+answer: they enter a name, answer what they can and press Send advice. It takes a name and
+a pick, a moved ranking or a text on at least one question.
+
+Beside those empty controls, the page shows what the user had entered when the share
+started: "their pick" on a picked option, "theirs: 1" on a ranked one (or the tier's name),
+and the user's text above the text box, after "They wrote:". A ranking the user left in the
+agent's order is not marked. What the user enters later does not reach the guest; stopping
+the share and starting a new one takes the entries of that moment.
+
+Local images the `ask` shows load on the guest's page under numbered URLs of the share,
+which serves no other file. A link to a local file is left as its text there, so no URL on
+the page names a path on the user's machine.
+
+The advice appears on the user's page without a reload, beside their own answer: the
+guest's name on each option they chose, and their text below the free-text box, as plain
+text. Its arrival changes nothing the user entered. The tab's icon and title change until
+the user returns to the page. The result does not mention the guest or the advice, and the
+question history does not record it.
+
+Each row of advice has a Take over button for its question. It sets the user's picks or
+ranking to the guest's, where the guest gave one, and adds the guest's text to the user's as
+a new paragraph, without the guest's name. "taken over" then stands in the button's place,
+also after a reload and on a resumed `ask`, so one piece of advice is taken over once per
+question. What was taken over counts as the user's own answer.
+
+In a [live session](live-tool.md#a-guest-in-a-live-ask), the guest also follows the chat and
+writes in it, and the user decides which of those messages reach the agent.
+
+The guest's name, text and chat messages arrive as plain text. Control characters and
+characters that do not show are removed, so that the user sees all of what Take over or Pass on
+hands to the agent. Emoji and scripts that need a joiner keep it. The flags of England,
+Scotland and Wales are built from such characters and arrive as a black flag. A name that
+could be taken for the page's or the agent's own words, such as Agent or Recommended, is
+refused.
+
+The first advice closes the share, and the guest's page says that it arrived. Another page
+with the link open says that the share has closed. The share also closes on Stop sharing
+and when the `ask` is answered, stopped or abandoned. An `ask` has at most one open share,
+and a closed link never opens again. Shared once more, it gets a new link, and earlier
+advice stays on the page. Only the user can
+start a share: no tool argument does. [`--no-share`](reference.md#sharing) removes the
+icon.
+
+Closing the user's tab closes the share a few seconds later; reloading it does not. The
+`ask` itself goes on waiting. A browser that crashes says nothing, and now and then one that
+closes a tab does not either: the share then closes when the `ask` is abandoned, after 3
+minutes.
+
+The guest's page notices that the share closed, without a reload. It says "The question is
+settled" after the user sent or stopped the `ask`, and "This share has closed" otherwise. In
+place of the questions it keeps the text the guest typed, with a Copy button. A guest page
+that loses the connection also says that the share has closed, and shows the questions again
+once the share answers.
 
 ## Long waits and background tasks
 

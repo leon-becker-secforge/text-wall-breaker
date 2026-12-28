@@ -128,6 +128,30 @@ was picked and no longer exists. The chat stays; a message about an option that 
 exists shows it as quoted and struck through. `question` and `options` fail for an ask with
 `questions`.
 
+### A guest in a live ask
+
+The user can [share a live `ask`](ask-tool.md#sharing-an-ask) with a guest on the local
+network, and a session can start on an `ask` that is already shared. While it is shared, the
+panel and each bubble's tooltip say that the guest will see the chat.
+
+The guest's page shows the whole chat of the question on screen, also the messages from
+before the share. The guest writes there under their name. Such a message does not reach the
+agent: the user's panel holds it in a card, "Mira would like to ask", with Pass on and
+Dismiss. A held message wakes no `live` call. The guest sees each of their messages as
+waiting, passed on or not passed on. Another guest does not see it while it is held.
+
+While a card is shown, the chat on the user's page does not scroll and nothing in it moves
+as something arrives, so that Pass on stays the button of the message the user read. What
+arrives goes below, and "New message below" says so while it is out of view.
+
+Pass on puts the text into the chat as a message of the user. The agent gets it as any other
+`chat` message, without the guest's name. A message the user dismisses, or has not passed on
+when the session ends, never reaches the agent and is not in `chat`. A message still held
+when the share closes stays on the user's page, with Pass on and Dismiss. The guest's page then hides
+the chat, and keeps what they typed there and had not sent with their other text, to copy.
+
+At most 20 messages wait at once, and one holds at most 10000 characters of plain text.
+
 The panel uses the page's text size. On a viewport 1672 px wide or more, it sits in the
 gutter beside the question and the question stays centered. On a narrower one, it sits
 under the form. A page whose options have a `sample` is wider, so there the limit is 1952 px.
@@ -137,3 +161,12 @@ An option without an `id` of its own counts as the same only if its label is unc
 pick that did not survive is listed in `refreshed.dropped_picks`. If the user answered
 before the new options were shown, the result has `refresh_dropped`, and the answer
 is to the question as it was.
+
+A guest of a shared `ask` follows too: their page loads the new version and keeps their name,
+their picks by the same rule, their text and what they typed in the chat and had not sent.
+What it shows of the user's own picks follows that rule as well, and stays as it was when
+the share started. Advice sent from a page that has not followed yet is refused: the page
+loads the new version and asks the guest to check it and send again. On the user's page,
+advice that arrived earlier keeps only the picks whose options still exist, by the same rule.
+Its row says "No longer offered" with the labels, and Take over skips those. Where none of a
+guest's picks is left, Take over leaves the user's picks as they are.

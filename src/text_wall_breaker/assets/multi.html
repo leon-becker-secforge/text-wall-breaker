@@ -60,6 +60,8 @@ __STEPS__
   // below is then a no-op.
   var STATUS_URL = __STATUS_URL__;
   var GENERATION = __GENERATION__;
+  // A share's page (ADR 0011): read by a guest, who answers and stops nothing.
+  var GUEST = __GUEST__;
 
   // Any image (a gallery thumbnail or one in an option/question body) expands full-size
   // on click, a thumbnail is otherwise too small to actually compare against another.
@@ -155,7 +157,7 @@ __STEPS__
     var announce = document.getElementById('twb-announce');
     function describeMove(item) {
       var name = item.classList.contains('twb-rank-cut')
-        ? 'Cut line' : item.querySelector('.twb-option-label').textContent.trim();
+        ? 'Cut line' : labelText(item);
       if (tiered) return name + ' moved to ' + (item.closest('.twb-tier').dataset.tier || 'Unsorted');
       var rows = Array.prototype.slice.call(widget.children);
       var cut = rows.findIndex(function (r) { return r.classList.contains('twb-rank-cut'); });
@@ -400,6 +402,8 @@ __STEPS__
                                : (skipping ? 'Skip' : 'Next');
     nextBtn.disabled = false;
     nextBtn.classList.toggle('twb-skip', skipping);
+    // The last step's button sends, which a guest does not.
+    nextBtn.hidden = GUEST && last;
     reportProgress();
     keep();
   }
@@ -409,9 +413,17 @@ __STEPS__
   var progressTimer = null;
   function reportProgress() {
     clearTimeout(progressTimer);
-    progressTimer = setTimeout(function () {
-      send('progress', { answers: collect().answers.slice(0, furthest + 1) });
-    }, 400);
+    progressTimer = setTimeout(sendProgress, 400);
+  }
+  function sendProgress() {
+    send('progress', { answers: collect().answers.slice(0, furthest + 1) });
+  }
+  // For what another script entered: reported at once, not only after the debounce, as
+  // the tab may be gone by then while the server already counts it as entered.
+  function changed() {
+    refresh();
+    clearTimeout(progressTimer);
+    sendProgress();
   }
 
   // The page's side of the shared Stop script below.
@@ -596,6 +608,7 @@ __STEPS__
   }
 
   async function send(kind, data) {
+    if (!SUBMIT_URL) return false;
     var payload = { kind: kind, data: data, generation: GENERATION };
     try {
       var res = await fetch(SUBMIT_URL, {
@@ -637,8 +650,9 @@ __STEPS__
     var label = node.querySelector('.twb-option-label');
     if (!label) return node.dataset.optionId;
     var copy = label.cloneNode(true);
-    var tags = copy.querySelector('.twb-option-tags');
-    if (tags) tags.remove();
+    // What the page adds to a label, a guest's name or the operator's pick, is not its text.
+    copy.querySelectorAll('.twb-option-tags, .twb-advice-chip, .twb-theirs')
+      .forEach(function (n) { n.remove(); });
     return copy.textContent.trim() || node.dataset.optionId;
   }
   function answerText(step) {
@@ -713,6 +727,7 @@ __STEPS__
     // The second click of a double click would skip the next question unseen, or send.
     if (nextBtn.disabled || event.detail > 1) return;
     if (current < STEP_COUNT - 1) { goTo(current + 1); return; }
+    if (GUEST) return;
     var data = collect();
     freeze('Sending\u2026');
     if (await send('submit', data)) {
@@ -782,6 +797,7 @@ __STEPS__
     // showStep counts the view again.
     visits[current] -= 1;
   }
+  current = __START__;
   var kept = draft.load();
   if (kept) restore(kept);
   showStep(current);
@@ -799,7 +815,7 @@ __STEPS__
   // What assets/ask_live.js (the live discussion, ADR 0005) works through.
   window.twbAsk = {
     liveMode: __LIVE_MODE__, submitUrl: SUBMIT_URL, statusUrl: STATUS_URL,
-    collect: collect, send: send, isFrozen: function () { return frozen; }, liveStarted: false,
+    collect: collect, send: send, changed: changed, isFrozen: function () { return frozen; }, liveStarted: false,
     generation: GENERATION, currentStep: function () { return current; }, stepCount: STEP_COUNT,
     onStep: null
   };
@@ -809,6 +825,7 @@ __LIGHTBOX_SCRIPT__
 __LIVE_SCRIPT__
 __ANSWERED_SCRIPT__
 __EXPORT_SCRIPT__
+__SHARE_SCRIPT__
 __SAMPLES_SCRIPT__
 __MERMAID__
 </body>

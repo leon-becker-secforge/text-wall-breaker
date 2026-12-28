@@ -31,6 +31,9 @@ A change is done when plain `./check` is green. A single test: `uv run pytest te
 - **Listener over loopback HTTP** (`listener.py`): a fake browser reads the generated page
   and posts back, so the port and token handshake and the page's own markup are covered
   without a display. Misses a real browser's JavaScript engine.
+- **Share over loopback HTTP** (`share.py`): a fake operator page and a fake guest, on a
+  loopback address. Catches the guest's routes, the secret and `Host` checks, the advice and
+  chat flow, and when the port closes. Misses a real network and its firewall.
 - **Pages in Firefox** (`test_browser.py`): each page opened in headless Firefox through
   Selenium and used like a person would (pick, type, send, Stop, reload); the call's result
   is checked. Tagged `slow`. Misses the look of a page and other browsers.
@@ -42,7 +45,7 @@ A change is done when plain `./check` is green. A single test: `uv run pytest te
 `./check` prints the suite time and the 10 slowest tests; a test over 1 s says why in its
 docstring.
 
-Current numbers: serial suite 115 s (2026-12-27), 30 s of it in Firefox. Tests are not run in
+Current numbers: serial suite 190 s (2026-12-28), 90 s of it in Firefox. Tests are not run in
 parallel yet, see `CLAUDE.md`, Deviations.
 
 ## What it needs
@@ -57,7 +60,8 @@ In CI (the variable `CI` is set) these are not skipped: a missing tool fails the
 
 Tests live in `tests/`, one file per source module. `tests/support.py` holds the fake
 browser and request helpers, `tests/conftest.py` the shared fixtures. No test data is
-committed beyond what a test writes into `tmp_path`.
+committed beyond what a test writes into `tmp_path`. Every share a test starts listens on
+loopback: `tests/conftest.py` replaces the machine's network with it.
 
 ## Tags
 

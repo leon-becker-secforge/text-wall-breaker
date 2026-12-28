@@ -135,7 +135,7 @@ pattern = 'Reviewer subagent, login fix'
 doc = 'The tab icon is a brick wall that shows where the page stands'
 kind = 'contains'
 source = 'src/text_wall_breaker/page.py'
-pattern = '^_STAGES = \("plain", "waiting", "sent", "stopped", "expired"\)$'
+pattern = '^_STAGES = \("plain", "waiting", "sent", "stopped", "expired", "advice"\)$'
 
 [[fact]]
 doc = '`<project>/.claude/worktrees/<name>`'
@@ -165,3 +165,94 @@ doc = '[Platforms](reference.md#platforms)'
 kind = 'link'
 source = 'docs/reference.md'
 fragment = 'platforms'
+
+[[fact]]
+doc = '''A share has a listener of its own'''
+kind = 'contains'
+source = 'src/text_wall_breaker/share.py'
+pattern = 'class _ShareListener'
+
+[[fact]]
+doc = '''`Host` is not the share's address and port'''
+kind = 'contains'
+source = 'src/text_wall_breaker/share.py'
+pattern = 'self\._foreign_host\(listener\.address\)'
+
+[[fact]]
+doc = '''[ADR 0011](adr/0011-a-share-serves-one-ask-on-the-network-and-returns-advice.md)'''
+kind = 'contains'
+source = 'docs/adr/0011-a-share-serves-one-ask-on-the-network-and-returns-advice.md'
+pattern = 'A share serves one ask'
+
+[[fact]]
+doc = '''`asset/0`'''
+kind = 'contains'
+source = 'src/text_wall_breaker/share.py'
+pattern = 'f"asset/\{len\(self\._routes\)\}"'
+
+[[fact]]
+doc = '''The guest's page asks `open` again and again'''
+kind = 'contains'
+source = 'src/text_wall_breaker/assets/guest.js'
+pattern = '''location\.pathname \+ '/open\?v=' \+ G\.version'''
+
+[[fact]]
+doc = '''holds each such request for two'''
+kind = 'contains'
+source = 'src/text_wall_breaker/share.py'
+pattern = '''_STILL_OPEN_SECONDS = 2\.0'''
+
+[[fact]]
+doc = '''seconds and answers 204'''
+kind = 'contains'
+source = 'src/text_wall_breaker/share.py'
+pattern = '''self\._respond\(204, cors=False\)'''
+
+[[fact]]
+doc = '''it answers the held ones with `settled` or `closed`'''
+kind = 'contains'
+source = 'src/text_wall_breaker/share.py'
+pattern = '''"settled" if settled else "closed"'''
+
+[[fact]]
+doc = '''waiting up to a second for that before it frees the port'''
+kind = 'contains'
+source = 'src/text_wall_breaker/share.py'
+pattern = '''_NOTICE_SECONDS = 1\.0'''
+
+[[fact]]
+doc = '''A guest page without a reply for ten'''
+kind = 'contains'
+source = 'src/text_wall_breaker/assets/guest.js'
+pattern = '''SILENCE_MS = 10000'''
+
+[[fact]]
+doc = '''tries again every two seconds'''
+kind = 'contains'
+source = 'src/text_wall_breaker/assets/guest.js'
+pattern = '''RETRY_MS = 2000'''
+
+[[fact]]
+doc = '''the share then closes after five seconds'''
+kind = 'contains'
+source = 'src/text_wall_breaker/share.py'
+pattern = '''_GOODBYE_SECONDS = 5\.0'''
+
+[[fact]]
+doc = '''It answers `changed` once the agent has replaced the question or its'''
+kind = 'contains'
+source = 'src/text_wall_breaker/share.py'
+pattern = '''or \("changed" if changed\(\) else None\)'''
+
+[[fact]]
+doc = '''The guest's page asks for the
+chat once a second'''
+kind = 'contains'
+source = 'src/text_wall_breaker/assets/guest_chat.js'
+pattern = '''setTimeout\(poll, 1000\)'''
+
+[[fact]]
+doc = '''The user's page asks for new advice once a second while the share is open'''
+kind = 'contains'
+source = 'src/text_wall_breaker/assets/share.js'
+pattern = '''setTimeout\(poll, 1000\)'''

@@ -328,3 +328,93 @@ doc = '[README](../README.md#documentation)'
 kind = 'link'
 source = 'README.md'
 fragment = 'documentation'
+
+[[fact]]
+doc = '''| `--no-share` | No `ask` page offers to share it. See [Sharing](#sharing). | sharing offered |'''
+kind = 'contains'
+source = 'src/text_wall_breaker/config.py'
+pattern = 'share: bool = True'
+
+[[fact]]
+doc = '| `--share-port PORT[-PORT]` | Port, or range of ports, a share listens on. See [Sharing](#sharing). | `18650-18659` |'
+kind = 'run'
+command = 'uv run text-wall-breaker-mcp --help'
+pattern = '--share-port PORT\[-PORT\]\s+port[\s\S]*?\(default:\s+18650-18659\)'
+
+[[fact]]
+doc = '''[Sharing an ask](ask-tool.md#sharing-an-ask)'''
+kind = 'contains'
+source = 'docs/ask-tool.md'
+pattern = '## Sharing an ask'
+
+[[fact]]
+doc = '''10.0.0.0/8, 172.16.0.0/12,
+192.168.0.0/16 or 100.64.0.0/10'''
+kind = 'contains'
+source = 'src/text_wall_breaker/address.py'
+pattern = '"10\.0\.0\.0/8", "172\.16\.0\.0/12", "192\.168\.0\.0/16", "100\.64\.0\.0/10"'
+
+[[fact]]
+doc = '''first free port of 18650 to 18659'''
+kind = 'contains'
+source = 'src/text_wall_breaker/config.py'
+pattern = 'share_ports: tuple\[int, int\] = \(18650, 18659\)'
+
+[[fact]]
+doc = '''`--share-port` takes one port (`18650`) or another range (`18700-18709`) within 1 to 65535'''
+kind = 'contains'
+source = 'src/text_wall_breaker/config.py'
+pattern = '1 <= low <= high <= 65535'
+
+[[fact]]
+doc = '''`--no-share` switches sharing off'''
+kind = 'contains'
+source = 'src/text_wall_breaker/config.py'
+pattern = '"--no-share"'
+
+[[fact]]
+doc = '''of interfaces that are up and have a link'''
+kind = 'contains'
+source = 'src/text_wall_breaker/address.py'
+pattern = 'entry\.flags & _IFF_LIVE == _IFF_LIVE'
+
+[[fact]]
+doc = '''Windows shows no
+interface names'''
+kind = 'contains'
+source = 'src/text_wall_breaker/address.py'
+pattern = 'Interface\(name=None, address='
+
+[[exempt]]
+doc = '''Under WSL, the address offered is usually one that only the Windows host reaches'''
+reason = 'outside world: the network WSL gives its distributions'
+
+[[fact]]
+doc = '''sudo ufw allow from 192.168.0.0/16 to any port 18650:18659 proto tcp'''
+kind = 'contains'
+source = 'src/text_wall_breaker/config.py'
+pattern = 'share_ports: tuple\[int, int\] = \(18650, 18659\)'
+
+[[exempt]]
+doc = '''With `ufw`'''
+reason = 'third-party tool: ufw'
+
+[[fact]]
+doc = '''A guest's name holds at most 40 characters'''
+kind = 'contains'
+source = 'src/text_wall_breaker/advice.py'
+pattern = '^NAME_MAX = 40$'
+
+[[fact]]
+doc = '''at most 10000
+characters per question'''
+kind = 'contains'
+source = 'src/text_wall_breaker/advice.py'
+pattern = '^TEXT_MAX = 10_000$'
+
+[[fact]]
+doc = '''At most 20 chat messages of guests wait for the
+user at once'''
+kind = 'contains'
+source = 'src/text_wall_breaker/live_ask.py'
+pattern = '^_MAX_HELD = 20$'

@@ -50,6 +50,8 @@ __FREE_TEXT__
   // below is then a no-op.
   var STATUS_URL = __STATUS_URL__;
   var GENERATION = __GENERATION__;
+  // A share's page (ADR 0011): read by a guest, who answers and stops nothing.
+  var GUEST = __GUEST__;
 
   // Any image (a gallery thumbnail or one in an option/question body) expands full-size
   // on click, a thumbnail is otherwise too small to actually compare against another.
@@ -149,6 +151,7 @@ __FREE_TEXT__
     if (frozen) return;
     var data = collect();
     data.stopping = stopping ? { reason: stopping.box.value } : null;
+    data.noted = window.twbPicks.note();
     draft.save(data);
   }
 
@@ -158,6 +161,13 @@ __FREE_TEXT__
   function reportProgress() {
     clearTimeout(progressTimer);
     progressTimer = setTimeout(function () { send('progress', collect()); }, 400);
+  }
+  // For what another script entered: reported at once, not only after the debounce, as
+  // the tab may be gone by then while the server already counts it as entered.
+  function changed() {
+    refresh();
+    clearTimeout(progressTimer);
+    send('progress', collect());
   }
 
   inputs.forEach(function (i) { i.addEventListener('change', refresh); });
@@ -381,6 +391,7 @@ __FREE_TEXT__
   }
 
   async function send(kind, data) {
+    if (!SUBMIT_URL) return false;
     var payload = { kind: kind, data: data, generation: GENERATION };
     if ((kind === 'submit' || kind === 'stop') && window.twbAsk.onSend) window.twbAsk.onSend();
     try {
@@ -435,7 +446,7 @@ __FREE_TEXT__
   form.addEventListener('submit', async function (event) {
     event.preventDefault();
     if (stopping) { stopSend.click(); return; }
-    if (submitBtn.disabled) return;
+    if (submitBtn.disabled || GUEST) return;
     var data = collect();
     freeze('Sending\u2026');
     if (await send('submit', data)) {
@@ -468,7 +479,9 @@ __FREE_TEXT__
   stopUndo.addEventListener('click', keep);
   var kept = draft.load();
   if (kept) {
-    inputs.forEach(function (i) { i.checked = kept.selected.indexOf(i.dataset.optionId) >= 0; });
+    // A guest's page reloads with the options the agent has replaced meanwhile.
+    var still = window.twbPicks.still(kept.selected, kept.noted);
+    inputs.forEach(function (i) { i.checked = still.indexOf(i.dataset.optionId) >= 0; });
     if (freeText) freeText.value = kept.free_text;
     picked = inputs.filter(function (i) { return kept.changed_from.indexOf(i.dataset.optionId) >= 0; });
     drawers.forEach(function (d) {
@@ -490,7 +503,7 @@ __FREE_TEXT__
   // What assets/ask_live.js (the live discussion, ADR 0005) works through.
   window.twbAsk = {
     liveMode: __LIVE_MODE__, submitUrl: SUBMIT_URL, statusUrl: STATUS_URL,
-    collect: collect, send: send, isFrozen: function () { return frozen; }, liveStarted: false,
+    collect: collect, send: send, changed: changed, isFrozen: function () { return frozen; }, liveStarted: false,
     generation: GENERATION, currentStep: function () { return 0; }, stepCount: 1, onStep: null
   };
 }());
@@ -499,6 +512,7 @@ __LIGHTBOX_SCRIPT__
 __LIVE_SCRIPT__
 __ANSWERED_SCRIPT__
 __EXPORT_SCRIPT__
+__SHARE_SCRIPT__
 __SAMPLES_SCRIPT__
 __MERMAID__
 </body>

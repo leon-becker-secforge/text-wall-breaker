@@ -8,6 +8,7 @@ one the `domain-modeling` skill writes (`**Term**:` followed by its definition, 
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from pathlib import Path
 
 FILE_NAMES = ("GLOSSARY.md", "CONTEXT.md")
@@ -61,6 +62,16 @@ def find_file(start: Path) -> Path | None:
         if (folder / ".git").exists():
             return None
     return None
+
+
+def used_in(entries: list[dict[str, str]], texts: Iterable[str]) -> list[dict[str, str]]:
+    """Return the `entries` whose term occurs in one of `texts`, matched as glossary.js does."""
+    text = "\n".join(texts)
+    return [
+        entry
+        for entry in entries
+        if re.search(rf"\b{re.escape(entry['term'])}(?:s|es)?\b", text, re.IGNORECASE)
+    ]
 
 
 def load(project: str | None = None) -> list[dict[str, str]] | None:

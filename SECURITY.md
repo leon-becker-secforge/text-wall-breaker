@@ -31,13 +31,21 @@ A report is in scope when it concerns one of these parts:
 
 - the loopback listener and its check of the session token,
 - the checks of the `Host` header that turn away DNS rebinding,
+- the listener of a shared `ask`, which other machines on the local network can reach: its
+  check of the link's secret, and anything it lets a guest do beyond reading that `ask`, the
+  images it shows and the glossary terms it uses, following the chat of a live session, and sending one piece of advice
+  and chat messages for the user to pass on,
+- a guest's chat message reaching the agent without the user passing it on,
+- what a guest's name or text can do on the user's page,
 - the Content Security Policy of the generated pages,
 - the rendering of untrusted Markdown, AsciiDoc and diffs, for example script
   injection into a page,
-- the removal of the session token from the log.
+- the removal of the session token and of a share's secret from the log.
 
 A report is out of scope when it concerns one of these:
 
+- someone who can intercept the local network's traffic reading a shared `ask`: a share is
+  plain HTTP, which the page says before it starts one,
 - an attacker who already runs code on the machine as the user who runs the
   server,
 - another user of the same machine reading the session token from the process list: the

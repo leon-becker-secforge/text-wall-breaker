@@ -39,9 +39,17 @@
   head.appendChild(stepLabel);
   var subject = el('div', 'twb-live-subject');
   var status = el('div', 'twb-live-status');
+  // Shown while the ask is shared: what is written from here on reaches the guest too.
+  var SEEN = 'Your guest will see the chat.';
+  var sharedNote = el('div', 'twb-live-shared', SEEN);
+  sharedNote.hidden = true;
   var list = el('div', 'twb-live-list');
   list.setAttribute('role', 'log');
   list.setAttribute('aria-live', 'polite');
+  // Under the list while a message arrived out of view there.
+  var below = el('button', 'twb-live-below', 'New message below');
+  below.type = 'button';
+  below.hidden = true;
   var inRow = el('div', 'twb-live-in');
   var prompt = el('span', 'twb-live-prompt', '›');
   prompt.setAttribute('aria-hidden', 'true');
@@ -60,10 +68,12 @@
   inRow.appendChild(prompt);
   inRow.appendChild(box);
   inRow.appendChild(sendBtn);
-  [head, subject, status, list, inRow, hint].forEach(function (n) { panel.appendChild(n); });
+  [head, subject, status, sharedNote, list, below, inRow, hint].forEach(function (n) { panel.appendChild(n); });
   // Inside <main>: on a narrow viewport the panel flows under the form, in its column.
   (document.querySelector('main') || document.body).appendChild(panel);
-  head.addEventListener('click', function () { panel.classList.toggle('is-folded'); });
+  head.addEventListener('click', function () { panel.classList.toggle('is-folded'); updateBelow(); });
+  below.addEventListener('click', function () { list.scrollTop = list.scrollHeight; });
+  list.addEventListener('scroll', function () { updateBelow(); });
 
   var TEXT = {
     calling: 'Calling the agent…',
@@ -135,25 +145,149 @@
   // thread of the question on screen is drawn.
   var serverChat = [];
   var pending = [];
-  function redraw() {
-    var q = active();
-    stepLabel.textContent = A.stepCount > 1 ? (q + 1) + ' of ' + A.stepCount : '';
-    subject.textContent = titleOf(q);
-    subject.title = subject.textContent;
-    var stick = list.scrollTop + list.clientHeight >= list.scrollHeight - 8;
-    list.textContent = '';
+  // Messages of a guest that the operator has still to pass on or dismiss.
+  var held = [];
+  var drawn = '';
+  // By the message's id, so that a redraw keeps a card and its pressed buttons.
+  var cards = {};
+  function heldCard(m) {
+    var card = cards[m.id];
+    if (!card) card = cards[m.id] = newCard(m);
+    card.querySelector('.twb-held-who').lastChild.textContent = ' would like to ask' +
+      (m.q === active() ? '' : ' (question ' + (m.q + 1) + ')');
+    return card;
+  }
+  function newCard(m) {
+    var card = el('div', 'twb-held');
+    var who = el('div', 'twb-held-who');
+    who.appendChild(el('strong', '', m.name));
+    who.appendChild(document.createTextNode(''));
+    var row = el('div', 'twb-held-row');
+    var buttons = [];
+    function enable(on) { buttons.forEach(function (each) { each.disabled = !on; }); }
+    [['Pass on', 'pass', 'primary'], ['Dismiss', 'dismiss', '']].forEach(function (choice) {
+      var b = el('button', choice[2], choice[0]);
+      b.type = 'button';
+      b.addEventListener('click', function () {
+        enable(false);
+        post({ type: choice[1], id: m.id }).then(function (ok) {
+          if (!ok) enable(true);
+          drawn = '';
+          poll();
+        });
+      });
+      buttons.push(b);
+      row.appendChild(b);
+    });
+    card.appendChild(who);
+    card.appendChild(el('div', 'twb-held-text', m.text));
+    card.appendChild(row);
+    return card;
+  }
+
+  // The list's content, in order. A row's key tells it from the others across redraws.
+  function rows(q) {
+    var out = [];
+    var seen = {};
     var thread = serverChat.concat(pending).filter(function (m) { return messageQuestion(m) === q; });
-    thread.forEach(function (m) { list.appendChild(message(m)); });
+    thread.forEach(function (m) {
+      // Not the HTML where there is text: the server's copy of a pending message must match.
+      var key = JSON.stringify([m.from === 'agent', m.text || m.html]);
+      seen[key] = (seen[key] || 0) + 1;
+      out.push({ key: key + seen[key], node: function () { return message(m); } });
+    });
     // The agent owes an answer when the thread ends with the operator's message.
     var last = thread[thread.length - 1];
     if (last && last.from !== 'agent' && (state === 'calling' || state === 'working')) {
-      list.appendChild(typingRow());
+      out.push({ key: 'typing', node: typingRow });
     }
-    if (stick) list.scrollTop = list.scrollHeight;
+    // Those of every question, so that none waits unseen on another one.
+    held.forEach(function (m) {
+      out.push({ key: 'held' + m.id, node: function () { return heldCard(m); } });
+    });
+    return out;
   }
-  function render(chat) {
+  function add(row) {
+    var node = row.node();
+    node.dataset.key = row.key;
+    list.appendChild(node);
+    return node;
+  }
+  // Rows that arrived below what the list shows.
+  var unseen = [];
+  function updateBelow() {
+    // A folded panel shows nothing to measure.
+    if (list.clientHeight) {
+      var bottom = list.getBoundingClientRect().bottom;
+      unseen = unseen.filter(function (node) {
+        return node.parentNode === list && node.getBoundingClientRect().bottom > bottom + 1;
+      });
+    }
+    below.hidden = !unseen.length;
+  }
+  var drawnStep = active();
+  function redraw() {
+    var q = active();
+    // Redrawn only on a change, so that a poll never replaces a button under the pointer.
+    var now = JSON.stringify([q, state, serverChat, pending, held]);
+    if (now === drawn) return;
+    drawn = now;
+    stepLabel.textContent = A.stepCount > 1 ? (q + 1) + ' of ' + A.stepCount : '';
+    subject.textContent = titleOf(q);
+    subject.title = subject.textContent;
+    var wanted = rows(q);
+    if (held.length && q === drawnStep && list.querySelector('.twb-held')) {
+      keepInPlace(wanted);
+    } else {
+      var stick = list.scrollTop + list.clientHeight >= list.scrollHeight - 8;
+      list.textContent = '';
+      wanted.forEach(add);
+      unseen = [];
+      if (stick) list.scrollTop = list.scrollHeight;
+    }
+    drawnStep = q;
+    updateBelow();
+  }
+  function cardBelow(node) {
+    while ((node = node.nextElementSibling)) {
+      if (node.classList.contains('twb-held')) return true;
+    }
+    return false;
+  }
+  // While a held card is shown, no row moves: whoever is about to press "Pass on" must release
+  // the message they read. What arrives goes below, and the list is not scrolled.
+  function keepInPlace(wanted) {
+    var missing = {};
+    wanted.forEach(function (row) { missing[row.key] = row; });
+    Array.prototype.slice.call(list.children).forEach(function (node) {
+      var row = missing[node.dataset.key];
+      if (row) {
+        delete missing[node.dataset.key];
+        if (node.classList.contains('twb-held')) row.node();  // brings its question up to date
+      } else if (node.classList.contains('twb-live-typing') && cardBelow(node)) {
+        // Taken out, the dots would pull up every card below them.
+        node.style.visibility = 'hidden';
+        delete node.dataset.key;
+      } else if (node.dataset.key) {
+        node.remove();
+      }
+    });
+    wanted.forEach(function (row) {
+      if (missing[row.key]) unseen.push(add(row));
+    });
+  }
+  function render(chat, waiting) {
+    var arrived = waiting.some(function (m) {
+      return !held.some(function (known) { return known.id === m.id; });
+    });
+    var holding = !!list.querySelector('.twb-held');
     serverChat = chat;
+    held = waiting;
+    if (arrived) panel.classList.remove('is-folded');
     redraw();
+    // The first card moves no other one, so the list may go to it.
+    if (arrived && !holding) list.scrollTop = list.scrollHeight;
+    updateBelow();
   }
   // Moving to another question swaps the thread, and what was typed stays with its question.
   var drafts = {};
@@ -240,13 +374,13 @@
       if (res.ok) body = await res.json();
     } catch (e) {
       // The session closes its listener once it ends; after an answer that is expected.
-      if (A.isFrozen()) { setState('ended'); stop(); }
+      if (A.isFrozen()) { held = []; setState('ended'); stop(); }
       return;
     }
     if (!body || !body.session) return;
     if (body.generation !== A.generation) { reloadForRefresh(); return; }
     ready = true;
-    render(body.chat || []);
+    render(body.chat || [], body.held || []);
     flush();
     if (body.ended) { setState('ended'); stop(); return; }
     if (body.agent.waiting) { joinedOnce = true; setState('joined'); }
@@ -282,7 +416,7 @@
       // Not answer.free_text: a box that Stop added is not part of the answer.
       var reason = document.getElementById('twb-free-text');
       sessionStorage.setItem(DRAFT_KEY, JSON.stringify({
-        selected: answer.selected, names: names(answer.selected), notice: notice, free_text: reason ? reason.value : '', typed: box.value,
+        selected: answer.selected, noted: window.twbPicks.note(), notice: notice, free_text: reason ? reason.value : '', typed: box.value,
         stopping: !document.getElementById('twb-stop-send').hidden
       }));
     } catch (e) { /* storage refused: the reload still shows the new page */ }
@@ -300,15 +434,6 @@
     reloadForRefresh();
     return true;
   };
-  function names(ids) {
-    var found = {};
-    document.querySelectorAll('input[data-option-id]').forEach(function (i) {
-      if (ids.indexOf(i.dataset.optionId) >= 0) {
-        found[i.dataset.optionId] = i.getAttribute('aria-label');
-      }
-    });
-    return found;
-  }
   function showNotice() {
     var p = el('p', 'twb-live-notice',
       'The agent changed this page while you were sending. Check it and send again.');
@@ -323,11 +448,9 @@
       sessionStorage.removeItem(DRAFT_KEY);
     } catch (e) { return; }
     if (!draft) return;
+    var still = window.twbPicks.still(draft.selected, draft.noted);
     Array.prototype.forEach.call(document.querySelectorAll('input[data-option-id]'), function (i) {
-      var id = i.dataset.optionId;
-      // A numbered option is only the same one if it still reads the same.
-      var pick = draft.selected.indexOf(id) >= 0 &&
-        (!('numbered' in i.dataset) || draft.names[id] === i.getAttribute('aria-label'));
+      var pick = still.indexOf(i.dataset.optionId) >= 0;
       if (i.checked !== pick) { i.checked = pick; i.dispatchEvent(new Event('change', { bubbles: true })); }
     });
     if (draft.stopping) document.getElementById('twb-stop').click();
@@ -343,6 +466,7 @@
   function open() {
     panel.hidden = false;
     panel.classList.remove('is-folded');
+    grow();  // a hidden box measures 0, so one restored before this had no height
     box.focus();
   }
 
@@ -351,10 +475,10 @@
   // whole label goes into the message, so two options sharing a prefix stay apart in the chat.
   function labelOf(node, id) {
     var label = node.querySelector('.twb-option-label');
-    // The label holds the Recommended tag and Details pill; their text is not the name.
+    // The label holds the Recommended tag, the Details pill and guests' names; their text is
+    // not the option's name.
     var text = label.cloneNode(true);
-    var tags = text.querySelector('.twb-option-tags');
-    if (tags) tags.remove();
+    text.querySelectorAll('.twb-option-tags, .twb-advice-chip').forEach(function (n) { n.remove(); });
     return text.textContent.trim() || id;  // an image-only label has no text
   }
   // A press on a bubble is the question: it sends one at once, so the agent answers
@@ -380,12 +504,23 @@
     }
     start();
   }
+  var bubbles = [];
+  function nameBubble(b, label, shared) {
+    var full = shared ? label + '. ' + SEEN : label;
+    b.setAttribute('aria-label', full);
+    b.title = full;
+  }
+  // The share popover (share.js) says whether the ask is shared.
+  A.onShare = function (shared) {
+    sharedNote.hidden = !shared;
+    bubbles.forEach(function (each) { nameBubble(each.node, each.label, shared); });
+  };
   function bubble(onClick, label) {
     var b = el('button', 'twb-live-ask');
     b.type = 'button';
     b.innerHTML = ICON;
-    b.setAttribute('aria-label', label);
-    b.title = label;
+    nameBubble(b, label, false);
+    bubbles.push({ node: b, label: label });
     b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); onClick(); });
     return b;
   }
