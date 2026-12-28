@@ -20,3 +20,25 @@ window.twbDraft = function (page) {
     }
   };
 };
+
+// What keeps a pick on a later version of the page, whose options the agent replaced: an
+// option is the same if its id is, and one whose id is only its position (data-numbered)
+// only if its label is the same too. The rule of advice.still_offered on the server.
+window.twbPicks = {
+  // What to keep beside the picked ids.
+  note: function () {
+    var all = {};
+    document.querySelectorAll('input[data-option-id]').forEach(function (i) {
+      all[i.dataset.optionId] = { label: i.dataset.label, numbered: 'numbered' in i.dataset };
+    });
+    return all;
+  },
+  // The `ids` picked under `note` whose options this page still has.
+  still: function (ids, note) {
+    var now = window.twbPicks.note();
+    return ids.filter(function (id) {
+      var was = note[id], is = now[id];
+      return !!was && !!is && (!(was.numbered || is.numbered) || was.label === is.label);
+    });
+  }
+};

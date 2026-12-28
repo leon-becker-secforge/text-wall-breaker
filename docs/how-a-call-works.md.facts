@@ -194,7 +194,7 @@ pattern = 'f"asset/\{len\(self\._routes\)\}"'
 doc = '''The guest's page asks `open` again and again'''
 kind = 'contains'
 source = 'src/text_wall_breaker/assets/guest.js'
-pattern = '''location\.pathname \+ '/open''''
+pattern = '''location\.pathname \+ '/open\?v=' \+ G\.version'''
 
 [[fact]]
 doc = '''holds each such request for two'''
@@ -237,3 +237,9 @@ doc = '''the share then closes after five seconds'''
 kind = 'contains'
 source = 'src/text_wall_breaker/share.py'
 pattern = '''_GOODBYE_SECONDS = 5\.0'''
+
+[[fact]]
+doc = '''It answers `changed` once the agent has replaced the question or its'''
+kind = 'contains'
+source = 'src/text_wall_breaker/share.py'
+pattern = '''or \("changed" if changed\(\) else None\)'''

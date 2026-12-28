@@ -19,7 +19,9 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
   the local images of the ask. See
   [the `ask` tool](docs/ask-tool.md#sharing-an-ask).
 - Sharing in a live session: the guest follows the chat and writes in it. Each of their
-  messages waits on your page until you pass it on, as your own message, or dismiss it. See
+  messages waits on your page until you pass it on, as your own message, or dismiss it. When
+  the agent replaces the question or its options, the guest's page follows and keeps what
+  still applies, and Take over skips a pick whose option is gone and says so. See
   [the `live` tool](docs/live-tool.md#a-guest-in-a-live-ask).
 - `--share-port` sets the port or range a share listens on (default: 18650 to 18659),
   `--no-share` switches sharing off.

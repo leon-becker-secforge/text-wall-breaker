@@ -157,3 +157,12 @@ An option without an `id` of its own counts as the same only if its label is unc
 pick that did not survive is listed in `refreshed.dropped_picks`. If the user answered
 before the new options were shown, the result has `refresh_dropped`, and the answer
 is to the question as it was.
+
+A guest of a shared `ask` follows too: their page loads the new version and keeps their name,
+their picks by the same rule, their text and what they typed in the chat and had not sent.
+What it shows of the user's own picks follows that rule as well, and stays as it was when
+the share started. Advice sent from a page that has not followed yet is refused: the page
+loads the new version and asks the guest to check it and send again. On the user's page,
+advice that arrived earlier keeps only the picks whose options still exist, by the same rule.
+Its row says "No longer offered" with the labels, and Take over skips those. Where none of a
+guest's picks is left, Take over leaves the user's picks as they are.

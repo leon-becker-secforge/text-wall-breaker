@@ -65,6 +65,8 @@ main.twb-answered #twb-share-btn, main.twb-answered #twb-share { display: none; 
   background: transparent; color: var(--ntw-fg); white-space: nowrap; }
 .twb-advice-take:hover { background: var(--twb-btn-tint); }
 .twb-advice-taken { color: var(--ntw-fg-muted); font-size: 0.82em; white-space: nowrap; }
+.twb-advice-gone { grid-column: 2 / -1; color: var(--ntw-fg-muted); font-size: 0.82em;
+  overflow-wrap: anywhere; }
 main.twb-answered .twb-advice-take { display: none; }
 .twb-advice-said { position: absolute; width: 1px; height: 1px; overflow: hidden;
   clip-path: inset(50%); white-space: nowrap; }

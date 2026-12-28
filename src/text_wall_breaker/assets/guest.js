@@ -8,6 +8,8 @@
   var form = document.getElementById('twb-form');
   if (!A || !form) return;
   var NAME_KEY = 'twb-guest-name';
+  // Set where advice could not go out before the page reloaded for a new version.
+  var UNSENT_KEY = 'twb-guest-unsent';
 
   function el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -170,9 +172,27 @@
     form.replaceWith(box);
   }
 
+  // The agent replaced the question or its options: the page loads again, and keeps what
+  // the guest entered. `unsent` says that the guest had pressed Send.
+  var leaving = false;
+  function follow(unsent) {
+    if (unsent) {
+      try { sessionStorage.setItem(UNSENT_KEY, '1'); } catch (e) { /* reloads without a word */ }
+    }
+    if (leaving) return;
+    leaving = true;
+    location.reload();
+  }
+  function sayNotSent(text) {
+    notice.hidden = false;
+    message(notice, 'Your advice was not sent', text);
+  }
+
   async function send() {
     sync();
     if (sendBtn.disabled) return;
+    // The page stays usable until the new one arrives.
+    if (leaving) { follow(true); return; }
     sending = true;
     sync();
     var reply = null;
@@ -181,16 +201,16 @@
       reply = await fetch(location.pathname + '/advice', {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain' },
-        body: JSON.stringify({ name: nameIn.value, answers: answers() })
+        body: JSON.stringify({ name: nameIn.value, version: G.version, answers: answers() })
       });
       if (reply.status === 400) error = (await reply.json()).error;
     } catch (e) { reply = null; }
     sending = false;
     if (reply && reply.ok) done();
     else if (!reply || reply.status === 403 || reply.status === 409) setClosed();
+    else if (reply.status === 412) follow(true);
     else {
-      notice.hidden = false;
-      message(notice, 'Your advice was not sent', error || 'Try again.');
+      sayNotSent(error || 'Try again.');
       sync();
     }
   }
@@ -202,10 +222,10 @@
     send();
   });
 
-  // "open", why the share closed, or null if it cannot be reached.
+  // "open", "changed", why the share closed, or null if it cannot be reached.
   async function ask() {
     try {
-      var reply = await fetch(location.pathname + '/open',
+      var reply = await fetch(location.pathname + '/open?v=' + G.version,
         { signal: AbortSignal.timeout(SILENCE_MS) });
       if (reply.status === 204) return 'open';
       return reply.status === 200 ? await reply.text() : null;
@@ -221,9 +241,11 @@
       var asked = Date.now();
       var heard = await ask();
       if (arrived) return;
+      // Not while advice is on its way: its reply says whether it arrived.
+      if (heard === 'changed' && !sending) { follow(false); return; }
       if (heard === 'settled' || heard === 'closed') reason = heard;
       // The reply to advice on its way decides first: it may say that it arrived.
-      if (!sending) {
+      if (!sending && heard !== 'changed') {
         if (heard === 'open') reopen();
         // Once only: a redraw on every retry would drop a selection in the kept text.
         else if (!end || reason) setClosed();
@@ -235,6 +257,12 @@
       else if (Date.now() - asked < 1000) await pause(1000);
     }
   }
+  try {
+    if (sessionStorage.getItem(UNSENT_KEY)) {
+      sessionStorage.removeItem(UNSENT_KEY);
+      sayNotSent('The question changed while you were sending. Check your answer and send it again.');
+    }
+  } catch (e) { /* nothing was kept */ }
   watch();
   sync();
 }());
