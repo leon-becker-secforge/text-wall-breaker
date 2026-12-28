@@ -698,6 +698,16 @@ def test_advice_is_kept_as_plain_text_without_control_characters(operator):
     assert advice["answers"] == [{"selected": ["redis"], "free_text": "<b>bold</b>\n**not**"}]
 
 
+@pytest.mark.parametrize(("multi_select", "kept"), [(True, ["pg", "redis"]), (False, ["pg"])])
+def test_a_pick_a_guest_repeats_counts_once(operator, multi_select, kept):
+    """The operator's page draws the guest's name once per pick."""
+    page = operator(_request(multi_select=multi_select))
+    link = page.share("start", address="127.0.0.1")["link"]
+    assert _advise(link, {"selected": ["pg"] * 1_000 + ["redis", "pg"]}).status == 200
+    [advice] = page.share("state")["advice"]
+    assert advice["answers"][0]["selected"] == kept
+
+
 def _in_tags(text: str) -> str:
     """Return `text` spelled in tag characters: invisible on a page, readable to a model."""
     return "".join(chr(0xE0000 + ord(c)) for c in text)

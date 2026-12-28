@@ -745,8 +745,9 @@ def _advised(step: Question, raw: object) -> dict[str, Any]:
     if not _entered(step, answer):
         return {}
     if not step.ranked:
-        # A radio page sends one pick at most.
-        selected = answer["selected"] if step.multi_select else answer["selected"][:1]
+        # A page sends a pick once, and a radio page one at most.
+        picked = list(dict.fromkeys(answer["selected"]))
+        selected = picked if step.multi_select else picked[:1]
         return {"selected": selected, "free_text": answer["free_text"]}
     # An unmoved ranking is no advice on the order, even beside a text.
     if not _entered(step, {**answer, "free_text": ""}):
