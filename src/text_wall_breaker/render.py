@@ -17,7 +17,7 @@ from __future__ import annotations
 import re
 import shutil
 import subprocess
-from html import escape
+from html import escape, unescape
 from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple
@@ -28,6 +28,7 @@ from markdown_it.renderer import RendererHTML
 from markdown_it.token import Token
 from markdown_it.utils import EnvType, OptionsDict
 
+from .highlight import highlight_code
 from .markdown import image_src, mermaid_enabled
 
 __all__ = ["Block", "is_renderable", "rendered_view", "split_blocks"]
@@ -113,24 +114,38 @@ def _tidy_inline(token: Token, path: str, root: str | None, asset_base_url: str 
                 child.attrs = {}
 
 
-def _mermaid_fence(
-    renderer: RendererHTML, tokens: list[Token], idx: int, options: OptionsDict, env: EnvType
-) -> str:
-    """Render a ` ```mermaid ` fence as the `<pre class="mermaid">` the page script draws.
+def _code_block(code_attrs: str, language: str, source: str) -> str:
+    """Return a code block as `markdown.py` writes it; the line marks go on the `<code>`."""
+    code = highlight_code(language, source) or escape(source)
+    return f'<pre class="code-block"><code{code_attrs}>{code}</code></pre>\n'
 
-    Same element `markdown.py` writes for `ask` and `show`; the line marks stay on it so a
+
+def _fence(
+    renderer: RendererHTML, tokens: list[Token], idx: int, _options: OptionsDict, _env: EnvType
+) -> str:
+    """Render a fence as a code block, a ` ```mermaid ` one as the `<pre>` the page script draws.
+
+    Same elements `markdown.py` writes for `ask` and `show`; the line marks stay on it so a
     click on the diagram still comments on the fence.
     """
     token = tokens[idx]
     if token.info.split(maxsplit=1)[:1] != ["mermaid"] or not mermaid_enabled():
-        return renderer.fence(tokens, idx, options, env)
+        language = token.info.split(maxsplit=1)[0] if token.info.strip() else ""
+        return _code_block(renderer.renderAttrs(token), language, token.content)
     token.attrJoin("class", "mermaid")
     return f"<pre{renderer.renderAttrs(token)}>{escape(token.content)}</pre>\n"
 
 
+def _indented_code(
+    renderer: RendererHTML, tokens: list[Token], idx: int, _options: OptionsDict, _env: EnvType
+) -> str:
+    return _code_block(renderer.renderAttrs(tokens[idx]), "", tokens[idx].content)
+
+
 def _markdown(path: str, lines: list[str], root: str | None, asset_base_url: str | None) -> str:
     parser = MarkdownIt("commonmark", {"html": False}).enable("table")
-    parser.add_render_rule("fence", _mermaid_fence)
+    parser.add_render_rule("fence", _fence)
+    parser.add_render_rule("code_block", _indented_code)
     tokens = parser.parse("\n".join(lines) + "\n")
     for token in tokens:
         if token.type in _BLOCKS and token.map:
@@ -190,6 +205,7 @@ class _Cleaner(HTMLParser):
         self._marks: list[tuple[int, int]] = []  # (first line, index into out)
         self._ends: dict[int, int] = {}  # mark -> marks started when it closed
         self._skip = 0
+        self._code: tuple[str, int] | None = None  # (language, index into out) of a listing
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         # `_skip` counts open dropped elements only: their end tags are the only ones that
@@ -223,7 +239,13 @@ class _Cleaner(HTMLParser):
             alt = dict(attrs).get("alt") or ""
             self.out.append(escape(alt))  # a remote or outside image shows as its alt text
             return
+        if tag == "pre" and not {'class="mermaid"', 'class="content"'} & set(kept):
+            # Not a diagram, nor a verse, which is prose. The classes of a listing are
+            # Asciidoctor's and select nothing on the page.
+            kept = [a for a in kept if not a.startswith("class=")] + ['class="code-block"']
         self.out.append(f"<{tag}{' ' if kept else ''}{' '.join(kept)}>")
+        language = dict(attrs).get("data-lang")
+        self._code = (language, len(self.out)) if tag == "code" and language else None
         if tag not in _VOID:
             self._stack.append((tag, mark))
 
@@ -240,12 +262,21 @@ class _Cleaner(HTMLParser):
             return
         if tag not in _TAGS or tag in _VOID:
             return
+        if tag != "code":
+            self._code = None
         while self._stack:
             open_tag, mark = self._stack.pop()
             if mark is not None:
                 self._ends[mark] = len(self._marks)
             if open_tag == tag:
                 break
+        if tag == "code" and self._code:
+            # Only text since the opening tag: any other tag, such as a callout's, clears it.
+            language, start = self._code
+            code = highlight_code(language, unescape("".join(self.out[start:])))
+            if code is not None:
+                self.out[start:] = [code]
+            self._code = None
         self.out.append(f"</{tag}>")
 
     def handle_data(self, data: str) -> None:

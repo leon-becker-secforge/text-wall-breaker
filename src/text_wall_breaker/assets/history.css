@@ -1,6 +1,6 @@
 /* The question history: one row per question, opened in place. */
 main { max-width: 1300px; }
-h1 { font-size: 1.35em; margin: 0 56px 12px 0; }
+main > h1 { font-size: 1.35em; margin: 0 56px 12px 0; }
 .hist-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px;
   align-items: center; padding: 8px 0 10px; background: var(--ntw-bg); }
 .hist-bar input { flex: 1 1 260px; min-width: 0; }

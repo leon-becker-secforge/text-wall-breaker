@@ -44,8 +44,8 @@ def test_slides_request_validates_without_content():
 
 def test_deck_page_renders_one_section_per_slide_only_first_active():
     html = build_show_page(slides=["# One", "# Two", "# Three"])
-    assert html.count('class="deck-slide card is-active"') == 1
-    assert html.count('class="deck-slide card">') == 2
+    assert html.count('class="deck-slide is-active"') == 1
+    assert html.count('class="deck-slide">') == 2
     assert "<h1>One</h1>" in html
     assert "<h1>Two</h1>" in html
     assert "<h1>Three</h1>" in html
@@ -54,9 +54,14 @@ def test_deck_page_renders_one_section_per_slide_only_first_active():
 def test_deck_page_shows_progress_bar_and_nav_buttons():
     html = build_show_page(slides=["a", "b"])
     assert "Slide 1 of 2" in html
-    assert 'class="twb-progress-fill" id="twb-deck-progress-fill" style="width: 50%"' in html
-    assert "data-deck-prev" in html
-    assert "data-deck-next" in html
+    assert html.count('aria-label="Slide ') == 2
+    assert 'id="twb-back"' in html and 'id="twb-next"' in html
+
+
+def test_a_deck_of_one_slide_has_no_buttons_to_turn_it():
+    html = build_show_page(slides=["a"])
+    assert '<button type="button" id="twb-next"' not in html
+    assert '<button type="button" id="twb-ack">' in html
 
 
 def test_deck_page_renders_header_and_footer_once_each():
@@ -67,7 +72,7 @@ def test_deck_page_renders_header_and_footer_once_each():
 
 def test_plain_page_has_no_deck_script():
     html = build_show_page(content="just text")
-    assert "data-deck-prev" not in html
+    assert '<button type="button" id="twb-next"' not in html
     # base.css (shared by every page) always defines the .deck-slide rules, only their
     # use as an actual element class is what a non-deck page must not have.
     assert 'class="deck-slide' not in html

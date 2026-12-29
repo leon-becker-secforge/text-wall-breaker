@@ -263,7 +263,7 @@ async def show(
         list[str] | None,
         Field(
             description="A deck of independent Markdown documents, one "
-            "shown at a time with Prev/Next and arrow keys. Set instead of content."
+            "shown at a time with Back/Next and arrow keys. Set instead of content."
         ),
     ] = None,
     header: Annotated[

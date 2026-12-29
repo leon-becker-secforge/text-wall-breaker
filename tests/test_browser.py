@@ -773,6 +773,67 @@ def test_acknowledge_is_reported_and_changes_the_tab_icon(tab, firefox):
     page.click("#twb-ack")
     assert page.result() == {"acknowledged": True}
     wait_until(lambda: firefox.execute_script(icon) != before)
+    page.wait_for_text(".twb-answered-title", "Acknowledged")
+    assert page.find("#twb-save").is_enabled()
+    assert not firefox.find_element(By.ID, "twb-ack").is_displayed()
+
+
+def test_a_deck_turns_by_buttons_keys_and_segments_and_stops_at_its_ends(tab, firefox):
+    """Acknowledge stands out only on the last slide, but works on every one."""
+    request = ShowRequest(slides=["one", "two", "three"], wait_for_acknowledge=True)
+    page = tab(lambda: run_show(request))
+
+    def at() -> tuple[str, bool, bool, bool]:
+        later = "twb-later" in str(page.find("#twb-ack").get_attribute("class"))
+        ends = (page.find("#twb-back").is_enabled(), page.find("#twb-next").is_enabled())
+        return page.find(".deck-slide.is-active").text, *ends, later
+
+    def press(key: str) -> None:
+        ActionChains(firefox).send_keys(key).perform()
+
+    press(Keys.ARROW_LEFT)
+    assert at() == ("one", False, True, True)
+    page.click("#twb-next")
+    assert at() == ("two", True, True, True)
+    page.click("#twb-next")
+    press(Keys.ENTER)
+    press(Keys.ARROW_RIGHT)
+    assert at() == ("three", True, False, False)
+    press(Keys.ARROW_LEFT)
+    assert at()[0] == "two"
+    page.click(".twb-seg:nth-child(1)")
+    assert at()[0] == "one"
+    assert len(firefox.find_elements(By.CSS_SELECTOR, ".twb-seg-done")) == 3
+    page.click("#twb-ack")
+    assert page.result() == {"acknowledged": True}
+    page.wait_for_text(".twb-answered-title", "Acknowledged")
+    page.click("#twb-next")
+    assert page.find(".deck-slide.is-active").text == "two"
+
+
+@pytest.mark.parametrize(
+    ("note", "button", "title"),
+    [
+        ("", "#twb-submit", "Approved"),
+        ("fix it", "#twb-submit", "Review sent"),
+        ("wrong branch", "#twb-stop", "Stopped"),
+    ],
+)
+def test_a_sent_review_says_so_in_view_and_stays_readable(tab, firefox, note, button, title):
+    """The button is at the end of a long page, the head at its start."""
+    lines = "".join(f"+line {n}\n" for n in range(80))
+    diff = f"--- /dev/null\n+++ b/a.txt\n@@ -0,0 +1,80 @@\n{lines}"
+    page = tab(lambda: review_module.run_review(_review(diff)))
+    if note:
+        page.type("#twb-overall-note", note)
+    page.click(button)
+    if title == "Stopped":
+        page.click("#twb-stop-send")
+    page.wait_for_text(".twb-answered-title", title)
+    top = "return document.querySelector('.twb-answered-head').getBoundingClientRect().top"
+    assert 0 <= firefox.execute_script(top) < 200
+    assert _row(page, 1).is_displayed()
+    assert not firefox.find_element(By.ID, "twb-submit").is_displayed()
 
 
 # ---- sharing

@@ -69,8 +69,13 @@ main { max-width: min(1760px, 98vw); margin: 0 auto; position: relative; }
   color: var(--ntw-fg-muted); background: var(--ntw-bg-elevated); }
 .twb-chip b { color: var(--ntw-fg); }
 .twb-head-details { margin-top: 6px; font-size: 0.92em; color: var(--ntw-fg-muted); }
-.twb-head-details summary { cursor: pointer; font-family: var(--twb-font-mono); font-size: 0.85em;
-  font-weight: 500; color: var(--ntw-accent); }
+/* The wizard's Context fold, see multi.css. */
+.twb-head-details summary { cursor: pointer; list-style: none; font-family: var(--twb-font-mono);
+  font-size: 0.85em; }
+.twb-head-details summary::-webkit-details-marker { display: none; }
+.twb-head-details summary::before { content: "\203A"; display: inline-block; width: 1em;
+  transition: transform .15s; }
+.twb-head-details[open] summary::before { transform: rotate(90deg); }
 .twb-head-details .twb-content p, .twb-head-details .twb-content ul { margin: 6px 0; }
 .twb-review-path { font-family: var(--twb-font-mono); font-size: 0.85em; margin: 0 0 4px;
   word-break: break-all; }
@@ -226,25 +231,15 @@ body.twb-review-frozen .twb-review-row-wrap:focus-within .twb-review-row { backg
   .twb-chunk { grid-template-columns: minmax(0, 1fr); }
   .twb-chunk-diff { border-right: 0; border-bottom: 1px solid var(--ntw-border); }
 }
-.twb-rendered h1 { font-size: 1.5em; margin: 0.6em 0 0.3em; }
-.twb-rendered h2 { font-size: 1.25em; margin: 1em 0 0.3em; }
-.twb-rendered h3, .twb-rendered h4 { font-size: 1.05em; margin: 1em 0 0.3em; }
-.twb-rendered p, .twb-rendered li, .twb-rendered pre { margin: 0.35em 0; }
-.twb-rendered code { font-family: var(--twb-font-mono); background: var(--ntw-code-bg);
-  padding: 0 4px; border-radius: 3px; font-size: 0.9em; }
-.twb-rendered pre { background: var(--ntw-code-bg); border-radius: 6px; padding: 8px 10px;
-  overflow-x: auto; }
-.twb-rendered pre code { display: block; background: none; padding: 0; }
+/* The whole width is the block a click comments on. */
+.twb-rendered pre code { display: block; }
+/* An AsciiDoc verse: prose that keeps its line breaks. */
+.twb-rendered pre.content { font-family: inherit; white-space: pre-wrap; }
+/* AsciiDoc wraps the text of a cell and of a list item in a paragraph. */
+.twb-rendered :is(td, th, li) > p { margin: 0; }
+.twb-rendered :is(td, th, li) > p + p { margin-top: 0.5em; }
 /* A click on an image comments on its block, as on the rest of the rendered file. */
-.twb-rendered img { cursor: inherit; border-radius: 0; }
-/* A plain grid, not markdown.css's accented header: this shows the file, not the agent's text. */
-.twb-rendered table { font-size: 0.95em; }
-.twb-rendered thead th { color: var(--ntw-fg-muted); font-size: inherit; text-transform: none;
-  letter-spacing: normal; }
-.twb-rendered :is(thead, tbody) tr :is(td, th) { border: 1px solid var(--ntw-border); padding: 3px 10px; }
-.twb-rendered blockquote { margin: 0.4em 0; padding-left: 12px;
-  border-left: 3px solid var(--ntw-border); color: var(--ntw-fg-muted); }
-.twb-rendered blockquote > p { margin: 0.35em 0; }
+.twb-rendered img { cursor: inherit; }
 .twb-rendered [data-first] { cursor: pointer; border-radius: 4px; }
 .twb-rendered [data-first]:hover {
   background: color-mix(in srgb, var(--ntw-accent) 8%, transparent); }
@@ -351,9 +346,12 @@ body.twb-review-frozen .twb-comment-actions { display: none; }
 
 #twb-overall-note-label, .twb-page-note-label { font-size: 0.8em; color: var(--ntw-fg-muted);
   display: block; margin: 18px 0 4px; }
-#twb-overall-note, .twb-page-note { width: 100%; min-height: 4em; font: inherit; font-size: 0.9em;
-  padding: 8px 10px; border-radius: 6px; border: 1px solid var(--ntw-border);
+#twb-overall-note, .twb-page-note { width: 100%; min-height: 4em; font: inherit; font-size: 0.83em;
+  padding: 7px 9px; border-radius: 6px; border: 1px solid var(--ntw-border);
   background: var(--ntw-bg-elevated); color: var(--ntw-fg); resize: vertical; }
+/* As ask's text box. */
+:is(#twb-overall-note, .twb-page-note, #twb-dock-text):focus-visible {
+  outline: 2px solid var(--ntw-accent); outline-offset: 1px; }
 
 /* File list of a multi-page review (see _render_review_files). A sidebar picked over a
    tab strip and a files card in a three-variant prototype: always in view, one row per

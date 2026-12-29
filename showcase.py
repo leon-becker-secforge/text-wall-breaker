@@ -345,7 +345,7 @@ async def showcase_show(client: Client) -> None:
         "show",
         {
             "slides": [
-                "# Slide 1\n\nPrev/Next and arrow keys move between slides.",
+                "# Slide 1\n\nBack/Next, the arrow keys and the progress bar move between slides.",
                 "# Slide 2\n\n| a | b |\n|---|---|\n| 1 | 2 |",
                 "# Slide 3\n\nPress **Acknowledge** to continue the showcase.",
             ],

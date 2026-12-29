@@ -168,28 +168,24 @@ def _render_deck(
     header_html = render_markdown(header, asset_base_url=asset_base_url) if header else ""
     footer_html = render_markdown(footer, asset_base_url=asset_base_url) if footer else ""
     total = len(slides)
-    initial_progress = round(100 / total) if total else 0
+    segments = "".join(
+        f'<button type="button" class="twb-seg{" twb-seg-cur twb-seg-done" if i == 0 else ""}" '
+        f'{'aria-current="step" ' if i == 0 else ""}aria-label="Slide {i + 1}"></button>'
+        for i in range(total)
+    )
     progress_html = (
         '<div class="twb-progress">'
-        f'<span class="twb-progress-label" id="twb-deck-progress-label">Slide 1 of {total}</span>'
-        '<span class="twb-progress-track">'
-        f'<span class="twb-progress-fill" id="twb-deck-progress-fill" '
-        f'style="width: {initial_progress}%"></span>'
-        "</span>"
+        '<span class="twb-progress-label" id="twb-deck-progress-label" role="status">'
+        f"Slide 1 of {total}</span>"
+        f'<span class="twb-segments">{segments}</span>'
         "</div>"
     )
     slide_parts = []
     for index, slide in enumerate(slides):
         active = " is-active" if index == 0 else ""
         slide_html = render_markdown(slide, asset_base_url=asset_base_url)
-        slide_parts.append(f'<section class="deck-slide card{active}">{slide_html}</section>')
-    nav_html = (
-        '<div class="deck-nav">'
-        '<button type="button" data-deck-prev aria-label="Previous slide">&larr;</button>'
-        '<button type="button" data-deck-next aria-label="Next slide">&rarr;</button>'
-        "</div>"
-    )
-    content_html = header_html + progress_html + "\n".join(slide_parts) + nav_html + footer_html
+        slide_parts.append(f'<section class="deck-slide{active}">{slide_html}</section>')
+    content_html = header_html + progress_html + "\n".join(slide_parts) + footer_html
 
     raw_parts = [part for part in (header, "\n\n---\n\n".join(slides), footer) if part]
     return content_html, "\n\n".join(raw_parts)
@@ -238,7 +234,7 @@ def build_show_page(
 
     `content` is Markdown, rendered the same way `question` is for `ask`, or, in deck
     mode, `slides` is a list of independent Markdown documents shown one at a time with
-    Prev/Next/arrow-key nav, optionally framed by a `header`/`footer` shown on every
+    Back, Next and arrow keys, optionally framed by a `header`/`footer` shown on every
     slide. `content` and `slides` are mutually exclusive, validated by `show.ShowRequest`
     before this is called. Save is always client-side (a Blob download), regardless of
     `submit_url`. Acknowledge only actually reaches the agent when `submit_url` is set -
@@ -256,6 +252,8 @@ def build_show_page(
         + _load_asset("actions.css")
         + _load_asset("origin.css")
         + _load_asset("markdown.css")
+        + _load_asset("answered.css")
+        + (_load_asset("progress.css") if slides is not None else "")
         + _load_asset("show.css")
         + _load_asset("tokens.css")
     )
@@ -271,9 +269,17 @@ def build_show_page(
             '      <button type="button" id="twb-save-html">as HTML (.html)</button>\n'
             "    </div>"
         )
+    # A deck of one slide has nowhere to go, so it gets the buttons of a plain report.
+    paged = slides is not None and len(slides) > 1
     ack_html = ""
     if acknowledge_button:
-        ack_html = '      <button type="button" id="twb-ack">Acknowledge</button>'
+        later = ' class="twb-later"' if paged else ""
+        ack_html = f'      <button type="button" id="twb-ack"{later}>Acknowledge</button>'
+    if paged:
+        ack_html += (
+            '\n      <button type="button" id="twb-back" disabled>Back</button>'
+            '\n      <button type="button" id="twb-next">Next</button>'
+        )
 
     asset_base_url = asset_base_url_for(status_url)
     if slides is not None:
@@ -292,6 +298,7 @@ def build_show_page(
             "__TITLE__": html.escape(title, quote=True),
             "__ORIGIN__": origin,
             "__CONTENT__": content_html,
+            "__ANSWERED_SCRIPT__": _script(_load_asset("answered.js")),
             "__DECK_SCRIPT__": _deck_script(slides is not None),
             "__MERMAID__": _mermaid_script(_needs_mermaid(content_html)),
             "__SAVE_BUTTON__": save_html,
@@ -627,10 +634,8 @@ def _render_review_pages(
 ) -> str:
     """Return the deck of `.deck-slide`s for a `review` call, one per page, in order.
 
-    Same free-navigation deck mechanics as `_render_deck` (`show`'s slides), reused here
-    via base.css's `.deck-slide`/`.deck-nav`, but each slide is an addressable diff
-    (`_render_review_diff`) rather than arbitrary Markdown, and the progress label reads
-    "Page", not "Slide", see `_review_deck_script`.
+    Each is an addressable diff (`_render_review_diff`); the file list turns the pages, see
+    `_review_files_script`.
     """
     # A single page has nothing to navigate between: the file list would be inert chrome
     # around the one diff, so it is skipped rather than rendered and left doing nothing.
@@ -809,8 +814,7 @@ def build_review_page(
     """Return the complete HTML document for one `review` call.
 
     `pages` is one dict per `review.Page` (`path`, `diff`, raw unified diff text -,
-    optional `blurb` Markdown), rendered as a deck of freely-navigable pages, same nav
-    mechanics as `show`'s slides (`_render_deck`) but each page is an addressable diff:
+    optional `blurb` Markdown), rendered as freely-navigable pages, each an addressable diff:
     every line gets a gutter comment toggle, resolved server-side (`diff.
     parse_unified_diff`) to the old/new-file line number a comment on it addresses, see
     GLOSSARY.md's "Review" section. `header` is one Markdown block shown above every page.
@@ -834,6 +838,7 @@ def build_review_page(
         + _load_asset("actions.css")
         + _load_asset("origin.css")
         + _load_asset("markdown.css")
+        + _load_asset("answered.css")
         + _load_asset("review.css")
         + _load_asset("tokens.css")
         + _load_asset("export.css")
@@ -858,6 +863,7 @@ def build_review_page(
             "__HEADER_BLOCK__": header_html,
             "__CONTENT__": content_html,
             "__BODY_CLASS__": ' class="twb-has-files"' if with_files else "",
+            "__ANSWERED_SCRIPT__": _script(_load_asset("answered.js")),
             "__DECK_SCRIPT__": _review_files_script(with_files),
             "__LIVE_SCRIPT__": live_script,
             "__EXPORT_SCRIPT__": _export_script(),
@@ -955,14 +961,14 @@ def _glossary_assets(glossary: list[dict[str, str]] | None) -> tuple[str, str]:
 #   actions (Back, primary) in `.twb-actions-end` right.
 # - ask.css: ask's own components, sized for one short question rather than a long report;
 #   see the module docstring for why this stopped composing onto base.css's `.card` and
-#   `.theme-toggle`. multi.css is layered onto it (not merged) for the wizard page only:
-#   a progress bar in place of the single question.
+#   `.theme-toggle`. multi.css is layered onto it (not merged) for the wizard page only.
+# - progress.css: the segmented progress bar of the wizard and of a `show` deck.
 # - origin.css: the origin line above every page type (origin.py).
 # - markdown.css: the look of rendered Markdown and the image lightbox, on every page type.
 # - export.css: the export button and popover of ask, the wizard and review (export.js).
 # - share.css and guest.css: the share button and popover of ask and the wizard (share.js)
 #   with the advice shown there (advice.js), and a share's guest page (guest.js).
-# - answered.css: ask's and the wizard's answered state, a recap head and the wizard's
+# - answered.css: the answered state of every page type, a recap head and the wizard's
 #   recap list (answered.js).
 # - show.css and review.css deliberately duplicate ask.css's palette, font, actions and
 #   fallback rules rather than share them, so a page does not carry rules for elements it
@@ -1395,11 +1401,8 @@ def _deck_script(needed: bool) -> str:
     """Return the `<script>` driving `.deck-slide` prev/next/keyboard nav, or "" if not a deck.
 
     Loaded only when `build_show_page` was given `slides`, a plain-content page has no
-    `.deck-slide` elements for this to act on. The nav mechanics (prev/next, keyboard,
-    wraparound) are the same ones exercised in no-text-wall's `TEMPLATES.md` `deck`
-    template; the progress bar it drives instead of that template's plain "N / total"
-    span reuses `ask`'s own wizard-progress widget (`.twb-progress`) for visual
-    consistency across text-wall-breaker's two multi-step surfaces.
+    `.deck-slide` elements for this to act on. The progress bar and the Back and Next
+    buttons are the wizard's, so that the two multi-step pages read as one design.
     """
     if not needed:
         return ""
@@ -1811,6 +1814,7 @@ def build_multi_page(
         + _load_asset("markdown.css")
         + _load_asset("ask.css")
         + _load_asset("tokens.css")
+        + _load_asset("progress.css")
         + _load_asset("multi.css")
         + _load_asset("export.css")
         + _load_asset("answered.css")

@@ -32,6 +32,15 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
 - `ask`: an unknown field on a question or an option is an error, as it already was beside
   them. It used to be dropped without a word. `rank` on a single question says that it belongs
   in `questions`.
+- `show` with `slides` looks like an `ask` with several questions: a segmented progress bar, no
+  card, and Back and Next in the button row. A click on a segment opens any slide. Back and Next,
+  and the arrow keys, stop at the first and last slide instead of wrapping around. Acknowledge
+  stands out on the last slide, and works on every one.
+- `show` and `review` say in large type that they were acknowledged or sent, as `ask` does. A
+  report can still be saved, and its slides turned, after that.
+- `review`: a rendered file looks like the agent's Markdown, and its code is coloured. The text
+  boxes and the Details fold look as in `ask`.
+- Headings in Markdown are smaller on every page.
 
 ### Fixed
 

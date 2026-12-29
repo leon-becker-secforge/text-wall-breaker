@@ -929,9 +929,14 @@ __CONTENT__
     }
   }
 
-  function doneMessage(base) {
-    if (STATUS_URL) return base + ' Waiting for the next thing\u2026';
-    return base + ' You can close this tab.';
+  // After the review went out: the recap head (answered.js) above the read-only pages.
+  function showAnswered(kind, title, summary) {
+    document.getElementById('twb-fallback').hidden = true;
+    window.twbAnswered({
+      kind: kind, title: title, summary: summary,
+      hint: STATUS_URL ? 'Waiting for the next page\u2026' : 'You can close this tab.',
+      before: document.querySelector('main > .twb-head')
+    });
   }
 
   submitBtn.addEventListener('click', async function () {
@@ -940,9 +945,9 @@ __CONTENT__
     var approving = !hasRemarks();
     freeze(approving ? 'Approving\u2026' : 'Sending\u2026');
     if (await send(approving ? 'approve' : 'submit', data)) {
-      freeze(doneMessage(approving ? 'Approved.' : 'Review sent.'));
       window.twbStage('sent');
       draft.clear();
+      showAnswered('sent', approving ? 'Approved' : 'Review sent', '');
       startReusePolling();
     } else status.textContent = 'Not sent.';
   });
@@ -967,10 +972,10 @@ __CONTENT__
     var data = collect();
     freeze('Sending\u2026');
     if (await send('stop', data)) {
-      freeze(doneMessage(data.overall_note ? 'Stopped. Claude reads your note first.'
-        : 'Stopped. Claude will ask you how to go on.'));
       window.twbStage('stopped');
       draft.clear();
+      showAnswered('stopped', 'Stopped', data.overall_note ? 'Claude reads your note first'
+        : 'Claude will ask you how to go on');
       startReusePolling();
     } else status.textContent = 'Not sent.';
   });
@@ -998,6 +1003,7 @@ __CONTENT__
   startHeartbeat();
 }());
 </script>
+__ANSWERED_SCRIPT__
 __LIGHTBOX_SCRIPT__
 __DECK_SCRIPT__
 __LIVE_SCRIPT__

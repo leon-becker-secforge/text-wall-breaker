@@ -21,10 +21,11 @@
   color: var(--ntw-accent-contrast); }
 #twb-submit:not(:disabled):hover, #twb-next:not(:disabled):hover, #twb-ack:not(:disabled):hover {
   background: var(--ntw-accent); filter: brightness(0.9); }
-/* Unanswered question: Next turns into Skip, outlined so it does not read as the primary. */
-#twb-next.twb-skip:not(:disabled) { background: transparent; color: var(--ntw-fg);
+/* Outlined where another button is the primary one: Next as Skip on an unanswered question,
+   Acknowledge before a deck's last slide. */
+#twb-next.twb-skip:not(:disabled), #twb-ack.twb-later:not(:disabled) { background: transparent; color: var(--ntw-fg);
   border-color: var(--ntw-fg-muted); }
-#twb-next.twb-skip:not(:disabled):hover { background: var(--twb-btn-tint); filter: none; }
+#twb-next.twb-skip:not(:disabled):hover, #twb-ack.twb-later:not(:disabled):hover { background: var(--twb-btn-tint); filter: none; }
 #twb-stop:not(:disabled) { border-color: var(--ntw-warning); color: var(--ntw-warning); }
 #twb-stop-send:not(:disabled) { border-color: var(--ntw-warning); background: var(--ntw-warning);
   color: var(--ntw-bg); }

@@ -884,14 +884,6 @@ def test_ask_pages_carry_the_answered_recap():
         assert "showAnswered('sent')" in html
 
 
-def test_progress_fill_is_a_block_so_it_has_a_size():
-    from text_wall_breaker.page import build_show_page
-
-    html = build_show_page(slides=["# 1", "# 2"], submit_url="http://127.0.0.1:1/submit")
-    # An inline span ignores width and height, so the fill never showed.
-    assert ".twb-progress-fill { display: block;" in html
-
-
 def test_agent_notes_render_open_under_their_last_row_with_a_chip_on_the_first():
     diff = "@@ -1,2 +1,3 @@\n a\n+b\n+c\n"
     notes: list[ReviewNote] = [

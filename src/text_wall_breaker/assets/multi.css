@@ -11,28 +11,6 @@ details.twb-header[open] > summary::before { transform: rotate(90deg); }
 .twb-header-count { border: 1px solid var(--ntw-border); border-radius: 999px; padding: 0 7px;
   margin-inline-start: 4px; }
 .twb-header-body { margin-block-start: 6px; }
-/* 74px on the right, as for .twb-header: the theme toggle and export icon share the corner. */
-.twb-progress { display: flex; align-items: center; gap: 10px; margin: 0 74px 18px 0; }
-.twb-progress-label { font-size: 0.8em; color: var(--ntw-fg-muted); white-space: nowrap; }
-/* One segment per question: filled = answered or already passed, ringed = current. A
-   segment before the current one is a button that goes back to that question; the
-   current and later ones are disabled (forward stays Next's job, so it keeps checking
-   each answer). Each button is 18px tall for a usable click target; its ::before is the
-   visible 6px bar. */
-.twb-segments { flex: 1; display: flex; flex-wrap: wrap; gap: 0 6px; }
-.twb-seg { flex: 1; min-width: 10px; position: relative; height: 18px; padding: 0; border: 0; background: none; }
-.twb-seg::before { content: ""; position: absolute; inset-block: 6px; inset-inline: 0;
-  border-radius: 3px; background: var(--ntw-border);
-  transition: background-color .2s ease, opacity .2s ease; }
-.twb-seg.twb-seg-done::before { background: var(--ntw-accent); }
-.twb-seg.twb-seg-cur::before { background: var(--ntw-accent); opacity: .45;
-  box-shadow: 0 0 0 2px var(--ntw-bg), 0 0 0 3px var(--ntw-accent); }
-.twb-seg.twb-seg-cur.twb-seg-done::before { opacity: 1; }
-.twb-seg:not(:disabled) { cursor: pointer; }
-.twb-seg:not(:disabled):hover::before { opacity: .7; }
-.twb-seg:focus-visible { outline: 2px solid var(--ntw-accent); outline-offset: 1px;
-  border-radius: 4px; }
-@media (prefers-reduced-motion: reduce) { .twb-seg::before { transition: none; } }
 .twb-question:focus { outline: none; }
 .twb-step { display: none; }
 .twb-step.twb-step-active { display: block; }

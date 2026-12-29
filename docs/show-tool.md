@@ -26,7 +26,8 @@ browser has it, so it's the tool to reach for when a result only needs to be rea
 answered: a report, a comparison, a diff, a table too long for a terminal reply.
 
 Instead of `content`, `slides` takes a list of Markdown documents, shown one at a time with
-Prev, Next and the arrow keys. `header` and `footer` are Markdown above and below every
+Back, Next and the arrow keys, which stop at the first and last slide; a click on the
+progress bar opens any slide. `header` and `footer` are Markdown above and below every
 slide; both need `slides`.
 
 The page carries two buttons, on by default, either can be turned off:
@@ -36,7 +37,7 @@ The page carries two buttons, on by default, either can be turned off:
   reported back here.
 - **Acknowledge** (`acknowledge_button`), marks the report seen. Set `wait_for_acknowledge` to block on it,
   the way `ask` blocks on an answer. Otherwise the click is remembered and readable
-  through `show_status` (below).
+  through `show_status` (below). The page then says so at the top, and can still be saved.
 
 ## An unread report is not replaced
 

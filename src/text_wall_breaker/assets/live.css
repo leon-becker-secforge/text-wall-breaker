@@ -47,6 +47,8 @@
 .twb-live-in textarea, .twb-live-in input { flex: 1; font: inherit; min-height: 2.2em;
   padding: 6px 8px; border-radius: 6px; border: 1px solid var(--ntw-border);
   background: var(--ntw-bg); color: var(--ntw-fg); }
+.twb-live-in :is(textarea, input):focus-visible { outline: 2px solid var(--ntw-accent);
+  outline-offset: 1px; }
 .twb-live-in textarea { resize: vertical; }
 .twb-live-btn { height: 30px; padding: 0 12px; border-radius: 6px; cursor: pointer;
   font-family: var(--twb-font-mono); font-size: .85em; white-space: nowrap;

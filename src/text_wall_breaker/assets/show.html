@@ -95,7 +95,8 @@ __ACK_BUTTON__
       // now) and the scripts that drive them have no meaning once this is a plain file
       // on disk, so they're stripped rather than saved half-working.
       var clone = document.documentElement.cloneNode(true);
-      ['#twb-theme', '.twb-actions', '#twb-fallback', '.twb-lightbox', 'script'].forEach(
+      ['#twb-theme', '.twb-actions', '.twb-progress', '.twb-answered-head', '#twb-fallback',
+        '.twb-lightbox', 'script'].forEach(
         function (selector) {
           clone.querySelectorAll(selector).forEach(function (el) { el.remove(); });
         }
@@ -196,8 +197,16 @@ __ACK_BUTTON__
     }
   }
 
-  function doneMessage(base) {
-    return STATUS_URL ? base + ' Waiting for the next thing\u2026' : base;
+  // After the acknowledgement: the recap head (answered.js) above the report.
+  function showAcknowledged() {
+    ackBtn.hidden = true;
+    status.textContent = '';
+    document.getElementById('twb-fallback').hidden = true;
+    window.twbAnswered({
+      kind: 'sent', title: 'Acknowledged', summary: '',
+      hint: STATUS_URL ? 'Waiting for the next page\u2026' : 'You can close this tab.',
+      before: document.querySelector('main > .twb-content')
+    });
   }
 
   if (ackBtn) {
@@ -206,12 +215,12 @@ __ACK_BUTTON__
       if (!SUBMIT_URL) {
         // No listener behind this page (see show.py's run_show): nothing to send,
         // acknowledging is purely a local mark that the report was seen.
-        status.textContent = 'Acknowledged.';
+        showAcknowledged();
         return;
       }
       status.textContent = 'Sending\u2026';
       if (await send('acknowledge', {})) {
-        status.textContent = doneMessage('Acknowledged.');
+        showAcknowledged();
         window.twbStage('sent');
         stopHeartbeat();
       } else {
@@ -235,6 +244,7 @@ __ACK_BUTTON__
   startReusePolling();
 }());
 </script>
+__ANSWERED_SCRIPT__
 __LIGHTBOX_SCRIPT__
 __DECK_SCRIPT__
 __MERMAID__

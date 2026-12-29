@@ -1,11 +1,12 @@
-/* The answered state of ask and the wizard (answered.js): a recap head in the outcome's
+/* The answered state of every page type (answered.js): a recap head in the outcome's
    colour, and on the wizard a recap list in place of the questions until a row is opened. */
 .twb-answered-sent { --twb-outcome: var(--ntw-success); }
 .twb-answered-stopped { --twb-outcome: var(--ntw-warning); }
 
 .twb-answered .twb-actions { display: none; }
 /* Right margin as for .twb-header: the theme toggle and export icon share the corner. */
-.twb-answered-head { display: flex; align-items: center; gap: 16px; margin: 6px 74px 18px 0; }
+.twb-answered-head { display: flex; align-items: center; gap: 16px; margin: 6px 74px 18px 0;
+  scroll-margin-top: 20px; }
 .twb-answered-icon { flex: none; width: 56px; height: 56px; border-radius: 50%;
   display: grid; place-items: center; background: var(--twb-outcome); color: var(--ntw-bg);
   font-size: 1.8em; font-weight: 700; }

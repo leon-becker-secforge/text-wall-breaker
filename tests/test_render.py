@@ -226,14 +226,14 @@ def test_a_mermaid_fence_in_markdown_is_a_diagram_block_with_its_lines():
     html = _view(MERMAID_MD)
     assert '<pre data-first="3" data-last="6" class="mermaid">graph TD\n  A--&gt;B\n</pre>' in html
     # another language stays a code block
-    assert 'class="language-python"' in html and html.count('class="mermaid"') == 1
+    assert '<span class="tk-nb">print</span>' in html and html.count('class="mermaid"') == 1
 
 
 def test_without_mermaid_a_markdown_fence_is_a_code_block(monkeypatch):
     monkeypatch.setattr("text_wall_breaker.config.current", Config(mermaid=False))
     html = _view(MERMAID_MD)
     assert 'class="mermaid"' not in html
-    assert 'data-first="3" data-last="6" class="language-mermaid">graph TD\n  A--&gt;B\n' in html
+    assert 'data-first="3" data-last="6">graph TD\n  A--&gt;B\n' in html
 
 
 MERMAID_ADOC = (
@@ -256,7 +256,9 @@ def test_without_mermaid_both_asciidoc_forms_stay_listings(monkeypatch):
     monkeypatch.setattr("text_wall_breaker.config.current", Config(mermaid=False))
     html = _view(MERMAID_ADOC, "docs/a.adoc")
     assert 'class="mermaid"' not in html
-    assert "<pre>graph TD\n  A--&gt;B</pre>" in html  # `[mermaid]` is a plain listing
+    assert (
+        '<pre class="code-block">graph TD\n  A--&gt;B</pre>' in html
+    )  # `[mermaid]` is a plain listing
     assert 'class="language-mermaid">graph TD\n  C--&gt;D' in html  # `[source,mermaid]`
     assert 'class="language-python"' in html
 
@@ -270,3 +272,25 @@ def test_without_a_repo_no_local_image_is_shown(tmp_path: Path):
     (tmp_path / "docs").mkdir()
     (tmp_path / "docs" / "pic.png").write_bytes(PNG)
     assert "<img" not in _view("![p](pic.png)")
+
+
+def test_a_listing_of_an_asciidoc_file_is_coloured_unless_it_holds_callouts():
+    def cleaned(code: str) -> str:
+        cleaner = render_module._Cleaner(["x"], "a.adoc", None, None)
+        attrs = 'class="language-python" data-lang="python"'
+        cleaner.feed(f'<pre class="highlight"><code {attrs}>{code}</code></pre>')
+        return cleaner.result()
+
+    plain = cleaned("return &lt;b&gt;")
+    assert plain.startswith('<pre class="code-block"><code')
+    assert '<span class="tk-k">return</span>' in plain and "<b>" not in plain
+    stray = cleaned("return</pre></div>")
+    assert "&lt;/" not in stray and stray.startswith('<pre class="code-block"><code')
+    callout = cleaned('return 1 <b class="conum">(1)</b>')
+    assert 'return 1 <b class="conum">(1)</b>' in callout
+
+
+def test_a_verse_of_an_asciidoc_file_is_no_code_block():
+    cleaner = render_module._Cleaner(["x"], "a.adoc", None, None)
+    cleaner.feed('<pre class="content">roses <em>red</em></pre>')
+    assert cleaner.result() == '<pre class="content">roses <em>red</em></pre>'

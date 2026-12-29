@@ -1,7 +1,7 @@
-// The answered state of an ask page (sent or stopped): a recap head that says
+// The answered state of a page (sent, acknowledged or stopped): a recap head that says
 // so in large type. On the wizard it heads a recap of every answer, and each row opens
 // its question read-only, so the page stays browsable once nothing on it can change.
-// The page script calls window.twbAnswered once it has frozen; see ask.html and multi.html.
+// The page script calls window.twbAnswered once it has frozen.
 (function () {
   var ICONS = { sent: '✓', stopped: '✋' };
 
@@ -42,6 +42,8 @@
 
     if (!o.rows) {
       o.before.parentNode.insertBefore(head, o.before);
+      // The button just pressed is at the end of the page, often a screen away.
+      head.scrollIntoView({ block: 'nearest' });
       return null;
     }
 

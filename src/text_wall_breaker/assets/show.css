@@ -52,20 +52,15 @@ main.twb-wide { max-width: 920px; }
 .twb-content > :first-child { margin-block-start: 0; }
 .twb-content > :last-child { margin-block-end: 0; }
 
-/* Same visual language as _MULTI_ADDENDUM's .twb-progress (ask's wizard), duplicated
-   rather than shared for the same reason _SHOW_ADDENDUM as a whole is its own block -
-   see the module docstring. Deck's equivalent of that wizard's per-question progress. */
-/* 40px right margin, not 0: clears #twb-theme (absolute, top-right) the same way
-   _MULTI_ADDENDUM's original .twb-progress already does, dropping it earlier caused
-   a real overlap with the theme toggle, caught in review. */
-.twb-progress { display: flex; align-items: center; gap: 10px; margin: 0 40px 16px 0; }
-.twb-progress-label { font-size: 0.8em; color: var(--ntw-fg-muted); white-space: nowrap; }
-.twb-progress-track { flex: 1; height: 4px; border-radius: 999px; background: var(--ntw-border);
-  overflow: hidden; }
-.twb-progress-fill { display: block; height: 100%; background: var(--ntw-accent);
-  border-radius: 999px; transition: width .15s; }
+.deck-slide > :first-child { margin-block-start: 0; }
+.deck-slide > :last-child { margin-block-end: 0; }
 
 .twb-actions { margin-block-start: 22px; }
+/* An acknowledged report can still be saved and paged through, so its buttons stay. */
+.twb-answered .twb-actions { display: flex; }
+.twb-answered #twb-next:not(:disabled) { background: transparent; color: var(--ntw-fg);
+  border-color: var(--ntw-fg-muted); }
+.twb-answered #twb-next:not(:disabled):hover { background: var(--twb-btn-tint); filter: none; }
 
 .twb-save-menu { position: absolute; top: 100%; left: 0; margin-block-start: 6px;
   display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--ntw-border);
