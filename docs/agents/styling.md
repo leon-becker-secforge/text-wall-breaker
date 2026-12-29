@@ -12,3 +12,7 @@ endless loop in its script freezes the machine. The Firefox MCP browser has no c
 timeout 60 systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0 \
   firefox --headless --profile "$(mktemp -d)" --screenshot "$PWD/out.png" "file://$PWD/page.html"
 ```
+
+The look of the agent's Markdown (code, quotes, tables, images, headings) belongs in
+`markdown.css`, which every page type loads, never in the stylesheet of one page: a review once
+went without it. What several page types share has its own file, such as `progress.css`.

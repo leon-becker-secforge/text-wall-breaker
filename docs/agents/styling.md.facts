@@ -20,3 +20,13 @@ pattern = '_THEME_STATES = \("light", "dark"\)[\s\S]*data-theme="\{theme\}"'
 doc = '''timeout 60 systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0 \
   firefox --headless --profile "$(mktemp -d)" --screenshot "$PWD/out.png" "file://$PWD/page.html"'''
 reason = 'third-party tool: systemd-run, firefox'
+
+[[fact]]
+doc = '`markdown.css`'
+kind = 'exists'
+source = 'src/text_wall_breaker/assets/markdown.css'
+
+[[fact]]
+doc = '`progress.css`'
+kind = 'exists'
+source = 'src/text_wall_breaker/assets/progress.css'

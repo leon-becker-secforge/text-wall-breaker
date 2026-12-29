@@ -18,5 +18,11 @@ Costly traps met in this project. Subject first; read the lines that concern you
   (share-ask 02, 06)
 - **Test of a live page**: after the agent replaces the question, wait for the new option's
   text before answering. For a page that loads in a kept tab, pass `reused=True`. (share-ask 08)
-- **`uv run` on a machine without Python 3.15**: set `UV_PYTHON=3.13`, else it rebuilds `.venv`
-  with a downloaded 3.15. (share-ask)
+- **`uv run`, `./check` and a push with the hook on**: where `.venv` is not on Python 3.15, set
+  `UV_PYTHON=3.13`, else uv rebuilds it with 3.15, under the running MCP server too.
+  (share-ask, style-match)
+- **Pages opened from disk one after another**: clear `sessionStorage` in between. They share
+  it, and a page that finds another one's draft stops with an error halfway. (style-match)
+- **`./check` in the background**: end the command with the check's own exit code, not that of a
+  `tail` after it. A failed check was taken for green and committed. (style-match) (until in the
+  standard)

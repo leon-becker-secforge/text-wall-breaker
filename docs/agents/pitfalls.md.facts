@@ -33,15 +33,15 @@ source = 'tests/test_browser.py'
 pattern = '''reused: bool = False'''
 
 [[exempt]]
-doc = '''**`uv run` on a machine'''
+doc = '''**`uv run`, `./check` and a push'''
 reason = 'third-party tool: uv'
 
 [[exempt]]
-doc = '''set `UV_PYTHON=3.13`, else it rebuilds `.venv`'''
+doc = '''`UV_PYTHON=3.13`, else uv rebuilds it'''
 reason = 'third-party tool: uv'
 
 [[fact]]
-doc = '''without Python 3.15'''
+doc = '''where `.venv` is not on Python 3.15'''
 kind = 'contains'
 source = '.python-version'
 pattern = '''3\.15'''
@@ -51,3 +51,18 @@ doc = '''`./check` caps their memory where systemd can'''
 kind = 'contains'
 source = 'check'
 pattern = 'capped=\(systemd-run --user --scope -q -p MemoryMax=3G -p MemorySwapMax=0\)'
+
+[[fact]]
+doc = '''clear `sessionStorage` in between'''
+kind = 'contains'
+source = 'src/text_wall_breaker/assets/draft.js'
+pattern = 'sessionStorage'
+
+[[exempt]]
+doc = '''**`./check` in the background**'''
+reason = 'advice on running it, not a claim about it'
+
+[[exempt]]
+doc = '''not that of a
+  `tail` after it'''
+reason = 'third-party tool: tail'
