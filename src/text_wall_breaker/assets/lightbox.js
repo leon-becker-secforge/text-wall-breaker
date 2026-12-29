@@ -16,8 +16,8 @@
     if (opener) opener.focus({ preventScroll: true });
     opener = null;
   }
-  document.querySelectorAll('main img').forEach(function (img) {
-    if (img.closest('.twb-rendered')) return;
+  function prepare(img) {
+    if (img.closest('.twb-rendered') || img.getAttribute('role') === 'button') return;
     img.tabIndex = 0;
     img.setAttribute('role', 'button');
     img.setAttribute('aria-label', 'Enlarge image' + (img.alt ? ': ' + img.alt : ''));
@@ -31,7 +31,19 @@
       event.stopPropagation();
       open(img);
     });
-  });
+  }
+  var main = document.querySelector('main');
+  main.querySelectorAll('img').forEach(prepare);
+  // The agent's messages in a live session bring images after the page has loaded.
+  new MutationObserver(function (changes) {
+    changes.forEach(function (change) {
+      change.addedNodes.forEach(function (node) {
+        if (node.nodeType !== 1) return;
+        if (node.matches('img')) prepare(node);
+        node.querySelectorAll('img').forEach(prepare);
+      });
+    });
+  }).observe(main, { childList: true, subtree: true });
   lightbox.addEventListener('click', close);
   document.addEventListener('keydown', function (event) {
     if (lightbox.hidden || event.key !== 'Escape') return;

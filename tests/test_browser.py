@@ -696,33 +696,71 @@ def test_a_comment_across_hidden_lines_is_kept_when_another_file_opens(tab, tmp_
     assert (comment["line"], comment["end_line"], comment["text"]) == (2, 39, "long thought")
 
 
-def test_agent_markdown_in_a_review_fits_the_page_and_its_image_enlarges(tab, firefox, tmp_path):
-    (tmp_path / "wide.svg").write_text(
-        '<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="40">'
-        '<rect width="4000" height="40" fill="teal"/></svg>',
+def _svg(path: Path, width: int) -> Path:
+    path.write_text(
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="40">'
+        f'<rect width="{width}" height="40" fill="teal"/></svg>',
         encoding="utf-8",
     )
-    text = f"![wide]({tmp_path}/wide.svg)\n\n" + "W" * 400
+    return path
+
+
+def _loaded(firefox: webdriver.Firefox, width: int, count: int) -> bool:
+    script = "return [...document.querySelectorAll('main img')].map(i => i.naturalWidth)"
+    return firefox.execute_script(script) == [width] * count
+
+
+def test_agent_markdown_in_a_review_fits_the_page(tab, firefox, tmp_path):
+    """A wide image or a long word of the agent's must not push the diff out of the window."""
+    text = f"![wide]({_svg(tmp_path / 'wide.svg', 4000)})\n\n" + "W" * 400
     request = ReviewRequest(
         pages=[Page(path="a.txt", diff=DIFF, blurb=text)],
         notes=[Note(path="a.txt", side="new", line=2, text=text)],
-        header=text,
+        header="# " + "H" * 400 + "\n\n" + text,
     )
     page = tab(lambda: review_module.run_review(request))
+    page.click(".twb-head-details summary")
     page.click(".twb-note-mark")
-    loaded = "return [...document.querySelectorAll('main img')].map(i => i.naturalWidth)"
-    wait_until(lambda: firefox.execute_script(loaded) == [4000] * 3)
+    wait_until(lambda: _loaded(firefox, 4000, 3))
     root = "document.documentElement"
     assert firefox.execute_script(f"return {root}.scrollWidth <= {root}.clientWidth")
 
+
+@pytest.mark.parametrize("close", ["Escape", "click"])
+def test_enlarging_an_image_of_a_review_keeps_the_open_comment_box(tab, firefox, tmp_path, close):
+    """Escape and a click elsewhere drop an empty box, but here they only close the image."""
+    image = _svg(tmp_path / "shot.svg", 60)
+    request = ReviewRequest(pages=[Page(path="a.txt", diff=DIFF)], header=f"![shot]({image})")
+    page = tab(lambda: review_module.run_review(request))
     _row(page, 2).click()
-    page.type("#twb-dock-text", "kept")
-    # By keyboard: the comment box may lie over the image.
-    page.find(".twb-head img").send_keys(Keys.ENTER)
-    assert page.find("#twb-lightbox").is_displayed()
-    ActionChains(firefox).send_keys(Keys.ESCAPE).perform()
+    page.click(".twb-head img")
+    if close == "click":
+        page.click("#twb-lightbox")
+    else:
+        ActionChains(firefox).send_keys(Keys.ESCAPE).perform()
     wait_until(lambda: not firefox.find_element(By.ID, "twb-lightbox").is_displayed())
-    assert page.value("#twb-dock-text") == "kept"
+    assert firefox.find_element(By.ID, "twb-dock-text").is_displayed()
+
+
+def test_an_image_of_a_rendered_file_takes_a_comment_instead_of_enlarging(tab, firefox, tmp_path):
+    """Its block is what a click there comments on."""
+    _svg(tmp_path / "shot.svg", 60)
+    diff = "--- /dev/null\n+++ b/a.md\n@@ -0,0 +1 @@\n+![shot](shot.svg)\n"
+    request = ReviewRequest(pages=[Page(path="a.md", diff=diff)], root=str(tmp_path))
+    page = tab(lambda: review_module.run_review(request))
+    page.click(".twb-rendered img")
+    assert page.find("#twb-dock-text").is_displayed()
+    assert not firefox.find_element(By.ID, "twb-lightbox").is_displayed()
+
+
+def test_an_image_in_a_message_of_the_agent_enlarges(tab, tmp_path):
+    """The message arrives after the page has set up the images it loaded with."""
+    page, session = _live_review(tab)
+    text = f"![shot]({_svg(tmp_path / 'shot.svg', 60)})"
+    replies = [Reply(to="chat", text=text)]
+    session.call(LiveCall(session_id=session.id, replies=replies, wait=False))
+    page.click(".twb-live-chat img")
+    assert page.find("#twb-lightbox").is_displayed()
 
 
 # ---- show

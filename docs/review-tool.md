@@ -26,7 +26,8 @@ Each entry of `pages` is one file, its `diff` being raw unified diff text (e.g. 
 output), a `@@ -a,b +c,d @@` hunk header is required so a line's coordinate can be
 resolved; a diff with none is rejected before anything opens. `blurb` is optional
 Markdown shown at the top of that page only, e.g. why that file changed. `header` is one
-more Markdown block, shown above every page.
+more Markdown block, shown above every page. An image in either, or in a note, opens full-size
+on click; one in a rendered file does not, since a click there comments on its block.
 
 When a deleted line is followed by a replacement that shares at least half of its tokens,
 the page marks the words that differ on both lines, in square boxes darker than the row

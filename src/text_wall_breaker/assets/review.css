@@ -61,7 +61,8 @@ main { max-width: min(1760px, 98vw); margin: 0 auto; position: relative; }
    the header folded under Details, the path as a breadcrumb, the blurb one quiet line. */
 .twb-head { margin: 0 0 12px; padding: 0 74px 8px 0; border-bottom: 1px solid var(--ntw-border); }
 .twb-head-row { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-.twb-head-title { font-size: 1.1em; font-weight: 700; margin: 0; }
+.twb-head-title { font-size: 1.1em; font-weight: 700; margin: 0; min-width: 0;
+  overflow-wrap: anywhere; }
 .twb-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .twb-chip { font-family: var(--twb-font-mono); font-size: 0.8em; font-weight: 500;
   padding: 2px 10px; border-radius: 999px; border: 1px solid var(--ntw-border);

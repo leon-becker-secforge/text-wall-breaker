@@ -43,6 +43,9 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
 - `review`: Markdown in the header, a file's blurb and an agent's note looks as it does in
   `ask` and `show`. Inline code, quotes and tables had lost their style, and a wide image or a
   long word widened the page. An image there now opens full-size on click.
+- The question history shows a diff fence with its plus and minus signs, and scrolls a wide
+  table instead of the page.
+- Live sessions: an image in a message that arrives while the page is open can be enlarged.
 
 ## [0.29.0] - 2026-12-27
 

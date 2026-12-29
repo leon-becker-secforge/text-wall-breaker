@@ -379,7 +379,8 @@ __CONTENT__
 
   document.addEventListener('mouseup', function (event) {
     if (frozen) return;
-    var chrome = '#twb-dock, .twb-comment, .twb-note, textarea, button, a, #twb-files, #twb-filebar';
+    var chrome = '#twb-dock, .twb-comment, .twb-note, textarea, button, a, #twb-files, ' +
+      '#twb-filebar, #twb-lightbox, img[role="button"]';
     if (event.target.closest(chrome)) return;
     var s = window.getSelection();
     if (s.rangeCount && !s.isCollapsed) {
