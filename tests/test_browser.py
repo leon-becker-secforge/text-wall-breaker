@@ -44,7 +44,7 @@ from text_wall_breaker.live import LiveSession, RepoSource, load_repo
 from text_wall_breaker.live_ask import LiveAsk
 from text_wall_breaker.live_common import LiveCall, Reply
 from text_wall_breaker.page import read_saved_theme, save_theme
-from text_wall_breaker.review import Page, ReviewRequest, build_live_html
+from text_wall_breaker.review import Note, Page, ReviewRequest, build_live_html
 from text_wall_breaker.session import LiveTarget, live_for
 from text_wall_breaker.show import ShowRequest, run_show
 
@@ -694,6 +694,35 @@ def test_a_comment_across_hidden_lines_is_kept_when_another_file_opens(tab, tmp_
     page.click("#twb-submit")
     [comment] = page.result()["comments"]
     assert (comment["line"], comment["end_line"], comment["text"]) == (2, 39, "long thought")
+
+
+def test_agent_markdown_in_a_review_fits_the_page_and_its_image_enlarges(tab, firefox, tmp_path):
+    (tmp_path / "wide.svg").write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="40">'
+        '<rect width="4000" height="40" fill="teal"/></svg>',
+        encoding="utf-8",
+    )
+    text = f"![wide]({tmp_path}/wide.svg)\n\n" + "W" * 400
+    request = ReviewRequest(
+        pages=[Page(path="a.txt", diff=DIFF, blurb=text)],
+        notes=[Note(path="a.txt", side="new", line=2, text=text)],
+        header=text,
+    )
+    page = tab(lambda: review_module.run_review(request))
+    page.click(".twb-note-mark")
+    loaded = "return [...document.querySelectorAll('main img')].map(i => i.naturalWidth)"
+    wait_until(lambda: firefox.execute_script(loaded) == [4000] * 3)
+    root = "document.documentElement"
+    assert firefox.execute_script(f"return {root}.scrollWidth <= {root}.clientWidth")
+
+    _row(page, 2).click()
+    page.type("#twb-dock-text", "kept")
+    # By keyboard: the comment box may lie over the image.
+    page.find(".twb-head img").send_keys(Keys.ENTER)
+    assert page.find("#twb-lightbox").is_displayed()
+    ActionChains(firefox).send_keys(Keys.ESCAPE).perform()
+    wait_until(lambda: not firefox.find_element(By.ID, "twb-lightbox").is_displayed())
+    assert page.value("#twb-dock-text") == "kept"
 
 
 # ---- show

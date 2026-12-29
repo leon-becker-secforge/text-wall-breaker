@@ -44,35 +44,6 @@ main { max-width: 680px; margin: 0 auto; position: relative; }
    ordinary report would, at this width. */
 main.twb-wide { max-width: 920px; }
 
-code { font-family: var(--twb-font-mono); font-size: 0.88em; background: var(--ntw-code-bg);
-  padding: 0.1em 0.35em; border-radius: 4px; }
-pre.code-block { font-family: var(--twb-font-mono); }
-pre.code-block code { background: none; padding: 0; border-radius: 0; }
-
-/* Same reasoning as _ADDENDUM's pre.mermaid/pre.mermaid svg, see there. */
-pre.mermaid { margin: 0.6em 0; text-align: center; white-space: normal;
-  font-family: inherit; }
-pre.mermaid svg { max-width: 100%; height: auto; }
-
-blockquote { border-inline-start: 4px solid var(--ntw-border); color: var(--ntw-fg-muted);
-  margin: 0.6em 0; padding-inline-start: 14px; }
-blockquote > p:first-child { margin-block-start: 0; }
-blockquote > p:last-child { margin-block-end: 0; }
-
-table { border-collapse: collapse; width: 100%; margin: 0.6em 0; font-size: 0.9em; }
-th, td { padding: 6px 10px; text-align: left; border: none;
-  border-bottom: 1px solid var(--ntw-border); }
-thead th { border-bottom: 2px solid var(--ntw-accent); color: var(--ntw-accent);
-  font-weight: 600; text-transform: uppercase; font-size: 0.78em; letter-spacing: 0.03em; }
-tbody tr:last-child td { border-bottom: none; }
-
-main img { cursor: zoom-in; max-width: 100%; height: auto; border-radius: 6px; }
-.twb-lightbox { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); z-index: 1000;
-  display: flex; align-items: center; justify-content: center; cursor: zoom-out; }
-.twb-lightbox[hidden] { display: none; }
-.twb-lightbox img { max-width: 92vw; max-height: 92vh; border-radius: 6px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5); }
-
 #twb-theme { position: absolute; top: -4px; right: 0; width: 30px; height: 30px; border: none;
   background: transparent; color: var(--ntw-fg-muted); border-radius: 999px; cursor: pointer;
   font-size: 15px; line-height: 1; display: flex; align-items: center; justify-content: center; }
@@ -115,7 +86,3 @@ main img { cursor: zoom-in; max-width: 100%; height: auto; border-radius: 6px; }
   :root:not([data-theme="light"]) #twb-fallback { background: #3f1d1d; }
 }
 :root[data-theme="dark"] #twb-fallback { background: #3f1d1d; }
-
-/* An unbreakable word (a URL, an identifier) breaks rather than widening the page. Not on a
-   table cell: that would squeeze the columns instead of letting the wrapper scroll. */
-.twb-content :is(p, li, blockquote, h1, h2, h3, h4, h5, h6) { overflow-wrap: anywhere; }

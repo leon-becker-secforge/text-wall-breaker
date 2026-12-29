@@ -61,42 +61,7 @@ html { font-size: 18px; }
 body { margin: 0; padding: 20px 16px 40px; }
 main { max-width: 560px; margin: 0 auto; position: relative; }
 
-code { font-family: var(--twb-font-mono); font-size: 0.88em; background: var(--ntw-code-bg);
-  padding: 0.1em 0.35em; border-radius: 4px; }
-pre.code-block { font-family: var(--twb-font-mono); }
-pre.code-block code { background: none; padding: 0; border-radius: 0; }
-
-/* Picked in a four-way visual A/B/C/D over an accent rule (with and without a tint
-   background) and a bordered card, neutral border, no fill, so a quote reads as
-   de-emphasised source text rather than a highlighted callout. */
-blockquote { border-inline-start: 4px solid var(--ntw-border); color: var(--ntw-fg-muted);
-  margin: 0.6em 0; padding-inline-start: 14px; }
-blockquote > p:first-child { margin-block-start: 0; }
-blockquote > p:last-child { margin-block-end: 0; }
-
-/* Picked over a bordered grid and a zebra-striped card in a three-way visual A/B/C -
-   see the "table style" pick in project history. No vertical rules, a single accent
-   rule under the header instead of a shaded background. */
-table { border-collapse: collapse; width: 100%; margin: 0.6em 0; font-size: 0.9em; }
-/* Prose breaks inside an unbreakable word (a URL, an identifier) rather than running under
-   the neighbouring button or past the card. Not on a table cell: that would squeeze the
-   columns instead of letting the wrapper scroll. */
-:is(.twb-question, .twb-option-body, .twb-option-caveat) :is(p, li, blockquote, h1, h2, h3, h4, h5, h6),
-.twb-option-caveat { overflow-wrap: anywhere; }
 .twb-option { min-width: 0; }
-th, td { padding: 6px 10px; text-align: left; border: none;
-  border-bottom: 1px solid var(--ntw-border); }
-thead th { border-bottom: 2px solid var(--ntw-accent); color: var(--ntw-accent);
-  font-weight: 600; text-transform: uppercase; font-size: 0.78em; letter-spacing: 0.03em; }
-tbody tr:last-child td { border-bottom: none; }
-
-/* A rendered mermaid diagram is centered rather than left-aligned like the rest of the
-   prose around it, it reads as a figure, not a paragraph. mermaid.run() replaces this
-   element's content with an <svg> but keeps the <pre> itself, so the default monospace/
-   white-space:pre styling a bare <pre> would otherwise carry is reset here too. */
-pre.mermaid { margin: 0.6em 0; text-align: center; white-space: normal;
-  font-family: inherit; }
-pre.mermaid svg { max-width: 100%; height: auto; }
 
 /* Auto-widened (see page.py's _is_gallery) rather than a manual flag, the same way a
    long option body already auto-collapses into a drawer without the caller asking. */
@@ -113,19 +78,6 @@ main.twb-wide { max-width: 920px; }
 .twb-options-gallery .twb-option-body { margin: 0; }
 .twb-options-gallery .twb-option-body img { width: 100%; margin-block: 0; }
 
-/* Any image, gallery or not, expands full-size on click, a thumbnail-sized screenshot
-   is otherwise too small to actually compare against another. */
-main img { cursor: zoom-in; }
-.twb-lightbox { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); z-index: 1000;
-  display: flex; align-items: center; justify-content: center; cursor: zoom-out; }
-/* `[hidden]` alone loses this fight: author-origin CSS beats the browser's own default
-   `[hidden] { display: none }` regardless of specificity, so the unguarded rule above
-   left the overlay visible, and the page looking wrongly, uniformly dark, at all
-   times, not just while zoomed. The extra attribute here outranks the plain class. */
-.twb-lightbox[hidden] { display: none; }
-.twb-lightbox img { max-width: 92vw; max-height: 92vh; border-radius: 6px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5); }
-
 #twb-theme { position: absolute; top: -4px; right: 0; width: 30px; height: 30px; border: none;
   background: transparent; color: var(--ntw-fg-muted); border-radius: 999px; cursor: pointer;
   font-size: 15px; line-height: 1; display: flex; align-items: center; justify-content: center; }
@@ -138,7 +90,6 @@ main img { cursor: zoom-in; }
 .twb-question.twb-long > :first-child { font-weight: 400; font-size: 1em; }
 .twb-question > :last-child { margin-block-end: 0; }
 .twb-question > :not(:first-child) { color: var(--ntw-fg-muted); font-size: 0.9em; }
-.twb-question img { max-width: 100%; height: auto; border-radius: 6px; }
 
 .twb-options { display: flex; flex-direction: column; gap: 6px; margin: 0 0 16px;
   padding: 0; list-style: none; }
@@ -224,8 +175,7 @@ main img { cursor: zoom-in; }
 .twb-option-body { color: var(--ntw-fg-muted); font-size: 0.88em; margin: 8px 0 0 26px; }
 .twb-option-body > :first-child { margin-block-start: 0; }
 .twb-option-body > :last-child { margin-block-end: 0; }
-.twb-option-body img { max-width: 100%; height: auto; border-radius: 6px; margin-block: 6px;
-  display: block; }
+.twb-option-body img { margin-block: 6px; display: block; }
 
 /* Options with a sample, picked over fixed columns, one option per row and a sideways
    strip in a four-way visual A/B/C/D: samples.js sets as many columns as fit without
@@ -241,7 +191,7 @@ main.twb-wide.twb-wide-samples { max-width: 1200px; }
 .twb-option-sample > :first-child { margin-block-start: 0; }
 .twb-option-sample > :last-child { margin-block-end: 0; }
 .twb-option-sample pre.code-block { max-height: 24em; overflow: auto; }
-.twb-option-sample img { max-width: 100%; height: auto; border-radius: 6px; display: block; }
+.twb-option-sample img { display: block; }
 
 .twb-free-text { display: block; margin: 0 0 16px; font-size: 0.9em; color: var(--ntw-fg-muted); }
 .twb-free-text textarea { width: 100%; box-sizing: border-box; margin-block-start: 4px;

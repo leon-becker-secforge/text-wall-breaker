@@ -636,6 +636,7 @@ def test_every_stage_a_page_can_reach_has_an_icon():
 def test_every_page_carries_a_lightbox_and_zoom_listener():
     assert 'id="twb-lightbox"' in _page()
     assert 'id="twb-lightbox"' in _multi_page()
+    assert 'id="twb-lightbox"' in build_review_page(pages=[], submit_url=_SUBMIT)
 
 
 def test_one_image_option_does_not_trigger_gallery_mode():

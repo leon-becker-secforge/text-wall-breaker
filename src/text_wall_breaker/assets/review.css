@@ -234,11 +234,16 @@ body.twb-review-frozen .twb-review-row-wrap:focus-within .twb-review-row { backg
 .twb-rendered pre { background: var(--ntw-code-bg); border-radius: 6px; padding: 8px 10px;
   overflow-x: auto; }
 .twb-rendered pre code { display: block; background: none; padding: 0; }
-.twb-rendered img { max-width: 100%; }
-.twb-rendered table { border-collapse: collapse; margin: 0.6em 0; }
-.twb-rendered td, .twb-rendered th { border: 1px solid var(--ntw-border); padding: 3px 10px; }
+/* A click on an image comments on its block, as on the rest of the rendered file. */
+.twb-rendered img { cursor: inherit; border-radius: 0; }
+/* A plain grid, not markdown.css's accented header: this shows the file, not the agent's text. */
+.twb-rendered table { font-size: 0.95em; }
+.twb-rendered thead th { color: var(--ntw-fg-muted); font-size: inherit; text-transform: none;
+  letter-spacing: normal; }
+.twb-rendered :is(thead, tbody) tr :is(td, th) { border: 1px solid var(--ntw-border); padding: 3px 10px; }
 .twb-rendered blockquote { margin: 0.4em 0; padding-left: 12px;
   border-left: 3px solid var(--ntw-border); color: var(--ntw-fg-muted); }
+.twb-rendered blockquote > p { margin: 0.35em 0; }
 .twb-rendered [data-first] { cursor: pointer; border-radius: 4px; }
 .twb-rendered [data-first]:hover {
   background: color-mix(in srgb, var(--ntw-accent) 8%, transparent); }

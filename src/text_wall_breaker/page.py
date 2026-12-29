@@ -775,7 +775,8 @@ def _review_files_script(needed: bool) -> str:
 def build_history_page(*, base_url: str, token: str, accent: str | None, theme: str | None) -> str:
     """Return the question history's page, which loads its content from `base_url` itself."""
     css = "".join(
-        _load_asset(name) for name in ("base.css", "ask.css", "tokens.css", "history.css")
+        _load_asset(name)
+        for name in ("base.css", "markdown.css", "ask.css", "tokens.css", "history.css")
     )
     if accent is not None:
         css += _accent_css(accent)
@@ -957,7 +958,7 @@ def _glossary_assets(glossary: list[dict[str, str]] | None) -> tuple[str, str]:
 #   `.theme-toggle`. multi.css is layered onto it (not merged) for the wizard page only:
 #   a progress bar in place of the single question.
 # - origin.css: the origin line above every page type (origin.py).
-# - markdown.css: what rendered Markdown needs on every page type.
+# - markdown.css: the look of rendered Markdown and the image lightbox, on every page type.
 # - export.css: the export button and popover of ask, the wizard and review (export.js).
 # - share.css and guest.css: the share button and popover of ask and the wizard (share.js)
 #   with the advice shown there (advice.js), and a share's guest page (guest.js).

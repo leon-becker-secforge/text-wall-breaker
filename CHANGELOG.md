@@ -40,6 +40,9 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
 - A screen reader and the recap read an option whose label is only an image by the image's
   description, not by its Markdown.
 - Live sessions: after the page loaded a new version, the chat's text box was cut off.
+- `review`: Markdown in the header, a file's blurb and an agent's note looks as it does in
+  `ask` and `show`. Inline code, quotes and tables had lost their style, and a wide image or a
+  long word widened the page. An image there now opens full-size on click.
 
 ## [0.29.0] - 2026-12-27
 
