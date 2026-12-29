@@ -38,6 +38,8 @@ documented here. The format follows [Keep a Changelog](https://keepachangelog.co
   stands out on the last slide, and works on every one.
 - `show` and `review` say in large type that they were acknowledged or sent, as `ask` does. A
   report can still be saved, and its slides turned, after that.
+- An `ask` with one question scrolls to its "Answer sent" when that is out of view, as `show` and
+  `review` do.
 - `review`: a rendered file looks like the agent's Markdown, and its code is coloured. The text
   boxes and the Details fold look as in `ask`.
 - Headings in Markdown are smaller on every page.
